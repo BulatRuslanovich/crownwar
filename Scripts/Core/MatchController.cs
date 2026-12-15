@@ -222,7 +222,33 @@ public partial class MatchController : Node2D
     private Vector2? StartingFocus()
     {
         if (Sim.GetFaction(LocalFactionId) is { } player && Sim.GetBuilding(player.CapitalId) is { } capital)
-            return SimConvert.ToWorld(capital.Position);
+        {
+            var home = SimConvert.ToWorld(capital.Position);
+            if (IsShowcase)
+                return home;
+            // Keep the first mine above the build bar, even with its placement hint open.
+            var ore = home;
+            float best = float.MaxValue;
+            foreach (var deposit in Sim.Deposits)
+            {
+                if (deposit.MineId != 0 || !Fog.IsAnyVisible(deposit.Anchor, GoldDeposit.Size))
+                    continue;
+                var point = SimConvert.ToWorld(deposit.Center);
+                float distance = home.DistanceSquaredTo(point);
+                if (distance < best)
+                    (ore, best) = (point, distance);
+            }
+            if (ore == home || best > Mathf.Pow(16 * SimConvert.TileSize, 2))
+                return home;
+            var size = Camera.GetViewportRect().Size;
+            var span = (ore - home).Abs();
+            if (span.Y + 210 > size.Y || span.X + 160 > size.X)
+                Camera.SetZoomIndex(1);
+            var focus = (home + ore) * 0.5f + Vector2.Down * (32f / Camera.ZoomLevel);
+            // The resource bar, unlike the bottom row, stays full size on narrow viewports.
+            focus.Y = Mathf.Min(focus.Y, ore.Y + (size.Y / 2f - 78f) / Camera.ZoomLevel);
+            return focus;
+        }
         foreach (var unit in Sim.Units)
             if (unit.FactionId == LocalFactionId)
                 return SimConvert.ToWorld(unit.Position);

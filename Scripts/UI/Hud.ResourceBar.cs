@@ -59,7 +59,7 @@ public partial class Hud
             int left = secondsLeft;
             _dayNight.Text = string.Format(Tr(sim.IsNight ? "HUD_NIGHT" : "HUD_DAY"), left / 60, left % 60);
             _dayNight.Modulate = sim.IsNight ? NightColor : Colors.White;
-            _dayNight.TooltipText = Tr("HUD_NIGHT_TOOLTIP");
+            _dayNight.TooltipText = string.Format(Tr("HUD_NIGHT_TOOLTIP"), sim.Rules.NightSightFactor * 100f, sim.Rules.NightTowerRangeFactor * 100f);
         }
     }
 

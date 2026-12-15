@@ -161,6 +161,9 @@ public partial class Main
         await Wait(0.5);
         var match = StartMatch(MatchConfig.Single(2, Sim.AI.BotDifficulty.Hard, 11));
         await Wait(1.0);
+        match.Selection.SelectBuilding(match.Sim.GetFaction(match.LocalFactionId)!.CapitalId);
+        match.Camera.SetZoomIndex(0);
+        await Wait(0.3);
         match.SetPaused(true);
         await Wait(0.5);
         match.RequestRestart();

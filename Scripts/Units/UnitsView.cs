@@ -17,6 +17,9 @@ public partial class UnitsView : Node2D
     private readonly Dictionary<int, UnitView> _views = new();
     private readonly List<int> _gone = new();
     private readonly List<Vector2> _pathPoints = new();
+    private readonly Dictionary<Vector2I, int> _density = new();
+    private readonly List<(int Faction, Vector2 Center, int Count)> _groups = new();
+    private Node2D _markers = null!;
     private MatchController _match = null!;
 
     /// <summary>Where flyers are drawn: y-sorted among themselves, over everything on the ground.</summary>
@@ -29,6 +32,9 @@ public partial class UnitsView : Node2D
         Air = new Node2D { Name = "AirUnits", YSortEnabled = true };
         actors.GetParent().AddChild(Air);
         actors.GetParent().MoveChild(Air, actors.GetIndex() + 1);
+        _markers = new Node2D { Name = "GroupMarkers" };
+        Air.AddSibling(_markers);
+        _markers.Draw += DrawGroups;
     }
 
     /// <summary>The unit views (for their shadows).</summary>
@@ -36,6 +42,12 @@ public partial class UnitsView : Node2D
 
     public override void _Process(double delta)
     {
+        bool overview = !_match.IsShowcase && _match.Camera.ZoomLevel <= 0.25f;
+        bool hadGroups = _groups.Count > 0;
+        _groups.Clear();
+        _density.Clear();
+        bool distant = _match.Camera.ZoomLevel <= 0.5f;
+        var viewport = overview ? _match.Camera.VisibleRect : default;
         float alpha = _match.InterpolationAlpha;
         foreach (var unit in _match.Sim.Units)
         {
@@ -51,7 +63,27 @@ public partial class UnitsView : Node2D
             view.Visible = !_match.IsHidden(unit);
             view.Position = InterpolatedPosition(unit, alpha);
             view.Selected = _match.Selection.Contains(unit.Id);
+            if (!view.Visible)
+                continue;
+            if (!distant)
+            {
+                var cell = (Vector2I)(view.Position / 64f);
+                _density[cell] = _density.GetValueOrDefault(cell) + 1;
+            }
+            if (overview && viewport.HasPoint(view.Position))
+                CountVisible(unit.FactionId, view.Position);
         }
+
+        var light = Colors.White.Lerp(_match.LightBoost, 0.68f);
+        foreach (var view in _views.Values)
+        {
+            if (!view.Visible)
+                continue;
+            bool compact = distant || _density.GetValueOrDefault((Vector2I)(view.Position / 64f)) >= 3;
+            view.UpdateAppearance(compact, light);
+        }
+        if (overview || hadGroups)
+            _markers.QueueRedraw();
 
         _gone.Clear();
         foreach (var (id, view) in _views)
@@ -71,6 +103,50 @@ public partial class UnitsView : Node2D
         if (routes || _drewRoutes)
             QueueRedraw();
         _drewRoutes = routes;
+    }
+
+    // Only observed soldiers enter these counts. No last-known group survives loss of sight.
+    private void CountVisible(int faction, Vector2 position)
+    {
+        const float reach = 5 * SimConvert.TileSize;
+        for (int i = 0; i < _groups.Count; i++)
+        {
+            var group = _groups[i];
+            if (group.Faction != faction || group.Center.DistanceSquaredTo(position) > reach * reach)
+                continue;
+            _groups[i] = (faction, group.Center.Lerp(position, 1f / (group.Count + 1)), group.Count + 1);
+            return;
+        }
+        _groups.Add((faction, position, 1));
+    }
+
+    private readonly List<Vector2> _placed = new();
+
+    private void DrawGroups()
+    {
+        _placed.Clear();
+        var font = ThemeDB.FallbackFont;
+        foreach (var (faction, center, count) in _groups)
+        {
+            if (count < 2)
+                continue;
+            var point = center - new Vector2(0, 76);
+            for (int i = 0; i < _placed.Count; i++)
+            {
+                if (point.DistanceSquaredTo(_placed[i]) >= 96 * 96)
+                    continue;
+                point.Y -= 96;
+                i = -1;
+            }
+            _placed.Add(point);
+            var team = _match.Lit(FactionColors.Get(faction));
+            _markers.DrawLine(center, point, team, 5);
+            _markers.DrawCircle(point, 46, new Color("20192b"));
+            _markers.DrawCircle(point, 39, team);
+            _markers.DrawCircle(point, 31, new Color("20192b"));
+            _markers.DrawString(font, point + new Vector2(-40, 15), count.ToString(), HorizontalAlignment.Center,
+                80, 42, _match.LightBoost);
+        }
     }
 
     private bool _drewRoutes;

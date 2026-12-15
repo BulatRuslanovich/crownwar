@@ -22,7 +22,8 @@ public sealed class UnitSheets : IDisposable
     {
         if (_byColor.TryGetValue((team, big), out var texture))
             return texture;
-        texture = ImageTexture.CreateFromImage(Bake(team, big));
+        using var image = Bake(team, big);
+        texture = ImageTexture.CreateFromImage(image);
         _byColor[(team, big)] = texture;
         return texture;
     }

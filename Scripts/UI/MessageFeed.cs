@@ -36,6 +36,24 @@ public partial class MessageFeed : VBoxContainer
         template.Visible = false;
     }
 
+    private readonly Dictionary<Label, (string Text, int Count)> _recruits = new();
+
+    public void ShowRecruit(string text)
+    {
+        for (int i = 0; i < _lines.Count; i++)
+        {
+            var (label, age) = _lines[i];
+            if (!_recruits.TryGetValue(label, out var group) || group.Text != text)
+                continue;
+            _recruits[label] = (text, group.Count + 1);
+            label.Text = $"{text} ×{group.Count + 1}";
+            _lines[i] = (label, Mathf.Min(age, FadeInSeconds));
+            return;
+        }
+        Show(text);
+        _recruits[_lines[0].Label] = (text, 1);
+    }
+
     public void Show(string text)
     {
         if (_lines.Count > 0 && _lines[0].Label.Text == text)
@@ -73,6 +91,7 @@ public partial class MessageFeed : VBoxContainer
 
     private void Drop(int index)
     {
+        _recruits.Remove(_lines[index].Label);
         _lines[index].Label.QueueFree();
         _lines.RemoveAt(index);
     }

@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using Godot;
+using Warcrown.Core;
 using Warcrown.Sim.Core;
 
 namespace Warcrown.UI;
@@ -6,12 +8,70 @@ namespace Warcrown.UI;
 /// <summary>Short messages in the middle of the screen: what happened to the player, diplomacy news, alerts.</summary>
 public partial class Hud
 {
+    private readonly VBoxContainer _threats = new()
+    {
+        Name = "Threats", Position = new Vector2(8, 64), MouseFilter = Control.MouseFilterEnum.Ignore,
+    };
+    private readonly List<(int Id, Button Button, int Expires)> _targets = new();
+
+    private void Warn(int id, string name, System.Numerics.Vector2 position, bool lost, bool castle)
+    {
+        int expires = _match.Sim.Tick + 20 * Simulation.TicksPerSecond;
+        int index = _targets.Count - 1;
+        while (index >= 0 && _targets[index].Id != id)
+            index--;
+        if (index >= 0)
+        {
+            var target = _targets[index];
+            _targets[index] = (id, target.Button, expires);
+            if (!lost)
+                return;
+        }
+        else
+        {
+            if (_targets.Count == 3)
+            {
+                int oldest = 0;
+                for (int i = 1; i < _targets.Count; i++)
+                    if (_targets[i].Expires < _targets[oldest].Expires)
+                        oldest = i;
+                RemoveWarning(oldest);
+            }
+            var button = new Button { FocusMode = Control.FocusModeEnum.None, TooltipText = Tr("HUD_JUMP_THREAT") };
+            button.AddThemeFontSizeOverride("font_size", 14);
+            button.Pressed += () => _match.Camera.CenterOn(SimConvert.ToWorld(position));
+            _threats.AddChild(button);
+            index = _targets.Count;
+            _targets.Add((id, button, expires));
+        }
+        var link = _targets[index].Button;
+        link.Text = string.Format(Tr(lost ? "HUD_LOST_AT" : "HUD_ATTACK_AT"), name, (int)position.X, (int)position.Y);
+        link.AddThemeColorOverride("font_color", castle ? new Color("ff9381") : UiPalette.Gold);
+    }
+
+    private void RemoveWarning(int index)
+    {
+        _targets[index].Button.QueueFree();
+        _targets.RemoveAt(index);
+    }
+
+    private void ExpireWarnings()
+    {
+        for (int i = _targets.Count - 1; i >= 0; i--)
+            if (_match.Sim.Tick >= _targets[i].Expires)
+                RemoveWarning(i);
+    }
+
     /// <summary>Reacts to simulation events that concern the local player.</summary>
     public void OnSimEvent(SimEvent e)
     {
         int player = _match.LocalFactionId;
         switch (e)
         {
+            case AttackLanded hit when hit.FactionId != player && hit.TargetFactionId == player && _match.Sim.GetBuilding(hit.TargetId) is { } target
+                && (target.Type.IsCapital || target.Type.IsMine):
+                Warn(target.Id, Names.Of(target.Type), target.Position, false, target.Type.IsCapital);
+                break;
             case RecruitRejected rejected when rejected.FactionId == player:
                 ShowMessage(HudText.Describe(rejected.Reason));
                 break;
@@ -25,13 +85,16 @@ public partial class Hud
                 ShowMessage(HudText.DescribePlacement(rejected.Reason));
                 break;
             case UnitRecruited recruited when recruited.FactionId == player && _match.Sim.GetUnit(recruited.UnitId) is { } unit:
-                ShowMessage(string.Format(Tr("MSG_UNIT_READY"), Names.Of(unit.Type)));
+                _messages.ShowRecruit(string.Format(Tr("MSG_UNIT_READY"), Names.Of(unit.Type)));
                 break;
             case BuildingCompleted completed when completed.FactionId == player && _match.Sim.GetBuilding(completed.BuildingId) is { } building:
                 ShowMessage(string.Format(Tr("MSG_BUILDING_COMPLETED"), Names.Of(building.Type)));
                 break;
             case BuildingDestroyed destroyed:
-                string name = Names.Of(_match.Sim.Rules.GetBuildingType(destroyed.BuildingTypeId));
+                var type = _match.Sim.Rules.GetBuildingType(destroyed.BuildingTypeId);
+                string name = Names.Of(type);
+                if (destroyed.FactionId == player && (type.IsMine || type.IsCapital))
+                    Warn(destroyed.BuildingId, name, destroyed.Position, true, type.IsCapital);
                 if (destroyed.FactionId == player && _match.Sim.Defense != null && _match.Sim.Rules.GetBuildingType(destroyed.BuildingTypeId).IsCapital)
                     ShowMessage(string.Format(Tr("MSG_OUTPOST_LOST"), _match.Sim.Rules.Defense.OutpostCost));
                 else if (destroyed.FactionId == player)

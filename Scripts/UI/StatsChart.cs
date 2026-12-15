@@ -25,11 +25,22 @@ public partial class StatsChart : Control
     private int _local = -1;
     private Measure _measure = Measure.Army;
 
-    public void Show(IReadOnlyList<MatchStats.Sample> samples, IReadOnlyList<int> factions, int localFaction)
+    private readonly List<(int Seconds, int Faction, bool Capital, string Hint)> _losses = new();
+
+    public void Show(MatchController match, IReadOnlyList<int> factions)
     {
-        _samples = samples;
+        _samples = match.Stats.Samples;
         _factions = factions;
-        _local = localFaction;
+        _local = match.LocalFactionId;
+        _losses.Clear();
+        foreach (var loss in match.Stats.Losses)
+        {
+            if (!factions.Contains(loss.Faction))
+                continue;
+            string building = Names.Of(match.Sim.Rules.GetBuildingType(loss.BuildingId));
+            string time = $"{loss.Seconds / 60}:{loss.Seconds % 60:00}";
+            _losses.Add((loss.Seconds, loss.Faction, loss.Capital, $"{time}  {Names.Player(match, loss.Faction)} · {building}"));
+        }
         QueueRedraw();
     }
 
@@ -48,9 +59,19 @@ public partial class StatsChart : Control
             ? _measure switch { Measure.Income => s.Income, Measure.Buildings => s.Buildings, _ => s.ArmyValue }
             : 0;
 
+    public override string _GetTooltip(Vector2 atPosition)
+    {
+        if (_samples.Count < 2)
+            return "";
+        float scale = (Size.X - Left - Right) / Math.Max(1, _samples[^1].Seconds);
+        return string.Join("\n", _losses.Where(loss => Mathf.Abs(Left + loss.Seconds * scale - atPosition.X) < 7f)
+            .Select(loss => loss.Hint));
+    }
+
     public override void _Draw()
     {
-        var area = new Rect2(Left, Top, Size.X - Left - Right, Size.Y - Top - Bottom);
+        float topMargin = _losses.Count == 0 ? Top : Top + 32;
+        var area = new Rect2(Left, topMargin, Size.X - Left - Right, Size.Y - topMargin - Bottom);
         DrawRect(new Rect2(Vector2.Zero, Size), Back);
         if (_samples.Count < 2 || area.Size.X <= 0 || area.Size.Y <= 0)
             return;
@@ -81,6 +102,20 @@ public partial class StatsChart : Control
             DrawString(font, new Vector2(x - 20f, area.End.Y + fontSize + 4f), $"{m}:00", HorizontalAlignment.Center, 40f, fontSize, Axis);
         }
         DrawLine(new Vector2(area.Position.X, area.End.Y), new Vector2(area.End.X, area.End.Y), Axis, 1f);
+
+        if (_losses.Count != 0)
+            DrawString(font, new Vector2(Left, 15), Tr("STATS_FALLS"), fontSize: fontSize, modulate: Axis);
+        foreach (var loss in _losses)
+        {
+            var color = FactionColors.Get(loss.Faction);
+            float x = At(loss.Seconds, 0).X;
+            var point = new Vector2(x, loss.Capital ? 24 : 34);
+            DrawLine(point, new Vector2(x, area.End.Y), color with { A = 0.4f });
+            DrawSetTransform(point, loss.Capital ? Mathf.Pi / 4f : 0f, Vector2.One);
+            DrawRect(new Rect2(-4, -4, 8, 8), color);
+            DrawRect(new Rect2(-4, -4, 8, 8), Axis, false);
+            DrawSetTransform(Vector2.Zero);
+        }
 
         // Lines, the player's on top.
         foreach (int faction in _factions.OrderBy(f => f == _local ? 1 : 0))

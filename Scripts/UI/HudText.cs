@@ -154,7 +154,12 @@ public static class HudText
         if (d.IsExhausted)
             return string.Format(T("INFO_DEPOSIT_EXHAUSTED"), Mathf.CeilToInt(d.RegenTicksLeft / (float)Simulation.TicksPerSecond));
         string mining = string.Format(T("INFO_MINING"), d.Yield + levelBonus);
-        return d.IsEndless ? mining : mining + "  ·  " + string.Format(T("INFO_DEPOSIT_RESERVE"), d.Reserve, d.Capacity);
+        if (d.IsEndless)
+            return mining;
+        // A mine upgrade increases the payout but does not deplete the vein faster.
+        int left = Mathf.CeilToInt(d.Reserve / (float)d.Yield);
+        return mining + "  ·  " + string.Format(T("INFO_DEPOSIT_RESERVE"), d.Reserve, d.Capacity)
+            + "\n" + string.Format(T("INFO_MINE_TIME"), left / 60, left % 60);
     }
 
     public static string Describe(RecruitError error) => T(error switch

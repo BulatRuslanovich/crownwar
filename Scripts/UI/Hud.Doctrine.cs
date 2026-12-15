@@ -59,13 +59,18 @@ public partial class Hud
                 button.Visible = false;
             return;
         }
-        _doctrineTitle.Text = Tr("HUD_DOCTRINE_CHOOSE");
+        _doctrineTitle.Text = level < sim.Rules.DoctrineBarracks
+            ? string.Format(Tr("HUD_DOCTRINE_LOCKED"), sim.Rules.DoctrineBarracks)
+            : Tr("HUD_DOCTRINE_CHOOSE");
         _doctrineTitle.TooltipText = "";
         foreach (var (button, option) in _doctrineButtons)
         {
             var error = sim.CanChooseDoctrine(_match.LocalFactionId, option.Id);
             button.Visible = true;
-            button.Text = Tr(HudText.DoctrineKey(option));
+            button.Text = Tr(HudText.DoctrineKey(option)) + "\n"
+                + string.Format(Tr("DOCTRINE_SPEED"), (option.SpeedFactor - 1f) * 100f) + "\n"
+                + string.Format(Tr("DOCTRINE_HEALTH"), (option.HealthFactor - 1f) * 100f) + "\n"
+                + string.Format(Tr("DOCTRINE_COST"), (option.CostFactor - 1f) * 100f);
             MarkAvailable(button, error == DoctrineError.None);
             string about = HudText.DescribeDoctrine(sim, option);
             button.TooltipText = error == DoctrineError.None ? about : HudText.Describe(error, sim.Rules.DoctrineBarracks) + "\n" + about;

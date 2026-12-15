@@ -234,7 +234,10 @@ public partial class MapView : TileMapLayer
     private static Vector2I AtlasFor(TileGrid map, Cell cell)
     {
         // Cheap positional hash so variants look scattered but stay stable between runs.
-        int variant = (int)((uint)(cell.X * 73856093 ^ cell.Y * 19349663) % ArtLayout.TerrainVariants);
+        // The low two bits alone repeat every four tiles.
+        uint hash = (uint)(cell.X * 73856093 ^ cell.Y * 19349663);
+        hash = unchecked((hash ^ (hash >> 16)) * 0x7feb352du);
+        int variant = (int)((hash ^ (hash >> 15)) % ArtLayout.TerrainVariants);
         switch (map.GetTerrain(cell))
         {
             // Woods and ranges join their neighbours into one canopy, one massif; the row follows the cell's position

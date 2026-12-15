@@ -17,7 +17,7 @@ public partial class MatchController
         {
             // Replaying the match after a rejoin: count it, but no effects, sounds or messages for the past.
             foreach (var e in Sim.TakeEvents())
-                Stats.OnSimEvent(e);
+                Stats.OnSimEvent(e, Sim);
             return;
         }
 
@@ -41,7 +41,7 @@ public partial class MatchController
         {
             if (e is AttackLanded hit)
                 HeatUp(hit);
-            Stats.OnSimEvent(e);
+            Stats.OnSimEvent(e, Sim);
             if (Net is { LogChecksums: true } && e is PeaceOffered or PeaceRefused or PeaceMade or WarDeclared or WarBegan or DiplomacyRejected)
                 GD.Print($"[net] tick {Sim.Tick}: {e}"); // both copies' logs must agree on these
             _hud.OnSimEvent(e);

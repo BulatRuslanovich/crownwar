@@ -30,6 +30,10 @@ public sealed class MatchStats
     /// <summary>One point of the graph: match time and, per faction id, what the side had.</summary>
     public sealed record Sample(int Seconds, IReadOnlyDictionary<int, (int ArmyValue, int Income, int Buildings)> Sides);
 
+    public readonly record struct Loss(int Seconds, int Faction, string BuildingId, bool Capital);
+    private readonly List<Loss> _losses = new();
+    public IReadOnlyList<Loss> Losses => _losses;
+
     private readonly Dictionary<int, Side> _sides = new();
     private readonly List<Sample> _samples = new();
     private int _countedSecond;
@@ -43,7 +47,7 @@ public sealed class MatchStats
         return side;
     }
 
-    public void OnSimEvent(SimEvent e)
+    public void OnSimEvent(SimEvent e, Simulation sim)
     {
         switch (e)
         {
@@ -60,6 +64,9 @@ public sealed class MatchStats
                 break;
             case BuildingDestroyed b:
                 Of(b.FactionId).BuildingsLost++;
+                var type = sim.Rules.GetBuildingType(b.BuildingTypeId);
+                if (type.IsCapital || type.UnlocksUnits)
+                    _losses.Add(new Loss(sim.Tick / Simulation.TicksPerSecond, b.FactionId, type.Id, type.IsCapital));
                 if (b.KillerFactionId >= 0 && b.KillerFactionId != b.FactionId)
                     Of(b.KillerFactionId).Razed++;
                 break;

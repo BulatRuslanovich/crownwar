@@ -36,6 +36,7 @@ public partial class EffectsView : Node2D
         /// <summary>A scorched pit left by a stone, fading after a while (ground layer).</summary>
         Crater,
         /// <summary>A dragon's fire licking over the ground it struck (Size: the reach of the blast).</summary>
+        FireRing,
         Flames,
         /// <summary>Little green crosses rising from a soldier a monk has mended.</summary>
         Heal,
@@ -102,6 +103,7 @@ public partial class EffectsView : Node2D
             case SplashLanded { Fire: true } burst when !Ground:
                 var burnt = SimConvert.ToWorld(burst.Position);
                 Add(Kind.Flash, burnt + new Vector2(0, -6), 0.22f, 22f, FireColor);
+                Add(Kind.FireRing, burnt, 0.38f, burst.Radius * SimConvert.TileSize, FireColor);
                 Add(Kind.Flames, burnt, 0.9f, burst.Radius * SimConvert.TileSize, FireColor);
                 break;
             case SplashLanded splash when !Ground:
@@ -113,7 +115,7 @@ public partial class EffectsView : Node2D
             case UnitPromoted promoted when !Ground:
                 var hero = SimConvert.ToWorld(promoted.Position) - new Vector2(0, Lift(promoted.UnitId));
                 Add(Kind.Sparkle, hero + new Vector2(0, -16), 0.8f, 16f, SparkleColor);
-                if (promoted.FactionId == _match.LocalFactionId)
+                if (promoted.FactionId == _match.LocalFactionId && _match.Camera.ZoomLevel > 0.5f)
                     AddText(hero + new Vector2(0, -44), Tr(HudText.RankKey(promoted.Rank)), UiPalette.Gold);
                 break;
             case UnitHealed healed when !Ground && healed.Amount > 0:
@@ -231,6 +233,9 @@ public partial class EffectsView : Node2D
                 case Kind.Debris:
                 case Kind.Chunks: DrawDebris(e, t, rng); break;
                 case Kind.Flash: DrawFlash(e, t); break;
+                case Kind.FireRing:
+                    DrawArc(e.Position, e.Size, 0, Mathf.Tau, 48, _match.Lit(e.Color) with { A = 0.6f * (1f - t) }, 1.5f);
+                    break;
                 case Kind.Flames: DrawFlames(e, t, rng); break;
                 case Kind.Crater: DrawCrater(e, rng); break;
                 case Kind.Heal: DrawHeal(e, t, rng); break;
@@ -423,13 +428,14 @@ public partial class EffectsView : Node2D
     /// </summary>
     private void DrawFlames(Effect e, float t, EffectRandom rng)
     {
-        for (int s = 0; s < 22; s++)
+        int tongues = _match.Camera.ZoomLevel <= 0.5f ? 5 : 12;
+        for (int s = 0; s < tongues; s++)
         {
             var dir = Vector2.Right.Rotated(rng.NextSingle() * Mathf.Tau);
             float reach = e.Size * Mathf.Sqrt(rng.NextSingle());
             var foot = e.Position + new Vector2(dir.X, dir.Y * 0.5f) * reach * (0.5f + 0.5f * t);
             float start = rng.NextSingle() * 0.35f;
-            float tall = 10f + rng.NextSingle() * 14f;
+            float tall = 8f + rng.NextSingle() * 10f;
             float life = Mathf.Clamp((t - start) / (1f - start), 0f, 1f);
             if (life <= 0f || life >= 1f)
                 continue;
@@ -481,12 +487,26 @@ public partial class EffectsView : Node2D
 
     private void AddText(Vector2 position, string text, Color color)
     {
+        // Stagger simultaneous labels in adjacent lanes, preserving every reward.
+        foreach (var other in _effects)
+            if (other.Kind == Kind.Text && Mathf.Abs(other.Position.X - position.X) < 92f
+                && Mathf.Abs(other.Position.Y - position.Y) < 18f)
+                position.Y = other.Position.Y - 19f;
         _effects.Add(new Effect(Kind.Text, position, 0f, 1.3f, 0f, ++_seed, color, text));
         _added = true;
     }
 
     private void Add(Kind kind, Vector2 position, float duration, float size, Color color)
     {
+        if (kind is Kind.Flames or Kind.Flash)
+        {
+            // Keep the separate impact rings. Only merge the bright centres of coincident hits.
+            float radius = Mathf.Max(22f, size * 0.8f);
+            foreach (var other in _effects)
+                if (other.Kind == kind && other.Age < duration * 0.5f
+                    && other.Position.DistanceSquaredTo(position) < radius * radius)
+                    return;
+        }
         _effects.Add(new Effect(kind, position, 0f, duration, size, ++_seed, color));
         _added = true;
     }

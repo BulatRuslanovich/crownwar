@@ -141,6 +141,14 @@ public static partial class ArtGenerator
                 // Rounded to a tone with a grain of noise rather than dithered: the patches get ragged, organic edges.
                 float patch = (TileNoise(x, y, 16f, 3) - 0.5f) * 1.1f + (TileNoise(x, y, 8f, 4) - 0.5f) * 0.55f - 0.05f
                               + (Hash(x, y, 2) % 100 / 100f - 0.5f) * 0.4f;
+                // Vary the interior without changing the seamless edge shared by all variants.
+                if (Land == MeadowLand)
+                {
+                    float blend = Mathf.Clamp(Mathf.Min(Mathf.Min(x, T - 1 - x), Mathf.Min(y, T - 1 - y)) / 5f, 0f, 1f);
+                    float clump = TileNoise(x, y, 8f, 87 + v) - 0.5f;
+                    float grain = (Hash(x, y, 116 + v) / 999f - 0.5f) * 0.32f;
+                    patch = Mathf.Lerp(patch * 0.6f, clump * 0.98f + grain, blend);
+                }
                 c.Px(x, y, g[(int)Mathf.Round(Mathf.Clamp(patch, -1.2f, 1f))], solid: false);
             }
         if (Land.Snow || Land.Palms)
@@ -175,22 +183,22 @@ public static partial class ArtGenerator
             {
                 float lush = TileNoise(x, y, 8f, 5);
                 int h = Hash(x, y, v * 7 + 1);
-                if (h >= 8 + lush * 40f)
+                if (h >= 4 + lush * 18f)
                     continue;
                 c.Px(x, y, g.Shade, solid: false);
                 c.Px(x, y - 1, h % 3 == 0 ? Land.Tuft : g.Light, solid: false);
             }
         // Tufts: blades fanning out of a dab of shadow, the ones on the sunny side lit.
-        for (int t = 0; t < 4; t++)
+        if (v % 4 == 1)
         {
-            int x = 3 + Hash(t, v, 7) % 26, y = 6 + Hash(v, t, 9) % 23;
+            int x = 3 + Hash(0, v, 7) % 26, y = 6 + Hash(v, 0, 9) % 23;
             for (int i = -2; i <= 3; i++)
                 c.Px(x + i, y + 1, g.Deep with { A = Mathf.Abs(i - 0.5f) > 2f ? 0.25f : 0.5f }, solid: false);
-            int blades = 3 + Hash(t, v, 13) % 3;
+            int blades = 3 + Hash(0, v, 13) % 3;
             float mid = (blades - 1) / 2f;
             for (int b = 0; b < blades; b++)
             {
-                int tall = 3 + Hash(t * 5 + b, v, 11) % 3;
+                int tall = 3 + Hash(b, v, 11) % 3;
                 for (int i = 0; i < tall; i++)
                 {
                     float k = i / (float)(tall - 1);

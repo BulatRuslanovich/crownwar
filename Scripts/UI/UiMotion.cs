@@ -5,6 +5,23 @@ namespace Warcrown.UI;
 /// <summary>Small eased motions that make the interface feel alive: panels fading in, buttons giving under the finger.</summary>
 public static class UiMotion
 {
+    /// <summary>Keep a centred dialog within its backdrop when the UI scale exceeds the available space.</summary>
+    public static void FitDialog(CenterContainer center)
+    {
+        var backdrop = center.GetParent<Control>();
+        void Fit()
+        {
+            if (center.Size.X <= 0 || center.Size.Y <= 0 || backdrop.Size.X <= 12 || backdrop.Size.Y <= 12)
+                return;
+            center.PivotOffset = center.Size / 2;
+            var available = (backdrop.Size - Vector2.One * 12) / center.Size;
+            center.Scale = Vector2.One * Mathf.Min(1f, Mathf.Min(available.X, available.Y));
+        }
+        backdrop.Resized += Fit;
+        center.Resized += Fit;
+        Fit();
+    }
+
     /// <summary>The panel appears out of nothing instead of popping into view.</summary>
     public static void FadeIn(CanvasItem item, double seconds = 0.18)
     {

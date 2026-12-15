@@ -40,7 +40,7 @@ NET_PAUSED_BY,Paused by {0}. Anyone can resume.,"Пауза: {0}. Продолж
 NET_RESUME_SAVED,"Continue the interrupted game (map {0}, {1} min)","Продолжить прерванную игру (карта {0}, {1} мин)"
 HUD_DAY,Day {0}:{1:00},День {0}:{1:00}
 HUD_NIGHT,Night {0}:{1:00},Ночь {0}:{1:00}
-HUD_NIGHT_TOOLTIP,"Time until night falls or the day breaks. At night troops see half as far (buildings see as by day): a good time to raid.","Сколько осталось до ночи или до рассвета. Ночью войска видят вдвое ближе (здания — как днём): удобное время для набегов."
+HUD_NIGHT_TOOLTIP,Night vision for troops is {0:0}% of daytime range. Unlit buildings shoot at {1:0}% range.,Ночью обзор бойцов составляет {0:0}% дневного. Без света здания стреляют на {1:0}% дальности.
 HUD_DEMOLISH,Demolish (+{0}g)  [Del],Снести (+{0}з)  [Del]
 HUD_DEMOLISH_CONFIRM,Press again to demolish (+{0}g),"Нажмите ещё раз, чтобы снести (+{0}з)"
 HUD_DEMOLISH_TOOLTIP,"Pull the building down: {0}% of what it cost (with upgrades) comes back, and recruits in its queue in full.","Снести здание: вернётся {0}% его стоимости (с улучшениями), а войска в очереди — полностью."
@@ -78,6 +78,10 @@ ERR_NOT_COMPLETE,Still under construction,Здание ещё строится
 ERR_NOT_OWNER,This building is not yours,Это не ваше здание
 ERR_CANNOT_TRAIN,Cannot train this unit here,Здесь нельзя обучить этот отряд
 ERR_UNKNOWN_BUILDING,Building no longer exists,Здание больше не существует
+HUD_JUMP_THREAT,Click to go to this location,Нажмите для перехода к месту боя
+HUD_LOST_AT,Lost · {0} ({1} / {2}),Потеря · {0} ({1} / {2})
+HUD_ATTACK_AT,Under attack · {0} ({1} / {2}),Атака · {0} ({1} / {2})
+STATS_FALLS,Lost buildings  ·  square for barracks and diamond for castle,Потери  ·  квадрат — казармы   /   ромб — замок
 MSG_UNIT_READY,{0} is ready,{0}: готов к бою
 MSG_BUILDING_COMPLETED,{0} completed,{0}: строительство завершено
 MSG_BUILDING_LOST,Your {0} was destroyed!,Ваше здание разрушено: {0}!
@@ -159,7 +163,12 @@ DOCTRINE_UPKEEP,Upkeep {0:+0;-0}%,Содержание {0:+0;-0}%
 DOCTRINE_TRAINING,Training time {0:+0;-0}%,Время найма {0:+0;-0}%
 DOCTRINE_OPENS,Opens: {0},Открывает: {0}
 DOCTRINE_ONCE,"Chosen once for the whole match; applies to troops trained from then on.","Выбирается один раз на весь матч; действует на войска, нанятые после выбора."
-HUD_DOCTRINE_CHOOSE,Choose a doctrine:,Выберите доктрину:
+HUD_DOCTRINE_CHOOSE,Choose once for all future recruits,Выбор один раз за матч для новых бойцов
+HUD_TRAIN_AT_CASTLE,Go to castle to recruit,Перейти в замок для найма
+HUD_NEXT_UNLOCK,Barracks ×{0}  ·  {1},Казармы ×{0}  ·  {1}
+HUD_DOCTRINE_LOCKED,One choice per match · Barracks ×{0},Выбор один раз за матч · Казармы ×{0}
+INFO_MINE_TIME,Idle in about {0}:{1:00},До простоя около {0}:{1:00}
+HUD_DUSK_RANGE,Night range  ·  {0:0.#} tiles,Ночью дальность {0:0.#} кл.
 HUD_DOCTRINE_CHOSEN,Doctrine: {0},Доктрина: {0}
 MSG_DOCTRINE_CHOSEN,Doctrine chosen: {0},Выбрана доктрина: {0}
 ERR_DOCTRINE_BARRACKS,Needs {0} barracks,Нужно казарм: {0}

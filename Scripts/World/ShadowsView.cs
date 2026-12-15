@@ -97,6 +97,13 @@ public partial class ShadowsView : CanvasGroup
                 _drawer.DrawCircle(Vector2.Zero, span, Colors.Black);
                 continue;
             }
+            var cell = Sim.World.Cell.FromPosition(view.Unit.Position);
+            if (_match.Sim.Map.InBounds(cell) && _match.Sim.Map.GetTerrain(cell) == Sim.World.Terrain.Forest)
+            {
+                // In the shared shadow group overlaps do not accumulate into black patches.
+                _drawer.DrawSetTransform(view.Position + new Vector2(0, -12), 0f, new Vector2(1f, 1.15f));
+                _drawer.DrawCircle(Vector2.Zero, 17f, new Color(0, 0, 0, 0.65f));
+            }
             _drawer.DrawSetTransform(view.Position + view.SpriteOffset + new Vector2(0, 1f), 0f, new Vector2(1f, 0.45f));
             _drawer.DrawCircle(Vector2.Zero, view.Art.Big ? 14f : 8f, Colors.Black);
         }

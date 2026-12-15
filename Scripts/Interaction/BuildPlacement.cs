@@ -60,8 +60,9 @@ public partial class BuildPlacement : Node2D
         // Planned sites stay drawn while their builders walk.
         if (_type == null)
         {
-            if (_match.Sim.BuildPlans.Count > 0 || _hadPlans)
+            if (_match.Sim.BuildPlans.Count > 0 || _hadPlans || _preview || _match.Selection.BuildingId != null)
                 QueueRedraw();
+            _preview = _match.Selection.BuildingId != null;
             _hadPlans = _match.Sim.BuildPlans.Count > 0;
             return;
         }
@@ -71,7 +72,7 @@ public partial class BuildPlacement : Node2D
         QueueRedraw();
     }
 
-    private bool _hadPlans;
+    private bool _hadPlans, _preview;
 
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -101,15 +102,31 @@ public partial class BuildPlacement : Node2D
     {
         DrawPlans();
         if (_type == null)
+        {
+            DrawNightRange();
             return;
+        }
 
         int t = SimConvert.TileSize;
         var rect = new Rect2(_anchor.X * t, _anchor.Y * t, _type.Size * t, _type.Size * t);
+        if (_type.IsMine)
+        {
+            foreach (var deposit in _match.Sim.Deposits)
+                if (deposit.MineId == 0 && _match.Fog.IsAnyVisible(deposit.Anchor, GoldDeposit.Size))
+                    DrawArc(SimConvert.ToWorld(deposit.Center), t * 1.15f, 0, Mathf.Tau, 40,
+                        _match.Lit(new Color("ffdb60")), 2f / _match.Camera.ZoomLevel);
+        }
+        if (_type.LightRadius > 0)
+            DrawBeacon(rect.GetCenter(), _type.LightRadius * t);
         var color = CurrentError == BuildError.None ? Valid : Builder != null ? Planned : Invalid;
         DrawRect(rect, color);
         DrawRect(rect, color with { A = 0.9f }, filled: false, width: 1f / _match.Camera.ZoomLevel);
         if (Builder != null)
-            DrawDashedLine(SimConvert.ToWorld(Builder.Position), rect.GetCenter(), PlanLine, 1f / _match.Camera.ZoomLevel, 8f);
+        {
+            var start = SimConvert.ToWorld(Builder.Position);
+            DrawDashedLine(start, rect.GetCenter(), PlanLine, 1f / _match.Camera.ZoomLevel, 8f);
+            DrawArc(start, t * 0.45f, 0, Mathf.Tau, 28, PlanLine, 2f / _match.Camera.ZoomLevel);
+        }
 
         // Show how far from own units one may build, around each nearby own unit.
         float radius = _match.Sim.Rules.BuildRadius * t;
@@ -140,6 +157,36 @@ public partial class BuildPlacement : Node2D
             DrawRect(rect, Planned with { A = 0.8f }, filled: false, width: width);
             if (_match.Sim.GetUnit(plan.BuilderId) is { } builder)
                 DrawDashedLine(SimConvert.ToWorld(builder.Position), rect.GetCenter(), PlanLine, width, 8f);
+        }
+    }
+
+    private void DrawNightRange()
+    {
+        var sim = _match.Sim;
+        if (_match.Selection.BuildingId is not { } id || sim.GetBuilding(id) is not { IsComplete: true } building
+            || !_match.IsFriendly(building.FactionId))
+            return;
+        var center = SimConvert.ToWorld(building.Position);
+        if (building.Type.LightRadius > 0)
+            DrawBeacon(center, building.Type.LightRadius * SimConvert.TileSize);
+        if (building.Type.Attack is not { } attack || !sim.IsNight && sim.SecondsToDayNightChange is not (> 0 and <= 30))
+            return;
+        bool lit = sim.IsLit(building);
+        float radius = attack.Range * SimConvert.TileSize * (lit ? 1f : sim.Rules.NightTowerRangeFactor);
+        DrawArc(center, radius, 0, Mathf.Tau, 96, _match.Lit(lit ? PlanLine : new Color("99cffb")), 1.5f / _match.Camera.ZoomLevel);
+    }
+
+    private void DrawBeacon(Vector2 center, float radius)
+    {
+        DrawCircle(center, radius, new Color(1f, 0.82f, 0.25f, 0.08f));
+        DrawArc(center, radius, 0, Mathf.Tau, 96, _match.Lit(PlanLine), 1.5f / _match.Camera.ZoomLevel);
+        foreach (var building in _match.Sim.Buildings)
+        {
+            if (building.Type.Attack == null || !_match.IsFriendly(building.FactionId))
+                continue;
+            var target = SimConvert.ToWorld(building.Position);
+            if (center.DistanceSquaredTo(target) <= radius * radius)
+                DrawArc(target, building.Type.Size * SimConvert.TileSize * 0.55f, 0, Mathf.Tau, 48, _match.Lit(PlanLine), 2f / _match.Camera.ZoomLevel);
         }
     }
 

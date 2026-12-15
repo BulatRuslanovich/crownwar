@@ -22,6 +22,7 @@ public partial class SettingsPanel : Control
 
     public override void _Ready()
     {
+        UiMotion.FitDialog(GetNode<CenterContainer>("Center"));
         _volume = GetNode<HSlider>("Center/Panel/Rows/Grid/Volume");
         _music = GetNode<HSlider>("Center/Panel/Rows/Grid/Music");
         _sounds = GetNode<HSlider>("Center/Panel/Rows/Grid/Sounds");

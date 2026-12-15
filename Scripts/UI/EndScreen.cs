@@ -47,6 +47,7 @@ public partial class EndScreen : CanvasLayer
         (_menuButton = GetNode<Button>("Dim/Center/Panel/Rows/Buttons/Menu")).Pressed += () => _match.RequestMenu();
         _watch.Pressed += () => Visible = false;
         BuildDetails(GetNode<VBoxContainer>("Dim/Center/Panel/Rows"));
+        UiMotion.FitDialog(GetNode<CenterContainer>("Dim/Center"));
         Visible = false;
     }
 
@@ -132,7 +133,7 @@ public partial class EndScreen : CanvasLayer
         _stats.Text = text;
 
         FillAwards(sides);
-        _chart.Show(_match.Stats.Samples, sides, _match.LocalFactionId);
+        _chart.Show(_match, sides);
         ShowMeasure(_chart.Showing);
         FillTable(sides, winners);
         Visible = true;

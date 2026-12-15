@@ -281,7 +281,7 @@ public partial class UnitView : Node2D
     {
         if (Heights.TryGetValue((art.Big, art.Row), out float height))
             return height;
-        var image = sheet.GetImage();
+        using var image = sheet.GetImage();
         int top = art.Feet.Y;
         for (int y = 0; y < art.CellHeight && top == art.Feet.Y; y++)
         {
@@ -299,6 +299,18 @@ public partial class UnitView : Node2D
         return height;
     }
 
+    private bool _compact;
+
+    public void UpdateAppearance(bool compact, Color light)
+    {
+        _sprite.SelfModulate = light;
+        if (compact != _compact)
+        {
+            _compact = compact;
+            _overlay.QueueRedraw();
+        }
+    }
+
     private void DrawOverlay()
     {
         float y = -Height - 4;
@@ -314,7 +326,7 @@ public partial class UnitView : Node2D
     /// <summary>A veteran's rank: one small golden star (with a dark rim) per rank, in a row centred over the bar.</summary>
     private void DrawStars(float y)
     {
-        int stars = _unit.Rank;
+        int stars = _compact && !_selected ? Mathf.Min(1, _unit.Rank) : _unit.Rank;
         if (stars <= 0)
             return;
         const int spacing = 9;

@@ -91,6 +91,10 @@ public partial class Hud : CanvasLayer
         _info = GetNode<Label>("BuildingPanel/Rows/Info");
         _recruitRow = GetNode<Container>("BuildingPanel/Rows/RecruitButtons");
         CreateDoctrineRow(GetNode("BuildingPanel/Rows"), _recruitRow);
+        _toCastle = new Button { FocusMode = Control.FocusModeEnum.None, Visible = false };
+        _toCastle.AddThemeFontSizeOverride("font_size", 14);
+        _toCastle.Pressed += GoToCastle;
+        GetNode("BuildingPanel/Rows").AddChild(_toCastle);
         _queue = GetNode<Label>("BuildingPanel/Rows/Queue");
         _progress = GetNode<ProgressBar>("BuildingPanel/Rows/Progress");
         _upgradeTitle = GetNode<Label>("BuildingPanel/Rows/UpgradeTitle");
@@ -106,6 +110,7 @@ public partial class Hud : CanvasLayer
         GetNode("ResourceBar/Row").AddChild(_dayNight);
         _messages = new MessageFeed { Name = "Messages" };
         AddChild(_messages);
+        AddChild(_threats);
         _messages.Initialize(GetNode<Label>("Message"), MessageDuration);
         _alert = GetNode<AlertIndicator>("AlertIndicator");
         _alert.Initialize(match);
@@ -130,11 +135,32 @@ public partial class Hud : CanvasLayer
         _selectionTypes = GetNode<Container>("SelectionPanel/Rows/Types");
         _selectionHealth = GetNode<ProgressBar>("SelectionPanel/Rows/Health");
         _selectionPanel.Visible = false;
+        FitBottomPanel(_buildingPanel, 0);
+        FitBottomPanel(_selectionPanel, 0);
+        FitBottomPanel(GetNode<Control>("BuildBar"), 0.5f);
+        FitBottomPanel(GetNode<Control>("MinimapPanel"), 1);
         UpdateResourceBar(0f); // filled from the start, even if the match opens paused
+    }
+
+    // The three bottom panels share one row. At large UI scales keep all their buttons clickable.
+    private void FitBottomPanel(Control panel, float anchor)
+    {
+        void Fit()
+        {
+            panel.PivotOffset = new Vector2(panel.Size.X * anchor, panel.Size.Y);
+            float width = GetViewport().GetVisibleRect().Size.X;
+            panel.Scale = Vector2.One * Mathf.Min(1f, (width - 16f) / (1280f - 16f));
+        }
+
+        panel.Resized += Fit;
+        GetViewport().SizeChanged += Fit;
+        panel.TreeExiting += () => GetViewport().SizeChanged -= Fit;
+        Fit();
     }
 
     public override void _Process(double delta)
     {
+        ExpireWarnings();
         UpdateResourceBar((float)delta);
         UpdateWaveCounter();
         UpdateBuildButtons();

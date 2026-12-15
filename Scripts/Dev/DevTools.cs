@@ -23,6 +23,7 @@ namespace Warcrown.Dev;
 ///   --demo-move=&lt;x&gt;,&lt;y&gt;      select all player units and order them to advance to tile (x, y)
 ///   --demo-camera=&lt;x&gt;,&lt;y&gt;    center the camera on tile (x, y)
 ///   --demo-army=&lt;n&gt;          stress test: n player units and n enemy units (every kind) clash on screen
+///   --demo-lineup            line up troops in front of the castle for art comparisons
 ///   --demo-flyers            griffins and a dragon of the player's fly at enemy archers and soldiers near the camera
 ///   --pause                  open the pause menu right away
 ///   --debug-hud              show the developer overlay (F3 toggles it in game)
@@ -98,6 +99,14 @@ public static class DevTools
             DemoMove(match, move);
         if (Arg(args, "--demo-army") is { } army)
             DemoArmy(match, int.Parse(army, CultureInfo.InvariantCulture));
+        if (args.Contains("--demo-lineup") && match.Sim.GetFaction(match.LocalFactionId) is { } player
+            && match.Sim.GetBuilding(player.CapitalId) is { } castle)
+        {
+            string[] kinds = { "infantry", "archer", "heavy", "cavalry", "crossbowman", "monk", "ram", "trebuchet" };
+            for (int i = 0; i < kinds.Length; i++)
+                match.Sim.SpawnUnit(kinds[i], player.Id, castle.Position + new SimVector2((i - 3.5f) * 1.4f, 3.8f));
+            match.Camera.CenterOn(SimConvert.ToWorld(castle.Position));
+        }
         if (args.Contains("--demo-flyers"))
             DemoFlyers(match);
         if (args.Contains("--pause"))

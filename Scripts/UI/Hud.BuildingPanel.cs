@@ -30,9 +30,47 @@ public partial class Hud
         UpdateBuildingInfo(building, own);
         UpdateRecruitButtons(building, own);
         UpdateDoctrine(building, own);
+        UpdateBarracks(building, own);
         UpdateUpgrade(building, own);
         UpdateDemolish(building, own);
         UpdateQueue(building, own);
+    }
+
+    private Button _toCastle = null!;
+    private (int Level, string? Doctrine, int Text)? _barracksShown;
+
+    private void GoToCastle()
+    {
+        if (_match.Sim.GetFaction(_match.LocalFactionId) is not { } player ||
+            _match.Sim.GetBuilding(player.CapitalId) is not { } castle)
+            return;
+        _placement.Cancel();
+        _match.Selection.SelectBuilding(castle.Id);
+        _match.Camera.CenterOn(SimConvert.ToWorld(castle.Position));
+    }
+
+    private void UpdateBarracks(Building building, bool own)
+    {
+        var sim = _match.Sim;
+        var player = sim.GetFaction(_match.LocalFactionId);
+        _toCastle.Visible = own && building.Type.UnlocksUnits && player != null && sim.GetBuilding(player.CapitalId) != null;
+        if (!_toCastle.Visible || player == null)
+            return;
+        int level = sim.UnlockLevel(player.Id);
+        if (!Changed(ref _barracksShown, (level, player.Doctrine, _textVersion)))
+            return;
+        _toCastle.Text = Tr("HUD_TRAIN_AT_CASTLE");
+        _toCastle.TooltipText = "";
+        var next = sim.Rules.Units.All
+            .Where(type => type.BarracksRequired > level &&
+                (type.Doctrine == null || player.Doctrine == null || type.Doctrine == player.Doctrine))
+            .GroupBy(type => type.BarracksRequired).OrderBy(group => group.Key).FirstOrDefault();
+        if (next == null)
+            return;
+        _toCastle.Text += "\n" + string.Format(Tr("HUD_NEXT_UNLOCK"), next.Key, string.Join(" / ", next.Select(Names.Of)));
+        foreach (var type in next)
+            if (player.Doctrine == null && sim.Rules.FindDoctrine(type.Doctrine) is { } doctrine)
+                _toCastle.TooltipText += $"{Tr(HudText.DoctrineKey(doctrine))} · {Names.Of(type)}\n";
     }
 
     private (int Id, int Health, int Tier, int Built, int Slots, int Reserve, int Regen, int Text, int Night) _infoShown;
@@ -45,8 +83,10 @@ public partial class Hud
     {
         int built = building.IsComplete ? 101 : (int)(building.ConstructionProgress * 100f);
         int slots = building.Type.Recruits.Count > 0 ? _match.Sim.TrainingSlots(building) : 0;
-        // 0 by day; at night, for a building that shoots: 1 in the dark, 2 lit by a beacon.
-        int night = !_match.Sim.IsNight || building.Type.Attack == null || !building.IsComplete ? 0 : _match.Sim.IsLit(building) ? 2 : 1;
+        // 0 by day, 1/2 for unlit/lit at night, 3/4 for the preview just before dusk.
+        bool dusk = !_match.Sim.IsNight && _match.Sim.SecondsToDayNightChange is > 0 and <= 30;
+        int night = !building.IsComplete || building.Type.Attack == null || !(_match.Sim.IsNight || dusk)
+            ? 0 : (_match.Sim.IsLit(building) ? 2 : 1) + (dusk ? 2 : 0);
         if (!Changed(ref _infoShown, (building.Id, building.Health, building.Type.Tier, built, slots, building.Deposit?.Reserve ?? 0,
                 building.Deposit?.RegenTicksLeft / Simulation.TicksPerSecond ?? 0, _textVersion, night)))
             return;
@@ -58,7 +98,9 @@ public partial class Hud
             info += "\n" + string.Format(Tr("HUD_UNDER_CONSTRUCTION"), building.ConstructionProgress * 100f);
         else if (building.Deposit is { } deposit)
             info += "\n" + HudText.DescribeDeposit(deposit, building.Type.YieldBonus);
-        if (night > 0)
+        if (night >= 3)
+            info += "\n" + string.Format(Tr("HUD_DUSK_RANGE"), building.Type.Attack!.Range * (night == 4 ? 1f : _match.Sim.Rules.NightTowerRangeFactor));
+        else if (night > 0)
             info += "\n" + (night == 2 ? Tr("HUD_NIGHT_LIT") : string.Format(Tr("HUD_NIGHT_DARK"), _match.Sim.AttackRangeOf(building)));
         _info.Text = info;
         // A mine's yield and reserve are in the panel already: its tooltip says what a mine is.
