@@ -111,9 +111,11 @@ public sealed partial class NetMatchDriver : IDisposable
             return;
         if (LogChecksums)
             Godot.GD.Print($"[net] faction {faction} rejoining: sending {_history.Count} frames");
-        _session.Send(peer, start with { YourFaction = faction, RejoinToken = _session.TokenOf(faction), Rejoin = true });
+        // Start is the replay barrier. Live frames can arrive first on channel 1, but are
+        // buffered by tick until the entire history has arrived on ordered channel 2.
         foreach (var frame in _history)
-            _session.Send(peer, frame);
+            _session.SendReplay(peer, frame);
+        _session.SendReplay(peer, start with { YourFaction = faction, RejoinToken = _session.TokenOf(faction), Rejoin = true });
         if (IsPausedByPlayer)
             _session.Send(peer, new PauseMessage(true, PausedBy));
     }
@@ -141,6 +143,7 @@ public sealed partial class NetMatchDriver : IDisposable
             _sinceSave = 0;
             SaveNow();
         }
+        _frameMs += (Math.Min(delta * 1000, 100) - _frameMs) * 0.05;
         _sinceLinkCheck += delta;
         if (_sinceLinkCheck >= 1.0)
         {

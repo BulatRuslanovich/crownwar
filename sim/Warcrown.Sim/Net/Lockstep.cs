@@ -10,7 +10,7 @@ namespace Warcrown.Sim.Net;
 /// </summary>
 public sealed class LockstepHost
 {
-    /// <summary>Ticks between issuing a command and it taking effect (150 ms at 20 ticks/s).</summary>
+    /// <summary>Initial delay and number of bootstrap frames (150 ms at 20 ticks/s).</summary>
     public const int InputDelay = 3;
 
     /// <summary>Inputs this far ahead of the next frame are refused (a misbehaving or broken peer).</summary>
@@ -121,6 +121,16 @@ public sealed class LockstepPeer
 {
     /// <summary>Upper bound for <see cref="InputDelay"/> (half a second): beyond that the game feels broken anyway.</summary>
     public const int MaxInputDelay = 10;
+    public const int MinInputDelay = 1;
+
+    // Include both frame polls. A single tick is reserved for fast, stable links.
+    public static int TargetDelay(double pingMs, double jitterMs, double frameMs)
+    {
+        if (pingMs < 0 || jitterMs < 0)
+            return LockstepHost.InputDelay;
+        double budget = pingMs + 4 * jitterMs + 2 * frameMs + 5;
+        return Math.Clamp((int)Math.Ceiling(budget / (Simulation.TickDuration * 1000)), MinInputDelay, MaxInputDelay);
+    }
 
     private readonly Dictionary<int, FrameMessage> _frames = new();
     private readonly List<Command> _local = new();
@@ -136,7 +146,7 @@ public sealed class LockstepPeer
     public int InputDelay
     {
         get => _inputDelay;
-        set => _inputDelay = Math.Clamp(value, LockstepHost.InputDelay, MaxInputDelay);
+        set => _inputDelay = Math.Clamp(value, MinInputDelay, MaxInputDelay);
     }
 
     public void QueueLocal(Command command) => _local.Add(command);

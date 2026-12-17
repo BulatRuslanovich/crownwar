@@ -20,6 +20,7 @@ public partial class NetSession : Node
     public const int GamePort = 47800;
     public const int MaxSlots = 4;
     private const double ConnectTimeout = 6.0;
+    private const double ReplayTimeout = 60.0;
     private const int PeerTimeoutLimit = 32;
     private const int PeerTimeoutMinMs = 3000;
     private const int PeerTimeoutMaxMs = 8000;
@@ -28,6 +29,11 @@ public partial class NetSession : Node
     private LanDiscovery? _discovery;
     private string _localName = "";
     private bool _helloSent;
+    private bool _accepted;
+    private string _address = "";
+    public sealed record ReturnTarget(string Address, string Name, int Seed, string Token);
+    public ReturnTarget? LostMatch { get; private set; }
+    private ReturnTarget? _retry;
     private double _connectingFor;
     private readonly HashSet<int> _greeted = new();
     private readonly Dictionary<int, int> _factionOfPeer = new();
@@ -75,11 +81,13 @@ public partial class NetSession : Node
         : _factionOfPeer.TryGetValue(peerId, out int faction) && _players.TryGetValue(faction, out var p) ? p.Name
         : "?";
 
+    public bool CanAnswerSearch => _discovery?.IsListening == true;
+
     public Error Host(string playerName)
     {
         Close();
         _peer = new ENetMultiplayerPeer();
-        var error = _peer.CreateServer(GamePort, MaxSlots - 1);
+        var error = _peer.CreateServer(GamePort, MaxSlots - 1, ChannelCount);
         if (error != Error.Ok)
         {
             _peer = null;
@@ -95,24 +103,28 @@ public partial class NetSession : Node
         _discovery = new LanDiscovery();
         AddChild(_discovery);
         // Announced in the lobby (free slots) and during the match (places of players who dropped out).
-        _discovery.Announce(GamePort, () => InMatch
-            ? (_localName, _players.Count - _departed.Count, _departed.Count, true)
-            : (_localName, Slots.Count(s => s.Kind == NetSlotKind.Human), Slots.Count(s => s.Kind == NetSlotKind.Empty), false));
+        _discovery.Announce(() => InMatch
+            ? (_localName, _players.Count - _departed.Count, _departed.Count, true,
+                StartedWith?.Mode ?? Mode, StartedWith?.Slots.Count(s => s.Kind == NetSlotKind.Bot) ?? 0)
+            : (_localName, Slots.Count(s => s.Kind == NetSlotKind.Human), Slots.Count(s => s.Kind == NetSlotKind.Empty),
+                false, Mode, Slots.Count(s => s.Kind == NetSlotKind.Bot)));
         LobbyUpdated?.Invoke();
         return Error.Ok;
     }
 
-    public Error Join(string address, string playerName)
+    public Error Join(string address, string playerName, ReturnTarget? retry = null)
     {
         Close();
         _peer = new ENetMultiplayerPeer();
-        var error = _peer.CreateClient(address.Trim(), GamePort);
+        var error = _peer.CreateClient(address.Trim(), GamePort, ChannelCount);
         if (error != Error.Ok)
         {
             _peer = null;
             return error;
         }
         Wire();
+        _retry = retry;
+        _address = address.Trim();
         IsHost = false;
         _localName = Trim(playerName);
         _connectingFor = 0;
@@ -128,6 +140,7 @@ public partial class NetSession : Node
             _peer.Close();
             _peer = null;
         }
+        _discovery?.Stop();
         _discovery?.QueueFree();
         _discovery = null;
         _greeted.Clear();
@@ -142,7 +155,8 @@ public partial class NetSession : Node
         Resumed = null;
         Slots = new List<NetSlot>();
         Mode = MatchMode.Versus;
-        _helloSent = false;
+        _helloSent = _accepted = false;
+        _retry = LostMatch = null;
         IsHost = false;
         InMatch = false;
     }
@@ -175,10 +189,11 @@ public partial class NetSession : Node
         if (!PollPeer())
             return;
 
-        if (!IsHost && !_helloSent)
+        if (!IsHost && !_accepted)
         {
             _connectingFor += delta;
-            if (_peer.GetConnectionStatus() == MultiplayerPeer.ConnectionStatus.Disconnected || _connectingFor > ConnectTimeout)
+            if (_peer.GetConnectionStatus() == MultiplayerPeer.ConnectionStatus.Disconnected ||
+                _connectingFor > (_helloSent && _early.Count > 0 ? ReplayTimeout : ConnectTimeout))
             {
                 Fail("NET_CONNECT_FAILED");
                 return;
@@ -215,7 +230,11 @@ public partial class NetSession : Node
     {
         switch (message)
         {
-            case LobbyMessage lobby:
+            case LobbyMessage when _retry != null:
+                Fail("NET_MATCH_CHANGED");
+                break;
+            case LobbyMessage lobby when !InMatch:
+                AcceptHost();
                 Slots = lobby.Slots.ToList();
                 Mode = lobby.Mode;
                 LobbyUpdated?.Invoke();
@@ -223,7 +242,15 @@ public partial class NetSession : Node
             case RejectMessage reject:
                 Fail(reject.Reason);
                 break;
-            case StartMessage start:
+            case StartMessage start when !InMatch:
+                if (_retry != null && (!start.Rejoin || start.Seed != _retry.Seed || start.RejoinToken != _retry.Token))
+                {
+                    Fail("NET_MATCH_CHANGED");
+                    break;
+                }
+                AcceptHost();
+                StartedWith = start;
+                _retry = null;
                 InMatch = true;
                 RejoinStore.Save(start.RejoinToken); // survives a crash, so the player can come back
                 MatchStarting?.Invoke(start);
@@ -234,6 +261,15 @@ public partial class NetSession : Node
                 else
                     MessageReceived.Invoke(1, message);
                 break;
+        }
+    }
+
+    private void AcceptHost()
+    {
+        if (!_accepted)
+        {
+            _accepted = true;
+            ServerHistory.Remember(_address);
         }
     }
 
@@ -251,7 +287,8 @@ public partial class NetSession : Node
         if (!IsHost && id == 1 && !_helloSent)
         {
             _helloSent = true;
-            Send(1, new HelloMessage(GameVersion.Current, _localName, RejoinStore.Load()));
+            _address = _peer.GetPeer(1).GetRemoteAddress();
+            Send(1, new HelloMessage(GameVersion.Network, _localName, _retry?.Token ?? RejoinStore.Load()));
         }
     }
 
@@ -285,7 +322,10 @@ public partial class NetSession : Node
 
     private void Fail(string reasonKey)
     {
+        var target = !IsHost && InMatch && StartedWith is { } start
+            ? new ReturnTarget(_address, _localName, start.Seed, start.RejoinToken) : null;
         Close();
+        LostMatch = target;
         Failed?.Invoke(reasonKey);
     }
 

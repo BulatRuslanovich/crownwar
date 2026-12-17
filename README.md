@@ -41,7 +41,11 @@ Open **Network game → Host a game**. Other players on the same network can sel
 
 In **Battle**, assign teams and fill empty seats with bots. **Defense** is cooperative and uses human players only.
 
-If a lobby doesn't appear, check that everyone has the same game version and [rules file](Data/rules.json). Warcrown uses UDP port `47801` for discovery and `47800` for gameplay.
+Use **Refresh** to query nearby hosts and the last eight successfully joined IPv4 addresses. **Recent** fills the address field for manual connections, including VPNs that block broadcast. The list shows mode, human seats, bots and approximate query latency. A missing ping means the query got no reply. Direct joining may still work.
+
+Warcrown uses UDP `47800` for gameplay, `47801` for announcements and `47802` for active discovery and ping. If a lobby is missing, check these ports and try the host IP directly. All players need the same network protocol and [rules file](Data/rules.json).
+
+After a disconnect during play, the client tries to return to the same match up to four times. **Back** cancels the retries. The host must still be running or resume the same save.
 
 ## Controls
 

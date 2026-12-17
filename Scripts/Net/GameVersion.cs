@@ -11,6 +11,9 @@ public static class GameVersion
 {
     public const string Number = "1.1.0";
 
+    // Transport changes do not invalidate deterministic match saves.
+    public static string Network => Current + "/2";
+
     private static string? _current;
 
     public static string Current => _current ??= $"{Number}+{DataHash():x8}";

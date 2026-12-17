@@ -114,12 +114,31 @@ BUILDING_CATAPULT,Catapult,Катапульта
 MSG_UNDER_ATTACK,You are under attack! (Space — go there),Вас атакуют! (Пробел — к месту боя)
 MENU_NETWORK,Network game,Сетевая игра
 NET_TITLE,Network game,Сетевая игра
+NET_RECENT,Recent,Недавние
+NET_REFRESH,Refresh,Обновить
+NET_PING,{0:0} ms,{0:0} мс
+NET_UNVERIFIED,No reply,Нет ответа
+NET_ACTIVE_ONLY,UDP 47801 busy. Active search only. Try the host IP.,UDP 47801 занят. Работает только активный поиск. Попробуйте IP хоста.
+NET_SEND_ERROR,Search failed on some adapters. Check UDP 47801 and 47802.,Ошибка поиска на части адаптеров. Проверьте UDP 47801 и 47802.
+NET_NO_PROBES,UDP 47802 unavailable. Ping queries disabled.,UDP 47802 недоступен. Запросы пинга отключены.
+NET_LOST,Connection lost. Retrying… Back cancels.,Связь потеряна. Повторяем подключение… «Назад» для отмены.
+NET_RETRY,Reconnecting to {0}… {1}/{2},Возвращаемся на {0}… {1}/{2}
+NET_MATCH_CHANGED,The host is no longer running this match.,У хоста уже другая игра.
 NET_YOUR_NAME,Your name,Ваше имя
 NET_HOST_GAME,Host a game,Создать игру
 NET_FOUND_GAMES,Games on your network:,Игры в вашей сети:
 NET_SEARCHING,Searching... Games hosted on the same Wi-Fi appear here.,Поиск... Здесь появятся игры из той же сети Wi-Fi.
 NET_DISCOVERY_UNAVAILABLE,Cannot search the network (is another copy of the game open?). Enter the host's address below.,Не удаётся искать игры в сети (открыта ещё одна копия игры?). Введите адрес хоста ниже.
-NET_GAME_ENTRY,{0} — {1}/{2} players ({3}),{0} — игроков {1}/{2} ({3})
+NET_HOST_COLUMN,Host,Хост
+NET_MODE_COLUMN,Mode,Режим
+NET_SEATS,Players,Игроки
+NET_LATENCY,Ping,Пинг
+NET_IP,Address,Адрес
+NET_STATE,Status,Статус
+NET_BOTS,Bots,Боты
+NET_ENTER,Join,Войти
+NET_RETURN,Rejoin,Вернуться
+NET_INCOMPATIBLE,Incompatible,Несовместимо
 NET_OTHER_VERSION,different game version,другая версия игры
 NET_GAME_FULL,full,мест нет
 NET_ADDRESS_HINT,Host IP address,IP-адрес хоста
@@ -127,7 +146,7 @@ NET_JOIN,Join,Подключиться
 NET_ENTER_ADDRESS,Enter the host's IP address or pick a game from the list.,Введите IP-адрес хоста или выберите игру из списка.
 NET_CONNECTING,Connecting to {0}...,Подключение к {0}...
 NET_HOST_FAILED,Could not host a game: the port is busy (is a game already hosted on this PC?).,Не удалось создать игру: порт занят (на этом компьютере уже создана игра?).
-NET_CONNECT_FAILED,Could not connect to the host.,Не удалось подключиться к хосту.
+NET_CONNECT_FAILED,No response from host. Check the address and UDP 47800.,Хост не отвечает. Проверьте адрес и доступность UDP 47800.
 NET_REJECT_VERSION,The host runs a different version of the game.,У хоста другая версия игры.
 NET_REJECT_STARTED,The match has already started.,Матч уже начался.
 NET_REJECT_FULL,The game is full.,Свободных мест нет.
@@ -200,7 +219,7 @@ NET_REJOINING,Returning to the match… {0:0}%,Возвращение в мат�
 NET_YOU_RETURNED,You are back in command of your faction,Вы снова командуете своей фракцией
 NET_PLAYER_RETURNED,{0} is back in the game,{0} вернулся в игру
 NET_GAME_REJOIN,match in progress: you can rejoin,"идёт матч, можно вернуться"
-NET_GAME_RUNNING,match in progress,идёт матч
+NET_GAME_RUNNING,In game,Идёт матч
 SCORE_STANCE,Relations,Отношения
 DIPLO_TITLE,Diplomacy,Дипломатия
 DIPLO_BUTTON,Diplomacy [P],Дипломатия [P]

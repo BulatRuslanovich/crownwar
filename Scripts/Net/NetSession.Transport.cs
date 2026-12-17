@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using Warcrown.Core;
-using Warcrown.Sim.AI;
 using Warcrown.Sim.Net;
 
 namespace Warcrown.Net;
@@ -14,11 +12,18 @@ public partial class NetSession
     /// <summary>Dev (--net-lag): outgoing packets are held back this long, plus up to <see cref="DevJitterMs"/>, to test a poor link on one PC.</summary>
     public int DevLagMs { get; set; }
     public int DevJitterMs { get; set; }
-    private readonly Queue<(ulong DueMs, int PeerId, byte[] Data)> _delayed = new();
+    // Channel 0 keeps lobby/start ordered. Live frames and input use 1, replay uses 2.
+    private const int ChannelCount = 3;
+    private readonly Queue<(ulong DueMs, int PeerId, int Channel, byte[] Data)> _delayed = new();
     private ulong _lastDueMs;
     private readonly Random _devRandom = new();
 
-    public void Send(int peerId, NetMessage message)
+    public void Send(int peerId, NetMessage message) =>
+        Send(peerId, message, message is InputMessage or FrameMessage or CaughtUpMessage ? 1 : 0);
+
+    public void SendReplay(int peerId, NetMessage message) => Send(peerId, message, 2);
+
+    private void Send(int peerId, NetMessage message, int channel)
     {
         if (_peer == null)
             return;
@@ -27,15 +32,16 @@ public partial class NetSession
         {
             // Never before an earlier packet: the channel is ordered anyway.
             _lastDueMs = Math.Max(_lastDueMs, Time.GetTicksMsec() + (ulong)(DevLagMs + _devRandom.Next(DevJitterMs + 1)));
-            _delayed.Enqueue((_lastDueMs, peerId, data));
+            _delayed.Enqueue((_lastDueMs, peerId, channel, data));
             return;
         }
-        Put(peerId, data);
+        Put(peerId, channel, data);
     }
 
-    private void Put(int peerId, byte[] data)
+    private void Put(int peerId, int channel, byte[] data)
     {
         _peer!.TransferMode = MultiplayerPeer.TransferModeEnum.Reliable;
+        _peer.TransferChannel = channel;
         _peer.SetTargetPeer(peerId);
         _peer.PutPacket(data);
     }
@@ -45,7 +51,7 @@ public partial class NetSession
         while (_peer != null && _delayed.TryPeek(out var next) && next.DueMs <= Time.GetTicksMsec())
         {
             _delayed.Dequeue();
-            Put(next.PeerId, next.Data);
+            Put(next.PeerId, next.Channel, next.Data);
         }
     }
 

@@ -49,12 +49,33 @@ public partial class Lobby : Control
             _rows.Add(CreateRow(grid, i));
 
         _info.Text = _session.IsHost ? string.Format(Tr("NET_HOST_ADDRESS"), string.Join(", ", LocalAddresses())) : "";
+        if (_session.IsHost && !_session.CanAnswerSearch)
+            _info.Text += " " + Tr("NET_NO_PROBES");
         _info.Visible = _session.IsHost;
         _start.Visible = _session.IsHost;
 
         _session.LobbyUpdated += Refresh;
         Refresh();
         (_session.IsHost ? _start : _leaveButton).GrabFocus();
+    }
+
+    private double _untilPing;
+    public override void _Process(double delta)
+    {
+        if ((_untilPing -= delta) > 0)
+            return;
+        _untilPing = 1;
+        if (!_session.IsHost && _session.LinkTo(1) is { } host)
+            _hint.Text = Tr("NET_WAITING_HOST_START") + "  ·  " + string.Format(Tr("NET_PING"), host.RoundTrip);
+        if (!_session.IsHost)
+            return;
+        foreach (var (slot, index) in _session.Slots.Select((slot, index) => (slot, index)))
+            if (slot.Kind == NetSlotKind.Human && slot.PeerId != 1 && _session.LinkTo(slot.PeerId) is { } link)
+            {
+                var label = _rows[index].Name;
+                label.Text = $"{index + 1}. {slot.Name}  ·  " + string.Format(Tr("NET_PING"), link.RoundTrip);
+                label.TooltipText = label.Text;
+            }
     }
 
     public override void _ExitTree() => _session.LobbyUpdated -= Refresh;
@@ -120,6 +141,7 @@ public partial class Lobby : Control
         for (int i = 0; i < _rows.Count; i++)
         {
             var (name, kind, team) = _rows[i];
+            name.TooltipText = "";
             if (i >= slots.Count)
             {
                 name.Text = "";

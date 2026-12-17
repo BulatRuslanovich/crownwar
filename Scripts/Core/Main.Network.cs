@@ -33,14 +33,17 @@ public partial class Main
         _session = null;
     }
 
-    private void ShowNetMenu(string? problemKey)
+    private void ShowNetMenu(string? problemKey, NetSession.ReturnTarget? target = null)
     {
         GetTree().Paused = false;
         EnsureBackdrop();
         var menu = NetMenuScene.Instantiate<NetMenu>();
         menu.Initialize(Session(), problemKey);
+        menu.LogDiscovery = _devNetLog;
         menu.BackRequested += ShowMenu;
         Replace(menu);
+        if (target != null)
+            menu.BeginRetry(target);
     }
 
     private void OnLobbyUpdated()
@@ -64,7 +67,7 @@ public partial class Main
 
     private void StartNetworkMatch(StartMessage start)
     {
-        if (_session == null)
+        if (_session == null || !_session.InMatch)
             return;
         var slots = start.Slots.Select(s => new SlotConfig(
             s.Kind == NetSlotKind.Bot ? SlotKind.Bot : SlotKind.Human, s.Name, (BotDifficulty)s.Difficulty, s.Team)).ToList();
@@ -83,10 +86,19 @@ public partial class Main
             DevDiplomacyTest(match);
     }
 
-    /// <summary>Lost connection, rejected, host gone: in a match the end screen explains; elsewhere back to the network menu.</summary>
+    /// <summary>Only a dropped client in a live match should retry automatically.</summary>
     private void OnSessionFailed(string reasonKey)
     {
-        if (_screen is MatchController match)
+        if (_session == null)
+            return;
+        if (_screen is NetMenu menu && menu.RetryFailed(reasonKey))
+            return;
+        if (_screen is MatchController { Sim.IsOver: false } && reasonKey == "NET_HOST_LEFT"
+            && _session.LostMatch is { } target)
+        {
+            ShowNetMenu(null, target);
+        }
+        else if (_screen is MatchController match)
             match.ShowNetworkProblem(reasonKey);
         else
             ShowNetMenu(reasonKey);

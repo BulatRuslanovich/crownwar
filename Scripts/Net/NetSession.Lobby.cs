@@ -94,8 +94,8 @@ public partial class NetSession
     {
         switch (message)
         {
-            case HelloMessage hello:
-                if (hello.Version != GameVersion.Current)
+            case HelloMessage hello when !_greeted.Contains(from):
+                if (hello.Version != GameVersion.Network)
                     Reject(from, "NET_REJECT_VERSION");
                 else if (InMatch && ReturningFaction(hello) is { } back)
                 {

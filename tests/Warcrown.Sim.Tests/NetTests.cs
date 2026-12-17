@@ -425,7 +425,18 @@ public class LockstepEndToEndTests
         peer.InputDelay = 99;
         Assert.That(peer.InputDelay, Is.EqualTo(LockstepPeer.MaxInputDelay));
         peer.InputDelay = 0;
-        Assert.That(peer.InputDelay, Is.EqualTo(LockstepHost.InputDelay));
+        Assert.That(peer.InputDelay, Is.EqualTo(LockstepPeer.MinInputDelay));
+    }
+
+    [TestCase(-1, -1, 16, 3)]
+    [TestCase(4, 1, 16, 1)]
+    [TestCase(30, 4, 16, 2)]
+    [TestCase(70, 5, 16, 3)]
+    [TestCase(5, 0, 33, 2)]
+    [TestCase(600, 50, 16, 10)]
+    public void DelayTracksNetworkAndFrameBudget(int ping, int jitter, int frame, int ticks)
+    {
+        Assert.That(LockstepPeer.TargetDelay(ping, jitter, frame), Is.EqualTo(ticks));
     }
 
     private sealed record StopProbe(int FactionId) : Command(FactionId);
@@ -464,7 +475,7 @@ public class LockstepEndToEndTests
 
             // Player 1's link gets better and worse: its input delay changes every few seconds.
             if (now % 100 == 50)
-                players[1].Peer.InputDelay = LockstepHost.InputDelay + rng.Next(0, 6);
+                players[1].Peer.InputDelay = rng.Next(LockstepPeer.MinInputDelay, LockstepPeer.MaxInputDelay + 1);
 
             foreach (var p in players.Where(p => p.Connected))
             {
