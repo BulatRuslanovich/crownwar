@@ -57,13 +57,13 @@ public partial class MainMenu : Control
 
         (_startButton = GetNode<Button>("Center/Panel/Rows/Start")).Pressed += Start;
         GetNode<Button>("Center/Panel/Rows/Network").Pressed += () => NetworkRequested?.Invoke();
-        GetNode<Button>("Center/Panel/Rows/Help").Pressed += () =>
+        GetNode<Button>("Center/Panel/Rows/Utilities/Help").Pressed += () =>
         {
             _menuPanel.Visible = false;
             _help.Visible = true;
         };
         _help.Closed += () => _menuPanel.Visible = true;
-        GetNode<Button>("Center/Panel/Rows/Settings").Pressed += () =>
+        GetNode<Button>("Center/Panel/Rows/Utilities/Settings").Pressed += () =>
         {
             _menuPanel.Visible = false;
             _settings.Visible = true;

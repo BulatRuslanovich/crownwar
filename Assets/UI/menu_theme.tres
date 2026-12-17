@@ -1,0 +1,159 @@
+[gd_resource type="Theme" format=3]
+
+[sub_resource type="StyleBoxFlat" id="frame"]
+content_margin_left = 32
+content_margin_right = 32
+content_margin_top = 28
+content_margin_bottom = 28
+bg_color = Color(0.062, 0.083, 0.113, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.55, 0.43, 0.27, 1)
+shadow_color = Color(0, 0, 0, 0.65)
+shadow_size = 18
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="iron"]
+content_margin_left = 14
+content_margin_right = 14
+content_margin_top = 7
+content_margin_bottom = 7
+bg_color = Color(0.13, 0.163, 0.202, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.29, 0.32, 0.35, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="lit"]
+content_margin_left = 14
+content_margin_right = 14
+content_margin_top = 7
+content_margin_bottom = 7
+bg_color = Color(0.2, 0.24, 0.28, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.78, 0.61, 0.36, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="down"]
+content_margin_left = 14
+content_margin_right = 14
+content_margin_top = 7
+content_margin_bottom = 7
+bg_color = Color(0.09, 0.11, 0.15, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.68, 0.5, 0.27, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="wine"]
+content_margin_left = 14
+content_margin_right = 14
+content_margin_top = 7
+content_margin_bottom = 7
+bg_color = Color(0.39, 0.106, 0.122, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.76, 0.56, 0.29, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="ruby"]
+content_margin_left = 14
+content_margin_right = 14
+content_margin_top = 7
+content_margin_bottom = 7
+bg_color = Color(0.52, 0.15, 0.15, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.94, 0.75, 0.42, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="field"]
+content_margin_left = 14
+content_margin_right = 14
+content_margin_top = 7
+content_margin_bottom = 7
+bg_color = Color(0.033, 0.048, 0.067, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.24, 0.28, 0.32, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="track"]
+bg_color = Color(0.04, 0.05, 0.07, 1)
+content_margin_top = 3
+content_margin_bottom = 3
+
+[sub_resource type="StyleBoxFlat" id="gold"]
+bg_color = Color(0.72, 0.54, 0.29, 1)
+content_margin_top = 3
+content_margin_bottom = 3
+
+[sub_resource type="StyleBoxEmpty" id="empty"]
+
+[resource]
+CheckBox/styles/normal = SubResource("empty")
+CheckBox/styles/pressed = SubResource("empty")
+CheckBox/styles/hover = SubResource("empty")
+CheckBox/styles/hover_pressed = SubResource("empty")
+PanelContainer/styles/panel = SubResource("frame")
+Button/styles/normal = SubResource("iron")
+Button/styles/hover = SubResource("lit")
+Button/styles/pressed = SubResource("down")
+Button/styles/hover_pressed = SubResource("down")
+PrimaryAction/base_type = &"Button"
+PrimaryAction/styles/normal = SubResource("wine")
+PrimaryAction/styles/hover = SubResource("ruby")
+PrimaryAction/colors/font_color = Color(1, 0.88, 0.66, 1)
+LineEdit/styles/normal = SubResource("field")
+LineEdit/colors/font_color = Color(0.96, 0.91, 0.81, 1)
+LineEdit/colors/font_placeholder_color = Color(0.6, 0.63, 0.67, 1)
+OptionButton/styles/normal = SubResource("iron")
+OptionButton/styles/hover = SubResource("lit")
+OptionButton/styles/pressed = SubResource("down")
+PopupMenu/styles/panel = SubResource("field")
+PopupMenu/styles/hover = SubResource("lit")
+HSlider/styles/slider = SubResource("track")
+HSlider/styles/grabber_area = SubResource("gold")
+HSlider/styles/grabber_area_highlight = SubResource("gold")
+RichTextLabel/styles/normal = SubResource("field")
+RichTextLabel/colors/default_color = Color(0.87, 0.85, 0.79, 1)
+RichTextLabel/constants/line_separation = 4

@@ -10,7 +10,7 @@ namespace Warcrown.UI;
 /// coming), still standing or fallen, and army and buildings for the player and allies. Enemy numbers stay hidden
 /// ("?") unless the fog has lifted.
 /// </summary>
-public partial class Scoreboard : PanelContainer
+public partial class Scoreboard : MenuFrame
 {
     private MatchController _match = null!;
     private GridContainer _grid = null!;

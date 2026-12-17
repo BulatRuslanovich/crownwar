@@ -28,6 +28,7 @@ public partial class EndScreen : CanvasLayer
     private Button _restart = null!;
     private VBoxContainer _details = null!;
     private HBoxContainer _awards = null!;
+    private HBoxContainer _measures = null!;
     private StatsChart _chart = null!;
     private GridContainer _table = null!;
     private readonly List<Button> _measureButtons = new();
@@ -47,7 +48,6 @@ public partial class EndScreen : CanvasLayer
         (_menuButton = GetNode<Button>("Dim/Center/Panel/Rows/Buttons/Menu")).Pressed += () => _match.RequestMenu();
         _watch.Pressed += () => Visible = false;
         BuildDetails(GetNode<VBoxContainer>("Dim/Center/Panel/Rows"));
-        UiMotion.FitDialog(GetNode<CenterContainer>("Dim/Center"));
         Visible = false;
     }
 
@@ -64,9 +64,9 @@ public partial class EndScreen : CanvasLayer
         _awards.AddThemeConstantOverride("separation", 28);
         _details.AddChild(_awards);
 
-        var measures = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        measures.AddThemeConstantOverride("separation", 8);
-        _details.AddChild(measures);
+        _measures = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        _measures.AddThemeConstantOverride("separation", 8);
+        _details.AddChild(_measures);
         foreach (var (measure, key) in new[]
                  {
                      (StatsChart.Measure.Army, "STATS_ARMY"), (StatsChart.Measure.Income, "STATS_INCOME"),
@@ -76,14 +76,14 @@ public partial class EndScreen : CanvasLayer
             var button = new Button { Text = key, ToggleMode = true, FocusMode = Control.FocusModeEnum.None };
             button.AddThemeFontSizeOverride("font_size", 14);
             button.Pressed += () => ShowMeasure(measure);
-            measures.AddChild(button);
+            _measures.AddChild(button);
             _measureButtons.Add(button);
         }
 
         _chart = new StatsChart { CustomMinimumSize = new Vector2(880, 200) };
         _details.AddChild(_chart);
 
-        _table = new GridContainer { Columns = 9 };
+        _table = new GridContainer { Columns = 9, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
         _table.AddThemeConstantOverride("h_separation", 18);
         _table.AddThemeConstantOverride("v_separation", 6);
         _details.AddChild(_table);
@@ -133,6 +133,7 @@ public partial class EndScreen : CanvasLayer
         _stats.Text = text;
 
         FillAwards(sides);
+        _measures.Visible = _chart.Visible = _match.Stats.Samples.Count >= 2;
         _chart.Show(_match, sides);
         ShowMeasure(_chart.Showing);
         FillTable(sides, winners);

@@ -1,5 +1,8 @@
 [gd_scene format=3]
 
+[ext_resource type="Theme" path="res://Assets/UI/menu_theme.tres" id="theme_menu"]
+[ext_resource type="Script" path="res://Scripts/UI/MenuFrame.cs" id="frame_menu"]
+
 [ext_resource type="Script" path="res://Scripts/UI/EndScreen.cs" id="1_end"]
 
 [node name="EndScreen" type="CanvasLayer"]
@@ -13,7 +16,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 0.45)
+color = Color(0.018, 0.032, 0.055, 0.68)
 
 [node name="Center" type="CenterContainer" parent="Dim"]
 layout_mode = 1
@@ -25,6 +28,8 @@ grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Dim/Center"]
 layout_mode = 2
+theme = ExtResource("theme_menu")
+script = ExtResource("frame_menu")
 
 [node name="Rows" type="VBoxContainer" parent="Dim/Center/Panel"]
 custom_minimum_size = Vector2(420, 0)
@@ -47,6 +52,7 @@ theme_override_constants/separation = 10
 alignment = 1
 
 [node name="Restart" type="Button" parent="Dim/Center/Panel/Rows/Buttons"]
+theme_type_variation = &"PrimaryAction"
 layout_mode = 2
 text = "UI_RESTART"
 

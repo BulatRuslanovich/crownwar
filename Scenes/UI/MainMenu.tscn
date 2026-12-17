@@ -1,5 +1,8 @@
 [gd_scene format=3]
 
+[ext_resource type="Theme" path="res://Assets/UI/menu_theme.tres" id="theme_menu"]
+[ext_resource type="Script" path="res://Scripts/UI/MenuFrame.cs" id="frame_menu"]
+
 [ext_resource type="Script" path="res://Scripts/UI/MainMenu.cs" id="1_menu"]
 [ext_resource type="PackedScene" path="res://Scenes/UI/SettingsPanel.tscn" id="2_settings"]
 [ext_resource type="PackedScene" path="res://Scenes/UI/HowToPlay.tscn" id="3_help"]
@@ -7,20 +10,20 @@
 [ext_resource type="Texture2D" path="res://Assets/UI/title.png" id="5_title"]
 
 [sub_resource type="Gradient" id="vignette_colors"]
-offsets = PackedFloat32Array(0.45, 1)
-colors = PackedColorArray(0, 0, 0, 0, 0.02, 0.015, 0.01, 0.75)
+offsets = PackedFloat32Array(0.22, 1)
+colors = PackedColorArray(0.03, 0.055, 0.09, 0.08, 0.01, 0.02, 0.04, 0.91)
 
 [sub_resource type="GradientTexture2D" id="vignette"]
 gradient = SubResource("vignette_colors")
 width = 128
 height = 128
 fill = 1
-fill_from = Vector2(0.5, 0.5)
-fill_to = Vector2(1.05, 0.5)
+fill_from = Vector2(0.67, 0.47)
+fill_to = Vector2(1.23, 0.47)
 
 [sub_resource type="Gradient" id="side_colors"]
 offsets = PackedFloat32Array(0, 0.42, 0.62)
-colors = PackedColorArray(0.04, 0.03, 0.02, 0.72, 0.04, 0.03, 0.02, 0.5, 0.04, 0.03, 0.02, 0)
+colors = PackedColorArray(0.02, 0.04, 0.07, 0.72, 0.02, 0.04, 0.07, 0.5, 0.02, 0.04, 0.07, 0)
 
 [sub_resource type="GradientTexture2D" id="side"]
 gradient = SubResource("side_colors")
@@ -67,14 +70,16 @@ grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Center"]
 layout_mode = 2
+theme = ExtResource("theme_menu")
+script = ExtResource("frame_menu")
 
 [node name="Rows" type="VBoxContainer" parent="Center/Panel"]
-custom_minimum_size = Vector2(380, 0)
+custom_minimum_size = Vector2(348, 0)
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="Logo" type="TextureRect" parent="Center/Panel/Rows"]
-custom_minimum_size = Vector2(0, 128)
+custom_minimum_size = Vector2(0, 102)
 layout_mode = 2
 texture = ExtResource("4_logo")
 expand_mode = 1
@@ -88,6 +93,8 @@ stretch_mode = 3
 
 [node name="Subtitle" type="Label" parent="Center/Panel/Rows"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.72, 0.73, 0.73, 1)
 text = "MENU_SUBTITLE"
 horizontal_alignment = 1
 autowrap_mode = 3
@@ -125,24 +132,33 @@ layout_mode = 2
 placeholder_text = "MENU_SEED_RANDOM"
 
 [node name="Start" type="Button" parent="Center/Panel/Rows"]
+theme_type_variation = &"PrimaryAction"
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
+custom_minimum_size = Vector2(0, 48)
 text = "MENU_START"
 
 [node name="Network" type="Button" parent="Center/Panel/Rows"]
 layout_mode = 2
 text = "MENU_NETWORK"
 
-[node name="Help" type="Button" parent="Center/Panel/Rows"]
+[node name="Utilities" type="HBoxContainer" parent="Center/Panel/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Help" type="Button" parent="Center/Panel/Rows/Utilities"]
+size_flags_horizontal = 3
 layout_mode = 2
 text = "MENU_HELP"
 
-[node name="Settings" type="Button" parent="Center/Panel/Rows"]
+[node name="Settings" type="Button" parent="Center/Panel/Rows/Utilities"]
+size_flags_horizontal = 3
 layout_mode = 2
 text = "MENU_SETTINGS"
 
 [node name="Quit" type="Button" parent="Center/Panel/Rows"]
 layout_mode = 2
+flat = true
 text = "MENU_QUIT"
 
 [node name="Settings" parent="." instance=ExtResource("2_settings")]

@@ -54,7 +54,8 @@ public partial class UnitsView : Node2D
             if (!_views.TryGetValue(unit.Id, out var view))
             {
                 view = new UnitView { Name = $"Unit{unit.Id}" };
-                view.Initialize(unit, _match.UnitSheets.For(FactionColors.Get(unit.FactionId), World.ArtLayout.UnitArtOf(unit.Type.Id).Big));
+                view.Initialize(unit, _match.UnitSheets.For(FactionColors.Get(unit.FactionId), World.ArtLayout.UnitArtOf(unit.Type.Id).Big),
+                    showOverlay: !_match.IsShowcase);
                 _views.Add(unit.Id, view);
                 (unit.Type.IsFlying ? Air : this).AddChild(view);
                 if (_started)

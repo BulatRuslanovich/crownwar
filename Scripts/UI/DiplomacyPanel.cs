@@ -13,7 +13,7 @@ namespace Warcrown.UI;
 /// Also owns the offer pop-up: someone offering the player peace is shown at the top of the screen with its time
 /// running out and buttons to answer straight away.
 /// </summary>
-public partial class DiplomacyPanel : PanelContainer
+public partial class DiplomacyPanel : MenuFrame
 {
     private static readonly Color WarColor = UiPalette.Problem;
     private static readonly Color PeaceColor = new("9be38a");
@@ -168,7 +168,7 @@ public partial class DiplomacyPanel : PanelContainer
     /// <summary>The pop-up for an offer of peace to the player: who offers, how long it stands, and the answers.</summary>
     private void CreatePopup(Node parent)
     {
-        _popup = new PanelContainer { Name = "PeaceOffer", Visible = false };
+        _popup = new MenuFrame { Name = "PeaceOffer", Visible = false };
         parent.AddChild(_popup);
         _popup.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
         _popup.GrowHorizontal = GrowDirection.Both;

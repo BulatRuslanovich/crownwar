@@ -1,5 +1,8 @@
 [gd_scene format=3]
 
+[ext_resource type="Theme" path="res://Assets/UI/menu_theme.tres" id="theme_menu"]
+[ext_resource type="Script" path="res://Scripts/UI/MenuFrame.cs" id="frame_menu"]
+
 [ext_resource type="Script" path="res://Scripts/UI/PauseMenu.cs" id="1_pause"]
 [ext_resource type="PackedScene" path="res://Scenes/UI/SettingsPanel.tscn" id="2_settings"]
 [ext_resource type="PackedScene" path="res://Scenes/UI/HowToPlay.tscn" id="3_help"]
@@ -15,7 +18,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 0.55)
+color = Color(0.018, 0.032, 0.055, 0.68)
 
 [node name="Center" type="CenterContainer" parent="Dim"]
 layout_mode = 1
@@ -27,6 +30,8 @@ grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Dim/Center"]
 layout_mode = 2
+theme = ExtResource("theme_menu")
+script = ExtResource("frame_menu")
 
 [node name="Rows" type="VBoxContainer" parent="Dim/Center/Panel"]
 custom_minimum_size = Vector2(300, 0)
@@ -40,7 +45,9 @@ text = "PAUSE_TITLE"
 horizontal_alignment = 1
 
 [node name="Resume" type="Button" parent="Dim/Center/Panel/Rows"]
+theme_type_variation = &"PrimaryAction"
 layout_mode = 2
+custom_minimum_size = Vector2(0, 46)
 text = "PAUSE_RESUME"
 
 [node name="Restart" type="Button" parent="Dim/Center/Panel/Rows"]

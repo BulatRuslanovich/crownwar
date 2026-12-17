@@ -23,12 +23,13 @@ public partial class MatchController
     {
         Fog.RevealAll();
         Camera.UserControl = false;
-        Camera.SetZoomIndex(2);
-        // Exactly the map (no margin beyond its edges), starting from the middle.
+        // Start on a castle with room for the menu on its left.
         var worldSize = new Vector2(Sim.Map.Width, Sim.Map.Height) * SimConvert.TileSize;
         Camera.SetBounds(new Rect2(Vector2.Zero, worldSize));
-        Camera.CenterOn(worldSize / 2);
-        _showcaseFocus = worldSize / 2;
+        var castle = Sim.Buildings.Where(b => b.Type.IsCapital).MaxBy(b => b.Position.X);
+        _showcaseFocus = castle == null ? worldSize / 2 : SimConvert.ToWorld(castle.Position);
+        GetViewport().SizeChanged += FrameShowcase;
+        FrameShowcase();
         _showcaseRetarget = 6.0;
         foreach (string path in new[] { "Hud", "EndScreen", "PauseMenu", "DebugHud", "SelectionController", "BuildPlacement", "Sounds" })
         {
@@ -40,6 +41,17 @@ public partial class MatchController
                 item.Visible = false;
         }
     }
+
+    private void FrameShowcase()
+    {
+        float height = GetViewportRect().Size.Y;
+        Camera.SetZoomIndex(height < 460 ? 2 : height < 640 ? 3 : 4);
+        Camera.CenterOn(ShowcaseCenter());
+    }
+
+    // Keep the action on the right, with a little headroom for the towers.
+    private Vector2 ShowcaseCenter() => _showcaseFocus -
+        GetViewportRect().Size * new Vector2(0.17f, 0.06f) / Camera.ZoomLevel;
 
     /// <summary>
     /// The backdrop camera drifts between points of interest: the latest fight, else a random castle.
@@ -57,9 +69,7 @@ public partial class MatchController
                 _showcaseFocus = SimConvert.ToWorld(castles[(int)(GD.Randi() % castles.Count)].Position);
             _lastFight = null;
         }
-        // The menu covers the left of the screen: keep the action in the open part on the right.
-        var shift = new Vector2(GetViewportRect().Size.X * 0.2f / Camera.ZoomLevel, 0f);
-        Camera.GlideTowards(_showcaseFocus - shift, 3f, delta);
+        Camera.GlideTowards(ShowcaseCenter(), 3f, delta);
 
         if (!Sim.IsOver)
             return;

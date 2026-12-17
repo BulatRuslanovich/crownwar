@@ -329,6 +329,9 @@ public partial class BuildingView : Node2D
             }
         }
 
+        if (_match.IsShowcase)
+            return;
+
         const float width = 60f;
         const float step = 10f;
         float y = -SpriteHeight - 12f;

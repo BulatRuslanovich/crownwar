@@ -258,6 +258,8 @@ public partial class MatchController : Node2D
     /// <summary>Leaving the match (menu, restart, quit): the host's save keeps everything played so far.</summary>
     public override void _ExitTree()
     {
+        if (IsShowcase)
+            GetViewport().SizeChanged -= FrameShowcase;
         EndHitStop();
         Net?.Dispose();
         UnitSheets.Dispose();

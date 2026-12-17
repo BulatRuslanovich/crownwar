@@ -87,7 +87,7 @@ public partial class UnitView : Node2D
 
     public Unit Unit => _unit;
 
-    public void Initialize(Unit unit, Texture2D sheet)
+    public void Initialize(Unit unit, Texture2D sheet, bool showOverlay)
     {
         _unit = unit;
         _art = ArtLayout.UnitArtOf(unit.Type.Id);
@@ -97,7 +97,7 @@ public partial class UnitView : Node2D
         _idleTime = unit.Id * 0.73f % BreathPeriod;
         _sprite = MakeSprite(sheet);
         _height = HeightOf(sheet, _art);
-        _overlay = new Node2D { Name = "Overlay" };
+        _overlay = new Node2D { Name = "Overlay", Visible = showOverlay };
         _overlay.Draw += DrawOverlay;
         AddChild(_overlay);
     }
