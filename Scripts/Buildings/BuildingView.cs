@@ -252,6 +252,7 @@ public partial class BuildingView : Node2D
             return;
         float half = _building.Type.Size * SimConvert.TileSize / 2f;
         DrawSetTransform(new Vector2(0, -6), 0f, new Vector2(1f, 0.35f));
+        DrawArc(Vector2.Zero, half + 12f, 0f, Mathf.Tau, 48, UiPalette.Outline, 6f);
         DrawArc(Vector2.Zero, half + 12f, 0f, Mathf.Tau, 48, SelectionColor, 3f);
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
     }
@@ -344,7 +345,7 @@ public partial class BuildingView : Node2D
         if (b.Health < b.MaxHealth || _selected)
         {
             float fraction = (float)b.Health / b.MaxHealth;
-            Bar(y, fraction, new Color(1f - fraction, 0.3f + 0.6f * fraction, 0.2f));
+            Bar(y, fraction, UiPalette.Health(fraction));
             y -= step;
         }
         if (b.IsComplete && b.Deposit is { IsEndless: false } d)
@@ -375,7 +376,9 @@ public partial class BuildingView : Node2D
         void Bar(float barY, float fraction, Color fill)
         {
             _overlay.DrawRect(new Rect2(-width / 2, barY, width, 8), BarBack);
-            _overlay.DrawRect(new Rect2(-width / 2 + 2, barY + 2, (width - 4) * Mathf.Clamp(fraction, 0f, 1f), 4), fill);
+            float filled = (width - 4) * Mathf.Clamp(fraction, 0f, 1f);
+            _overlay.DrawRect(new Rect2(-width / 2 + 2, barY + 2, filled, 4), fill);
+            _overlay.DrawRect(new Rect2(-width / 2 + 2, barY + 2, filled, 1), fill.Lightened(0.35f));
         }
     }
 

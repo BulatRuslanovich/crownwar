@@ -15,7 +15,7 @@ public partial class CloudsView : Node2D
     private const int Shapes = 5;
     /// <summary>One cloud per this many square pixels of map.</summary>
     private const float AreaPerCloud = 1_040_000f;
-    private const float DayAlpha = 0.13f;
+    private const float DayAlpha = 0.095f;
     /// <summary>Cloud pictures are drawn at this many screen pixels per pixel, chunky like the rest of the art.</summary>
     private const float PixelScale = 3f;
     private static readonly Color Shade = new(0.02f, 0.04f, 0.12f);
@@ -59,9 +59,8 @@ public partial class CloudsView : Node2D
                 float inside = 0f;
                 foreach (var (px, py, r) in puffs)
                     inside = Math.Max(inside, 1f - MathF.Sqrt((x - px) * (x - px) + (y - py) * (y - py)) / r);
-                // A thin lighter rim, dithered, so the edge is soft but still pixel art.
-                if (inside > 0.18f || inside > 0f && (x + y) % 2 == 0)
-                    image.SetPixel(x, y, new Color(1f, 1f, 1f, inside > 0.18f ? 1f : 0.5f));
+                if (inside > 0f)
+                    image.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 0.46f, inside)));
             }
         return ImageTexture.CreateFromImage(image);
     }

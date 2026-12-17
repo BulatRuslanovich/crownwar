@@ -45,7 +45,7 @@ public partial class Hud
             _gold.TooltipText = treasury.Capacity > 0 ? string.Format(Tr("HUD_GOLD_CAP_TOOLTIP"), treasury.Capacity) : "";
             float net = faction.NetPerMinute / 60f;
             _income.Text = string.Format(Tr("HUD_INCOME"), net);
-            _income.Modulate = net < 0f ? ProblemColor : Colors.White;
+            _income.Modulate = net < 0f ? ProblemColor : new Color("b6d6ad");
             _income.TooltipText = string.Format(Tr("HUD_INCOME_TOOLTIP"), faction.IncomePerSecond,
                 faction.UpkeepPerMinute / 60f, faction.ArmyUpkeepPerMinute, _match.Sim.Rules.UpkeepAllowance);
             if (faction.UpkeepSurchargePercent > 0)
@@ -99,18 +99,35 @@ public partial class Hud
     /// <summary>A coin before the gold and a soldier before the army size.</summary>
     private void AddResourceIcons()
     {
-        var row = _gold.GetParent();
+        var row = (HBoxContainer)_gold.GetParent();
+        _gold.AddThemeColorOverride("font_color", new Color("f1cc82"));
         var coin = new TextureRect { Texture = Icons.Coin(), StretchMode = TextureRect.StretchModeEnum.KeepCentered };
         row.AddChild(coin);
         row.MoveChild(coin, _gold.GetIndex());
         var soldier = new TextureRect
         {
-            Texture = Icons.Unit("infantry", FactionColors.Get(_match.LocalFactionId), scale: 0.5f),
+            Texture = Icons.Unit("infantry", FactionColors.Get(_match.LocalFactionId), scale: 0.85f),
             StretchMode = TextureRect.StretchModeEnum.KeepCentered,
         };
         row.AddChild(soldier);
         row.MoveChild(soldier, _army.GetIndex());
-        ((HBoxContainer)row).AddThemeConstantOverride("separation", 10);
+        row.AddThemeConstantOverride("separation", 8);
+        AddDivider(soldier);
+        if (_match.Sim.Rules.NightSeconds > 0f)
+            AddDivider(_dayNight);
+
+        void AddDivider(Control before)
+        {
+            var divider = new ColorRect
+            {
+                Color = new Color("816844"),
+                CustomMinimumSize = new Vector2(1, 16),
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            row.AddChild(divider);
+            row.MoveChild(divider, before.GetIndex());
+        }
     }
 
     /// <summary>

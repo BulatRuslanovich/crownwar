@@ -261,6 +261,7 @@ public partial class UnitView : Node2D
         // A flattened ring on the ground under the sprites (under a flyer's shadow too).
         float ring = _unit.Type.Radius * SimConvert.TileSize + 4f;
         DrawSetTransform(new Vector2(0, 1f), 0f, new Vector2(1f, 0.5f));
+        DrawArc(Vector2.Zero, ring, 0f, Mathf.Tau, 32, UiPalette.Outline, 4f);
         DrawArc(Vector2.Zero, ring, 0f, Mathf.Tau, 32, SelectionColor, 2f);
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
     }
@@ -318,7 +319,7 @@ public partial class UnitView : Node2D
         if (_unit.Health >= _unit.MaxHealth && !_selected)
             return;
         float fraction = Mathf.Clamp((float)_unit.Health / _unit.MaxHealth, 0f, 1f);
-        var fill = new Color(1f - fraction, 0.3f + 0.6f * fraction, 0.2f);
+        var fill = UiPalette.Health(fraction);
         _overlay.DrawRect(new Rect2(-12, y, 24, 6), BarBack);
         _overlay.DrawRect(new Rect2(-10, y + 2, 20 * fraction, 2), fill);
     }

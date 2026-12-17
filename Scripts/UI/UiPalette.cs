@@ -18,7 +18,15 @@ public static class UiPalette
     public static readonly Color Highlight = new("ffe066");
 
     /// <summary>Own selection and move orders.</summary>
-    public static readonly Color Friendly = new("7cff6b");
+    public static readonly Color Friendly = new("ace49a");
+
+    private static readonly Color Wounded = new("e45642");
+    private static readonly Color Hurt = new("e7b655");
+    private static readonly Color Healthy = new("80c680");
+
+    public static Color Health(float fraction) => fraction < 0.5f
+        ? Wounded.Lerp(Hurt, fraction * 2f)
+        : Hurt.Lerp(Healthy, fraction * 2f - 1f);
 
     /// <summary>Attacks: attack orders, alerts, pings.</summary>
     public static readonly Color Hostile = new("ff5a4a");

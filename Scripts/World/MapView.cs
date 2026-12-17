@@ -49,6 +49,9 @@ public partial class MapView : TileMapLayer
         AddChild(_shore2);
         _bridges = new TileMapLayer { Name = "Bridges", TileSet = TileSet };
         AddChild(_bridges);
+        Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Scripts/World/Terrain.gdshader") };
+        foreach (var layer in new[] { _edges, _edges2, _decor, _shore, _shore2, _bridges })
+            layer.UseParentMaterial = true;
 
         Clear();
         for (int y = 0; y < map.Height; y++)

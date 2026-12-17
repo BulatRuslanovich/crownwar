@@ -16,7 +16,7 @@ namespace Warcrown.UI;
 /// </summary>
 public partial class Minimap : Control
 {
-    private static readonly Color ViewFrame = new(1f, 1f, 1f, 0.85f);
+    private static readonly Color ViewFrame = new("ffe3a3");
     private static readonly Color Gold = UiPalette.Gold;
     private static readonly Color Unexplored = new(0.03f, 0.03f, 0.05f, 0.78f);
     private static readonly Color Remembered = new(0.03f, 0.03f, 0.05f, 0.45f);
@@ -41,6 +41,8 @@ public partial class Minimap : Control
     {
         _match = match;
         var map = match.Sim.Map;
+        var dimensions = new Vector2(map.Width, map.Height);
+        CustomMinimumSize = (dimensions * Mathf.Min(236f / dimensions.X, 180f / dimensions.Y)).Ceil();
         var image = Image.CreateEmpty(map.Width, map.Height, false, Image.Format.Rgba8);
         for (int y = 0; y < map.Height; y++)
             for (int x = 0; x < map.Width; x++)
@@ -174,8 +176,9 @@ public partial class Minimap : Control
         // What the camera shows.
         var shown = _match.Camera.VisibleRect;
         var view = new Rect2(Offset + shown.Position / SimConvert.TileSize * s, shown.Size / SimConvert.TileSize * s).Intersection(area);
-        DrawRect(view, ViewFrame, filled: false, width: 1f);
         DrawRect(area, new Color(0, 0, 0, 0.8f), filled: false, width: 1f);
+        DrawRect(view, UiPalette.Outline, filled: false, width: 3f);
+        DrawRect(view, ViewFrame, filled: false, width: 1f);
     }
 
     /// <summary>Defense: an arrow at each point the announced wave will come in from, pointing to the middle.</summary>

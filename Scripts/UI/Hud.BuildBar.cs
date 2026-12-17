@@ -12,15 +12,14 @@ namespace Warcrown.UI;
 public partial class Hud
 {
     /// <summary>
-    /// Two short lines next to the picture: the cost, then the hotkey and how many of a limited kind stand already.
+    /// The hotkey and how many of a limited kind stand already.
     /// The name and the rest are in the tooltip.
     /// </summary>
-    private string BuildButtonText(BuildingType type, int standing, int cost)
+    private static string BuildDetails(BuildingType type, int standing)
     {
         string hotkey = BuildHotkeys.TryGetValue(type.Id, out var key) ? $"[{key}]" : "";
         string count = type.MaxCount > 0 ? $"{standing}/{type.MaxCount}" : "";
-        string second = hotkey.Length > 0 && count.Length > 0 ? hotkey + " " + count : hotkey + count;
-        return $"{cost}{Tr("HUD_GOLD_SHORT")}\n{second}";
+        return hotkey.Length > 0 && count.Length > 0 ? hotkey + " " + count : hotkey + count;
     }
 
     /// <summary>What each build button last showed: how many stand, the price (barracks grow dearer), whether it is
@@ -38,7 +37,7 @@ public partial class Hud
         }
         for (int i = 0; i < _buildButtons.Count; i++)
         {
-            var (button, type) = _buildButtons[i];
+            var (button, type, price, details) = _buildButtons[i];
             int standing = type.MaxCount > 0 ? _match.Sim.CountBuildings(_match.LocalFactionId, type.Id) : 0;
             int cost = _match.Sim.BuildCost(type, _match.LocalFactionId);
             bool available = faction.Treasury.CanAfford(cost) && (type.MaxCount == 0 || standing < type.MaxCount);
@@ -49,7 +48,10 @@ public partial class Hud
             button.Visible = shown;
             if (!shown && pressed)
                 _placement.Cancel();
-            button.Text = BuildButtonText(type, standing, cost);
+            price.Text = $"{cost}{Tr("HUD_GOLD_SHORT")}";
+            details.Text = BuildDetails(type, standing);
+            price.AddThemeColorOverride("font_color", available ? new Color("f1cc82") : ProblemColor);
+            button.AccessibilityName = $"{Names.Of(type)} {price.Text} {details.Text}";
             MarkAvailable(button, available);
             button.ButtonPressed = pressed;
         }
@@ -58,11 +60,13 @@ public partial class Hud
     private void CreateBuildButtons(HBoxContainer row)
     {
         bool defense = _match.Sim.Defense != null;
+        var iron = (StyleBoxTexture)row.GetThemeStylebox("normal", "Button").Duplicate();
+        iron.ModulateColor = new Color("a3a6ac");
         foreach (var type in _match.Sim.Rules.BuildingTypes.Where(t => t.IsBuildable || defense && t.IsCapital).OrderBy(t => _match.Sim.BuildCost(t, _match.LocalFactionId)))
         {
             var button = new Button
             {
-                Text = BuildButtonText(type, 0, _match.Sim.BuildCost(type, _match.LocalFactionId)),
+                CustomMinimumSize = new Vector2(96, 54),
                 Icon = Icons.Building(type.Id, FactionColors.Get(_match.LocalFactionId)),
                 IconAlignment = HorizontalAlignment.Left,
                 ToggleMode = true,
@@ -75,8 +79,24 @@ public partial class Hud
             };
             // Compact: tall buildings are drawn narrower so every button stays about as high as the text.
             button.AddThemeConstantOverride("icon_max_width", 22);
-            button.AddThemeConstantOverride("h_separation", 6);
-            button.AddThemeFontSizeOverride("font_size", 13);
+            button.AddThemeStyleboxOverride("normal", iron);
+            var column = new VBoxContainer
+            {
+                Alignment = BoxContainer.AlignmentMode.Center,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            button.AddChild(column);
+            column.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            column.OffsetLeft = 36;
+            column.OffsetRight = -6;
+            column.AddThemeConstantOverride("separation", 0);
+            var price = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+            var details = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+            price.AddThemeFontSizeOverride("font_size", 14);
+            details.AddThemeFontSizeOverride("font_size", 11);
+            details.AddThemeColorOverride("font_color", new Color("ccc6b9"));
+            column.AddChild(price);
+            column.AddChild(details);
             string id = type.Id;
             button.Pressed += () =>
             {
@@ -86,7 +106,7 @@ public partial class Hud
                     _placement.Begin(id);
             };
             row.AddChild(button);
-            _buildButtons.Add((button, type));
+            _buildButtons.Add((button, type, price, details));
         }
     }
 }

@@ -40,7 +40,7 @@ public partial class Hud : CanvasLayer
     private ProgressBar _selectionHealth = null!;
     /// <summary>The selection's unit counts by type as last shown, so the buttons are rebuilt only when it changes.</summary>
     private string _shownComposition = "";
-    private readonly List<(Button Button, BuildingType Type)> _buildButtons = new();
+    private readonly List<(Button Button, BuildingType Type, Label Price, Label Details)> _buildButtons = new();
     private MatchController _match = null!;
     private BuildPlacement _placement = null!;
     private Label _gold = null!;
@@ -249,7 +249,7 @@ public partial class Hud : CanvasLayer
             GetViewport().SetInputAsHandled();
             return;
         }
-        foreach (var (_, type) in _buildButtons)
+        foreach (var (_, type, _, _) in _buildButtons)
         {
             if (BuildHotkeys.TryGetValue(type.Id, out var hotkey) && key.PhysicalKeycode == hotkey)
             {
