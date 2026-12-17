@@ -28,6 +28,7 @@ public sealed partial class Simulation
     private readonly Queue<Command> _pending = new();
     private readonly Pathfinder _pathfinder;
     private readonly CombatSystem _combat;
+    private readonly UnitCollisions _collisions = new();
     private List<SimEvent> _events = new();
     private int _nextEntityId = 1;
     /// <summary>Team per faction id, for the hot enemy checks in combat.</summary>
@@ -147,7 +148,7 @@ public sealed partial class Simulation
             unit.Move(TickDuration);
         _combat.AdvanceProjectiles(TickDuration, _units);
 
-        UnitCollisions.Resolve(_units);
+        _collisions.Resolve(_units);
         foreach (var unit in _units)
         {
             KeepOnWalkableGround(unit);

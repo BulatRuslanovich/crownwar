@@ -87,13 +87,11 @@ public partial class ShadowsView : CanvasGroup
         // show, and the renderer batches each pass instead of switching for every soldier.
         foreach (var view in _units.Views)
         {
-            if (!view.Visible)
-                continue;
             if (view.Lift > 0f)
             {
                 // Far below a flyer: a blot the size of its wingspan, shrinking a little as it rises on a beat.
                 float span = (view.Art.Big ? 20f : 12f) * (1f - (view.Lift - ArtLayout.FlightAltitude(view.Unit.Type.Id)) * 0.03f);
-                _drawer.DrawSetTransform(view.Position + new Vector2(-_lean * view.Lift * 0.4f, 1f), 0f, new Vector2(1f, 0.4f));
+                _drawer.DrawSetTransform(view.Feet + new Vector2(-_lean * view.Lift * 0.4f, 1f), 0f, new Vector2(1f, 0.4f));
                 _match.Disc.Draw(_drawer, Vector2.Zero, span, Colors.Black);
                 continue;
             }
@@ -101,23 +99,24 @@ public partial class ShadowsView : CanvasGroup
             if (_match.Sim.Map.InBounds(cell) && _match.Sim.Map.GetTerrain(cell) == Sim.World.Terrain.Forest)
             {
                 // In the shared shadow group overlaps do not accumulate into black patches.
-                _drawer.DrawSetTransform(view.Position + new Vector2(0, -12), 0f, new Vector2(1f, 1.15f));
+                _drawer.DrawSetTransform(view.Feet + new Vector2(0, -12), 0f, new Vector2(1f, 1.15f));
                 _match.Disc.Draw(_drawer, Vector2.Zero, 17f, new Color(0, 0, 0, 0.65f));
             }
-            _drawer.DrawSetTransform(view.Position + view.SpriteOffset + new Vector2(0, 1f), 0f, new Vector2(1f, 0.45f));
+            _drawer.DrawSetTransform(view.Feet + view.SpriteOffset + new Vector2(0, 1f), 0f, new Vector2(1f, 0.45f));
             _match.Disc.Draw(_drawer, Vector2.Zero, view.Art.Big ? 18f : 11f, new Color(0, 0, 0, 0.38f));
             _match.Disc.Draw(_drawer, Vector2.Zero, view.Art.Big ? 14f : 8f, Colors.Black);
         }
-        foreach (bool big in new[] { false, true })
+        for (int sheet = 0; sheet < 2; sheet++)
         {
+            bool big = sheet == 1;
             var silhouettes = _match.UnitSheets.For(Colors.White, big);
             foreach (var view in _units.Views)
             {
-                if (!view.Visible || view.Art.Big != big || view.Lift > 0f)
+                if (view.Art.Big != big || view.Lift > 0f)
                     continue;
                 var art = view.Art;
                 int w = art.CellWidth, h = art.CellHeight;
-                var feet = view.Position + view.SpriteOffset;
+                var feet = view.Feet + view.SpriteOffset;
                 var region = new Rect2(view.Frame * w, art.Row * h, w, h);
                 var rect = new Rect2(-art.Feet.X, -art.Feet.Y, w, h);
                 _drawer.DrawSetTransformMatrix(new Transform2D(view.FacingLeft ? Vector2.Left : Vector2.Right, shear, feet));

@@ -183,8 +183,8 @@ public partial class Minimap : Control
             DrawRect(area, NightShade);
             // A crescent moon in the corner.
             var moon = area.Position + new Vector2(area.Size.X - 9f, 9f);
-            DrawCircle(moon, 5f, Moon);
-            DrawCircle(moon + new Vector2(2.5f, -1.5f), 4.2f, new Color(0.08f, 0.1f, 0.2f));
+            _match.Disc.Draw(this, moon, 5f, Moon);
+            _match.Disc.Draw(this, moon + new Vector2(2.5f, -1.5f), 4.2f, new Color(0.08f, 0.1f, 0.2f));
         }
 
         // Where the player is attacked: a ring pulsing out, blinking.
@@ -206,7 +206,7 @@ public partial class Minimap : Control
         DrawRect(area, Ink, filled: false, width: 1f);
         // A small north star in the binding, outside the playable map.
         var north = area.Position - new Vector2(6, 4);
-        DrawCircle(north, 6, Ink);
+        _match.Disc.Draw(this, north, 6, Ink);
         DrawLine(north + Vector2.Up * 6, north + Vector2.Down * 6, Parchment, 1);
         DrawLine(north + Vector2.Left * 5, north + Vector2.Right * 5, Parchment, 1);
         DrawColoredPolygon(new[] { north + Vector2.Up * 6, north + Vector2.Left * 2,

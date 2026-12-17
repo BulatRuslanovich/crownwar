@@ -156,9 +156,41 @@ public partial class UnitView : Node2D
         }
     }
 
-    public override void _Process(double delta)
+    public Vector2 Feet { get; private set; }
+    public Color Tint { get; private set; } = Colors.White;
+    private Color _light = Colors.White;
+    private bool _onScreen;
+    private int _lastFrame = -1;
+    private bool _lastFlip;
+    private Vector2 _lastOffset;
+
+    public void Cull()
     {
-        float dt = (float)delta;
+        if (!_onScreen)
+            return;
+        _onScreen = false;
+        Visible = false;
+        _lungeTime = _flashTime = _knockTime = _markTime = _promoteTime = 0;
+    }
+
+    public bool OnScreen => _onScreen;
+
+    private bool _batched;
+
+    public void Animate(Vector2 feet, float dt, bool batched)
+    {
+        if (_batched != batched)
+        {
+            _batched = batched;
+            _sprite.Visible = !batched;
+        }
+        if (!_onScreen)
+        {
+            _onScreen = true;
+            Visible = true;
+        }
+        if (Feet != feet)
+            Position = Feet = feet;
         _lungeTime = Mathf.Max(0f, _lungeTime - dt);
         _flashTime = Mathf.Max(0f, _flashTime - dt);
         _knockTime = Mathf.Max(0f, _knockTime - dt);
@@ -167,7 +199,8 @@ public partial class UnitView : Node2D
         var tint = _flashTime > 0f ? HitFlash : Colors.White.Lerp(PromoteTint, _promoteTime / PromoteSeconds);
         if (_markTime > 0f)
             tint *= Colors.White.Lerp(MarkTint, _markTime / MarkSeconds * (0.6f + 0.4f * Mathf.Sin(_markTime * 30f)));
-        Modulate = tint;
+        if (Tint != tint)
+            Modulate = Tint = tint;
 
         // Face the way we walk, or the enemy we fight.
         float dx = _unit.Position.X - _unit.PreviousPosition.X;
@@ -189,12 +222,21 @@ public partial class UnitView : Node2D
             float phase = Frame < ArtLayout.FrameWalk ? (Frame - ArtLayout.FrameIdle) / (float)ArtLayout.IdleFrames
                 : Frame < ArtLayout.FrameAttack ? (Frame - ArtLayout.FrameWalk) / (float)ArtLayout.WalkFrames
                 : 0.25f;
+            float previousLift = Lift;
             Lift = Mathf.Round(_altitude + HoverBob * (0.5f + 0.5f * Mathf.Sin(phase * Mathf.Tau)));
-            _overlay.Position = new Vector2(0, -Lift);
+            if (Lift != previousLift)
+                _overlay.Position = new Vector2(0, -Lift);
         }
-        _sprite.Frame = _art.Row * ArtLayout.UnitFrames + Frame;
-        _sprite.FlipH = _facingLeft;
-        _sprite.Position = SpriteOffset - new Vector2(0, Lift);
+        if (!batched && Frame != _lastFrame)
+        {
+            _lastFrame = Frame;
+            _sprite.Frame = _art.Row * ArtLayout.UnitFrames + Frame;
+        }
+        if (!batched && _lastFlip != _facingLeft)
+            _sprite.FlipH = _lastFlip = _facingLeft;
+        var spritePosition = SpriteOffset - new Vector2(0, Lift);
+        if (!batched && _lastOffset != spritePosition)
+            _sprite.Position = _lastOffset = spritePosition;
 
         if (_unit.Health != _drawnHealth || _unit.Rank != _drawnRank)
         {
@@ -304,7 +346,8 @@ public partial class UnitView : Node2D
 
     public void UpdateAppearance(bool compact, Color light)
     {
-        _sprite.SelfModulate = light;
+        if (!_batched && _light != light)
+            _sprite.SelfModulate = _light = light;
         if (compact != _compact)
         {
             _compact = compact;

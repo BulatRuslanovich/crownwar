@@ -19,8 +19,8 @@ public partial class BuildingView
     private void DrawYard(float half)
     {
         DrawSetTransform(new Vector2(0, -4), 0, new Vector2(1, 0.34f));
-        DrawCircle(Vector2.Zero, half + 6, Soot with { A = 0.24f });
-        DrawCircle(Vector2.Zero, half, Soot with { A = 0.38f });
+        _match.Disc.Draw(this, Vector2.Zero, half + 6, Soot with { A = 0.24f });
+        _match.Disc.Draw(this, Vector2.Zero, half, Soot with { A = 0.38f });
         DrawSetTransform(Vector2.Zero);
         if (!_building.IsComplete)
             return;
@@ -138,7 +138,7 @@ public partial class BuildingView
             var p = new Vector2(-FrameWidth * 0.22f + i % 3 * 3, -SpriteHeight * 0.4f);
             var flame = _match.Lit(new Color("fb7328").Lerp(Lantern, 1 - t));
             _smoke.DrawRect(new Rect2((p + new Vector2(t * 4, -16 * t)).Round(), new Vector2(4, 6)), flame with { A = 1 - t });
-            _smoke.DrawCircle(p + _match.Wind * t + Vector2.Up * (16 + t * 32), 4 + t * 6, Soot with { A = 0.48f * (1 - t) });
+            _match.Disc.Draw(_smoke, p + _match.Wind * t + Vector2.Up * (16 + t * 32), 4 + t * 6, Soot with { A = 0.48f * (1 - t) });
         }
     }
 }

@@ -23,6 +23,7 @@ namespace Warcrown.Dev;
 ///   --demo-move=&lt;x&gt;,&lt;y&gt;      select all player units and order them to advance to tile (x, y)
 ///   --demo-camera=&lt;x&gt;,&lt;y&gt;    center the camera on tile (x, y)
 ///   --demo-army=&lt;n&gt;          stress test: n player units and n enemy units (every kind) clash on screen
+///   --demo-march=&lt;n&gt;         send n friendly units across the screen without an opposing army
 ///   --demo-lineup            line up troops in front of the castle for art comparisons
 ///   --demo-flyers            griffins and a dragon of the player's fly at enemy archers and soldiers near the camera
 ///   --pause                  open the pause menu right away
@@ -99,6 +100,8 @@ public static class DevTools
             DemoMove(match, move);
         if (Arg(args, "--demo-army") is { } army)
             DemoArmy(match, int.Parse(army, CultureInfo.InvariantCulture));
+        else if (Arg(args, "--demo-march") is { } march)
+            DemoArmy(match, int.Parse(march, CultureInfo.InvariantCulture), marchOnly: true);
         if (args.Contains("--demo-lineup") && match.Sim.GetFaction(match.LocalFactionId) is { } player
             && match.Sim.GetBuilding(player.CapitalId) is { } castle)
         {
@@ -223,8 +226,8 @@ public static class DevTools
         match.GetTree().CreateTimer(0.5).Timeout += () => DemoUpgrade(match);
     }
 
-    /// <summary>Stress test: two armies of <paramref name="perSide"/> units clash in the middle of the camera view.</summary>
-    private static void DemoArmy(MatchController match, int perSide)
+    /// <summary>Stress test: march across the camera view, optionally meeting an opposing army of the same size.</summary>
+    private static void DemoArmy(MatchController match, int perSide, bool marchOnly = false)
     {
         var sim = match.Sim;
         var center = SimConvert.ToSim(match.Camera.Position); // where the camera is going, even before it has moved
@@ -234,6 +237,11 @@ public static class DevTools
         var east = sim.Map.FindNearestInComponent(Cell.FromPosition(center + new SimVector2(8f, 0f)), TileGrid.AnyComponent, 12)!.Value.Center;
         var a = Sim.Units.Formation.ComputeSlots(sim.Map, west, perSide, 0.36f)
             .Select((p, i) => sim.SpawnUnit(types[i % types.Length], match.LocalFactionId, p).Id).ToList();
+        if (marchOnly)
+        {
+            match.Issue(new MoveCommand(match.LocalFactionId, a, east));
+            return;
+        }
         int enemy = sim.Factions.First(f => f.Id != match.LocalFactionId).Id;
         var b = Sim.Units.Formation.ComputeSlots(sim.Map, east, perSide, 0.36f)
             .Select((p, i) => sim.SpawnUnit(types[i % types.Length], enemy, p).Id).ToList();

@@ -162,8 +162,19 @@ public partial class Main
         var match = StartMatch(MatchConfig.Single(2, Sim.AI.BotDifficulty.Hard, 11));
         await Wait(1.0);
         match.Selection.SelectBuilding(match.Sim.GetFaction(match.LocalFactionId)!.CapitalId);
+        var home = match.Camera.Position;
         match.Camera.SetZoomIndex(0);
         await Wait(0.3);
+        // Switch between the overview batches and individual units, then leave and return.
+        match.Selection.Select(match.Sim.Units.Where(u => u.FactionId == match.LocalFactionId).Select(u => u.Id), false);
+        await Wait(0.2);
+        match.Selection.Clear();
+        await Wait(0.2);
+        match.Camera.SetZoomIndex(3);
+        match.Camera.CenterOn(Vector2.Zero);
+        await Wait(0.2);
+        match.Camera.CenterOn(home);
+        await Wait(0.2);
         match.SetPaused(true);
         await Wait(0.5);
         match.RequestRestart();

@@ -103,7 +103,7 @@ public partial class WeatherView
         var legs = new Color("563e30") with { A = alpha };
         var p = (at + new Vector2(t * 44 - 66, -8 - 3 * Mathf.Abs(stride))).Round();
         DrawSetTransform(at + Vector2.Right * (t * 44 - 66), 0, new Vector2(1, 0.3f));
-        DrawCircle(Vector2.Zero, 9, new Color(0.09f, 0.06f, 0.05f, alpha * 0.32f));
+        _match.Disc.Draw(this, Vector2.Zero, 9, new Color(0.09f, 0.06f, 0.05f, alpha * 0.32f));
         DrawSetTransform(Vector2.Zero);
         for (int side = -1; side <= 1; side += 2)
             for (int leg = -1; leg <= 1; leg += 2)

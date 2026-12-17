@@ -205,13 +205,20 @@ public partial class EffectsView : Node2D
     public void Ping(System.Numerics.Vector2 simPosition) =>
         Add(Kind.Ping, SimConvert.ToWorld(simPosition), 2f, 48f, PingColor);
 
+    private Rect2 _drawBounds;
+    private bool _overview;
+
     public override void _Process(double delta)
     {
         if (_effects.Count == 0)
             return;
-        bool changed = _added;
+        var viewport = _match.Camera.VisibleRect;
+        bool overview = _match.Camera.ZoomLevel <= 0.25f;
+        bool changed = _added || !_drawBounds.Encloses(viewport) || overview != _overview;
         _added = false;
-        for (int i = _effects.Count - 1; i >= 0; i--)
+        // Compact once, keeping the draw order even when a whole volley expires at once.
+        int kept = 0;
+        for (int i = 0; i < _effects.Count; i++)
         {
             var effect = _effects[i];
             effect.Age += (float)delta;
@@ -219,13 +226,13 @@ public partial class EffectsView : Node2D
             {
                 if (effect.Kind == Kind.Corpse)
                     _corpseKinds.Remove(effect.Seed);
-                _effects.RemoveAt(i);
                 changed = true;
                 continue;
             }
-            _effects[i] = effect;
+            _effects[kept++] = effect;
             changed |= !IsStill(effect);
         }
+        _effects.RemoveRange(kept, _effects.Count - kept);
         // Lying rubble, craters and the fallen look the same frame after frame: the layer is drawn again only
         // when something moves, fades, comes or goes.
         if (changed)
@@ -244,8 +251,16 @@ public partial class EffectsView : Node2D
 
     public override void _Draw()
     {
+        // Leave room for panning while stationary effects reuse their draw commands.
+        _drawBounds = _match.Camera.VisibleRect.Grow(96);
+        _overview = _match.Camera.ZoomLevel <= 0.25f;
+        var bounds = _drawBounds.Grow(192);
         foreach (var e in _effects)
         {
+            if (!bounds.HasPoint(e.Position) && !bounds.Grow(e.Size * 2).HasPoint(e.Position))
+                continue;
+            if (_overview && e.Kind is Kind.Debris or Kind.Dust or Kind.Hoof or Kind.Arrow)
+                continue;
             float t = e.Age / e.Duration;
             var rng = new EffectRandom(e.Seed);
             switch (e.Kind)
@@ -339,7 +354,7 @@ public partial class EffectsView : Node2D
         DrawSetTransform(e.Position, 0f, new Vector2(1f, 0.5f));
         DrawArc(Vector2.Zero, e.Size * (0.3f + 0.7f * t), 0f, Mathf.Tau, 32, DustColor with { A = 0.7f * (1f - t) }, 4f);
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
-        for (int s = 0; s < 14; s++)
+        for (int s = 0; s < (_overview ? 4 : 14); s++)
         {
             var dir = Vector2.Right.Rotated(rng.NextSingle() * Mathf.Tau);
             var p = e.Position + new Vector2(dir.X, dir.Y * 0.5f) * e.Size * t * (0.4f + rng.NextSingle()) + new Vector2(0, -16f * t);
@@ -420,7 +435,7 @@ public partial class EffectsView : Node2D
     private void DrawDebris(Effect e, float t, EffectRandom rng)
     {
         bool chunks = e.Kind == Kind.Chunks;
-        int count = chunks ? 12 : 5;
+        int count = _overview ? 4 : chunks ? 12 : 5;
         const float gravity = 520f;
         float ground = e.Position.Y + (chunks ? 4f : 12f);
         float alpha = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;

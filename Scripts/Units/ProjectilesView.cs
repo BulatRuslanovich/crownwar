@@ -46,12 +46,15 @@ public partial class ProjectilesView : Node2D
 
     public override void _Draw()
     {
+        var bounds = _match.Camera.VisibleRect.Grow(96);
         float alpha = _match.InterpolationAlpha;
         foreach (var p in _match.Sim.Projectiles)
         {
             if (!_match.Fog.IsVisible(p.Position))
                 continue;
             var position = SimConvert.ToWorld(System.Numerics.Vector2.Lerp(p.PreviousPosition, p.Position, alpha));
+            if (!bounds.HasPoint(position))
+                continue;
             if (p.IsStone)
             {
                 DrawStone(p, position);

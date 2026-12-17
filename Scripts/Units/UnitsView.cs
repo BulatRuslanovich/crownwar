@@ -6,7 +6,7 @@ using Warcrown.Sim.Units;
 namespace Warcrown.Units;
 
 /// <summary>
-/// Keeps one <see cref="UnitView"/> per simulated unit, positioned with interpolation between ticks,
+/// Creates a <see cref="UnitView"/> when a unit comes into view, positioned with interpolation between ticks,
 /// and drops views (and selection) of units that died. Also draws the planned route of selected units. Flyers go in a
 /// layer of their own just above the actors (<see cref="Air"/>), so they pass over roofs and towers.
 /// </summary>
@@ -23,6 +23,7 @@ public partial class UnitsView : Node2D
     private MatchController _match = null!;
     private World.EffectsView _dust = null!;
     private float _hoofTime;
+    private OverviewBatches? _batches;
 
     /// <summary>Where flyers are drawn: y-sorted among themselves, over everything on the ground.</summary>
     public Node2D Air { get; private set; } = null!;
@@ -40,12 +41,17 @@ public partial class UnitsView : Node2D
         _markers.Draw += DrawGroups;
     }
 
-    /// <summary>The unit views (for their shadows).</summary>
-    public IEnumerable<UnitView> Views => _views.Values;
+    private readonly List<UnitView> _visible = new();
+    /// <summary>The visible unit views, including the margin for shadows.</summary>
+    public IReadOnlyList<UnitView> Views => _visible;
 
     public override void _Process(double delta)
     {
         bool overview = !_match.IsShowcase && _match.Camera.ZoomLevel <= 0.25f;
+        // Keep individual selection rings interleaved with their sprites while issuing orders.
+        bool batch = overview && _match.Selection.Count == 0;
+        if (batch)
+            _batches ??= new OverviewBatches(this, GetNode<Buildings.BuildingsView>("../BuildingsView"));
         bool hadGroups = _groups.Count > 0;
         _groups.Clear();
         _density.Clear();
@@ -54,10 +60,20 @@ public partial class UnitsView : Node2D
         bool stride = _hoofTime >= 0.2f;
         if (stride)
             _hoofTime %= 0.2f;
-        var viewport = overview ? _match.Camera.VisibleRect : default;
+        var viewport = _match.Camera.VisibleRect;
+        // Include a dragon's altitude, a promotion bounce and shadows at sunset.
+        var bounds = viewport.Grow(160);
+        _visible.Clear();
         float alpha = _match.InterpolationAlpha;
         foreach (var unit in _match.Sim.Units)
         {
+            var position = InterpolatedPosition(unit, alpha);
+            if (!bounds.HasPoint(position) || _match.IsHidden(unit))
+            {
+                if (_views.TryGetValue(unit.Id, out var hidden))
+                    hidden.Cull();
+                continue;
+            }
             if (!_views.TryGetValue(unit.Id, out var view))
             {
                 view = new UnitView { Name = $"Unit{unit.Id}" };
@@ -65,47 +81,54 @@ public partial class UnitsView : Node2D
                     showOverlay: !_match.IsShowcase);
                 _views.Add(unit.Id, view);
                 (unit.Type.IsFlying ? Air : this).AddChild(view);
-                if (_started)
+                if (_started && _newcomers.Contains(unit.Id))
                     view.Pop(); // a recruit (the armies there from the start just stand)
             }
-            view.Visible = !_match.IsHidden(unit);
-            view.Position = InterpolatedPosition(unit, alpha);
+            bool grouped = batch && !unit.Type.IsFlying;
+            view.Animate(position, (float)delta, grouped);
+            if (grouped)
+                _batches!.Add(view);
+            _visible.Add(view);
             view.Selected = _match.Selection.Contains(unit.Id);
-            if (!view.Visible)
-                continue;
             if (!distant)
             {
                 if (stride && unit.Type.Id == "cavalry" && unit.State == UnitState.Moving)
-                    _dust.HoofDust(view.Position);
-                var cell = (Vector2I)(view.Position / 64f);
+                    _dust.HoofDust(view.Feet);
+                var cell = (Vector2I)(view.Feet / 64f);
                 _density[cell] = _density.GetValueOrDefault(cell) + 1;
             }
-            if (overview && viewport.HasPoint(view.Position))
-                CountVisible(unit.FactionId, view.Position);
+            if (overview && viewport.HasPoint(view.Feet))
+                CountVisible(unit.FactionId, view.Feet);
         }
 
         var light = Colors.White.Lerp(_match.LightBoost, 0.68f);
-        foreach (var view in _views.Values)
+        foreach (var view in _visible)
         {
-            if (!view.Visible)
-                continue;
-            bool compact = distant || _density.GetValueOrDefault((Vector2I)(view.Position / 64f)) >= 3;
+            bool compact = distant || _density.GetValueOrDefault((Vector2I)(view.Feet / 64f)) >= 3;
             view.UpdateAppearance(compact, light);
         }
+        _batches?.Flush(light);
         if (overview || hadGroups)
             _markers.QueueRedraw();
 
+        _newcomers.Clear();
         _gone.Clear();
+        // Units selected via hotkeys can die before the camera has ever reached them.
+        foreach (int id in _match.Selection.Ids)
+            if (!_views.ContainsKey(id) && _match.Sim.GetUnit(id) == null)
+                _gone.Add(id);
         foreach (var (id, view) in _views)
         {
             if (_match.Sim.GetUnit(id) != null)
                 continue;
             view.QueueFree();
-            _match.Selection.Remove(id);
             _gone.Add(id);
         }
         foreach (int id in _gone)
+        {
+            _match.Selection.Remove(id);
             _views.Remove(id);
+        }
 
         // The routes of selected marching units follow them every frame; once none marches, one more draw clears them.
         _started = true;
@@ -151,9 +174,9 @@ public partial class UnitsView : Node2D
             _placed.Add(point);
             var team = _match.Lit(FactionColors.Get(faction));
             _markers.DrawLine(center, point, team, 5);
-            _markers.DrawCircle(point, 46, new Color("20192b"));
-            _markers.DrawCircle(point, 39, team);
-            _markers.DrawCircle(point, 31, new Color("20192b"));
+            _match.Disc.Draw(_markers, point, 46, new Color("20192b"));
+            _match.Disc.Draw(_markers, point, 39, team);
+            _match.Disc.Draw(_markers, point, 31, new Color("20192b"));
             _markers.DrawString(font, point + new Vector2(-40, 15), count.ToString(), HorizontalAlignment.Center,
                 80, 42, _match.LightBoost);
         }
@@ -162,11 +185,12 @@ public partial class UnitsView : Node2D
     private bool _drewRoutes;
     /// <summary>The first frame is over: units appearing from now on are newcomers.</summary>
     private bool _started;
+    private readonly HashSet<int> _newcomers = new();
 
     /// <summary>The red pulse on a unit the player has just ordered an attack on.</summary>
     public void MarkTarget(int unitId)
     {
-        if (_views.TryGetValue(unitId, out var view))
+        if (_views.TryGetValue(unitId, out var view) && view.OnScreen)
             view.MarkTarget();
     }
 
@@ -183,15 +207,17 @@ public partial class UnitsView : Node2D
     /// <summary>Strike and hit animations; the damage itself was already dealt by the simulation.</summary>
     public void OnSimEvent(Sim.Core.SimEvent e)
     {
-        if (e is Sim.Core.UnitHealed healed && _views.TryGetValue(healed.HealerId, out var healer))
+        if (e is Sim.Core.UnitRecruited recruited)
+            _newcomers.Add(recruited.UnitId);
+        if (e is Sim.Core.UnitHealed healed && _views.TryGetValue(healed.HealerId, out var healer) && healer.OnScreen)
             healer.Bless();
-        if (e is Sim.Core.UnitPromoted promoted && _views.TryGetValue(promoted.UnitId, out var veteran))
+        if (e is Sim.Core.UnitPromoted promoted && _views.TryGetValue(promoted.UnitId, out var veteran) && veteran.OnScreen)
             veteran.Promote();
         if (e is not Sim.Core.AttackLanded hit)
             return;
-        if (!hit.Ranged && _views.TryGetValue(hit.AttackerId, out var attacker))
-            attacker.Lunge(SimConvert.ToWorld(hit.Position) - attacker.Position);
-        if (_views.TryGetValue(hit.TargetId, out var target))
+        if (!hit.Ranged && _views.TryGetValue(hit.AttackerId, out var attacker) && attacker.OnScreen)
+            attacker.Lunge(SimConvert.ToWorld(hit.Position) - attacker.Feet);
+        if (_views.TryGetValue(hit.TargetId, out var target) && target.OnScreen)
         {
             // Staggered away from whoever dealt the blow (an archer far off, a tower, a soldier in its face).
             var from = _match.Sim.GetUnit(hit.AttackerId)?.Position ?? _match.Sim.GetBuilding(hit.AttackerId)?.Position ?? hit.Position;
