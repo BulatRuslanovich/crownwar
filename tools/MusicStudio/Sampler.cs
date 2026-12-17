@@ -37,7 +37,7 @@ public sealed class Sampler
         {
             var raw = Wav.Read(file.Path);
             int named = file.Midi + octaveShift;
-            double measured = MeasuredMidi(raw, named, file.Path);
+            double measured = folder == Vsco.Drum ? named : MeasuredMidi(raw, named, file.Path);
             var audio = Trim(raw, Pitch.Onset(raw, 0.01f), maxSeconds);
             loaded.Add((audio, measured, ranks.IndexOf(file.Dynamic), Rms(audio, 0.3)));
         }
@@ -50,7 +50,7 @@ public sealed class Sampler
             float target = reference * MathF.Pow(LayerVelocity(z.Layer), 1.6f);
             _zones.Add(new Zone(z.Audio, z.Midi, z.Layer, z.Rms > 1e-5f ? target / z.Rms : 1f));
         }
-        Console.WriteLine($"  {name}: {_zones.Count} recordings, {_layers} layers, notes {_zones.Min(z => z.Midi):F0}–{_zones.Max(z => z.Midi):F0}");
+        Console.WriteLine($"  {name}: {_zones.Count} recordings, reference {reference:F4}, {_layers} layers, notes {_zones.Min(z => z.Midi):F0}–{_zones.Max(z => z.Midi):F0}");
     }
 
     private float LayerVelocity(int layer) => (layer + 1f) / _layers;
@@ -61,11 +61,11 @@ public sealed class Sampler
     /// (a soft, legato entry) and <paramref name="skip"/> starts that far into the recording.
     /// </summary>
     public void Play(Mix mix, double start, double seconds, double midi, float velocity, float pan = 0f,
-                     double attack = 0, double skip = 0, double? release = null)
+                     double attack = 0, double skip = 0, double? release = null, float swell = 0)
     {
         int layer = Math.Clamp((int)MathF.Ceiling(velocity * _layers) - 1, 0, _layers - 1);
         var zone = Nearest(midi, layer, Human.Hash(Math.Round(start * 1000), Math.Round(midi * 100), 7));
-        float gain = Volume * zone.Gain * MathF.Pow(velocity / LayerVelocity(layer), 1.6f);
+        float gain = Volume * zone.Gain * MathF.Pow(velocity / LayerVelocity(zone.Layer), 1.6f);
         double ratio = Math.Pow(2, (midi - zone.Midi) / 12) * zone.Audio.Rate / mix.Rate;
         double rel = release ?? Release;
 
@@ -82,6 +82,12 @@ public sealed class Sampler
             float env = i < hold ? 1f : Damp(i - hold, fade);
             if (i < rise)
                 env *= i / (float)rise;
+            // A sustained breath or bow grows towards the middle and eases off before release.
+            if (swell > 0)
+            {
+                float phase = Math.Min(1f, i / (float)Math.Max(1, hold));
+                env *= 1f + swell * (4 * phase * (1 - phase) - 0.6f - 0.2f * phase);
+            }
             double frac = pos - k;
             mix.Add(at + i, Hermite(src.Left, k, frac) * gain * env * pl, Hermite(src.Right, k, frac) * gain * env * pr);
         }

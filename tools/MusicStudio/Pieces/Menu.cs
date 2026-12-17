@@ -3,10 +3,10 @@ namespace Warcrown.MusicStudio.Pieces;
 /// <summary>
 /// The main menu: the game's theme, unhurried and welcoming. D Dorian at 80 bpm in straight eighths, a two-minute
 /// loop that grows and settles back:
-/// intro (4 bars) the piano alone in quarter notes;
+/// intro (4 bars) piano and harp foreshadow the theme;
 /// A (8) the 3+3+2 ostinato over the rising loop Dm9 – Em7 – Fmaj7♯11 – G6/9, the bass creeping in;
-/// B (8) the violin sings the theme;
-/// C (8) a bridge borrowed from D minor (B♭maj9 – Am7 – Gm9 – A7), wide arpeggios over a bowed bass;
+/// B (8) the violin sings over harp;
+/// C (8) a bridge borrowed from D minor (B♭maj9 – Am7 – Gm9 – A7), flute and arpeggios over a bowed bass;
 /// D (8) the theme again, fuller: a walking bass and the piano in octaves;
 /// coda (4) thinning out to the piano's last chord, which leads back into the intro.
 /// </summary>
@@ -70,12 +70,31 @@ public static class Menu
         var q = new Ensemble(cache, bpm: 80, bars);
 
         for (int bar = intro; bar < a; bar++)
-            q.PianoBar(bar, Loop[bar % 4], 0.52f, Quarters, QuarterAccents, step: 1);
+        {
+            var chord = Loop[bar];
+            q.PianoNote(bar, 0, 4.6, chord.Bass + 12, 0.42f, -0.25f);
+            if (bar != 3)
+                q.Harp(bar, 1.5, 3, chord.Hand[0], 0.42f);
+        }
+        // A fragment of the violin theme, leaving the last bar for its decay.
+        q.Echo(0, 0.55, 69, 0.53f);
+        q.PianoNote(0, 2.5, 2, 67, 0.34f);
+        q.PianoNote(0, 3, 3, 65, 0.4f);
+        q.Echo(1, 0, 64, 0.46f);
+        q.PianoNote(1, 3, 2, 62, 0.34f);
+        q.Echo(2, 1.5, 71, 0.46f);
+        q.Echo(3, 0, 69, 0.4f);
+        q.CelloLine(2, 0.25f, new (int, double, double, int)[] { (0, 0, 3, 53), (1, 0, 2.6, 55) });
 
         for (int bar = a; bar < b; bar++)
         {
             var chord = Loop[bar % 4];
-            q.PianoBar(bar, chord, 0.52f, Ostinato, ThreeThreeTwo);
+            if (bar % 4 == 3)
+                q.PianoChord(bar, 0, chord, 0.32f, 3.8);
+            else
+                q.PianoBar(bar, chord, 0.405f, Ostinato, ThreeThreeTwo);
+            q.Harp(bar, 1.5, 2, chord.Hand[1], 0.53f);
+            q.Harp(bar, 3, 1, chord.Hand[0], 0.46f);
             if (bar >= a + 4)
             {
                 q.Pluck(bar, 0, 2.5, chord.PizzBass, 0.6f);
@@ -86,26 +105,32 @@ public static class Menu
         for (int bar = b; bar < c; bar++)
         {
             var chord = Loop[bar % 4];
-            q.PianoBar(bar, chord, 0.5f, bar % 2 == 1 ? OstinatoHigh : Ostinato, ThreeThreeTwo);
+            q.Harp(bar, 0, 3, chord.Bass + 12, 0.64f);
+            q.Harp(bar, 0.5, 2, chord.Hand[0], 0.53f);
+            q.Harp(bar, 1.5, 2, chord.Hand[2], 0.59f);
+            if (bar % 4 != 3)
+                q.Harp(bar, 3, 1, chord.Hand[1], 0.5f);
             PlainBass(q, bar, chord);
         }
-        q.ViolinLine(b, 0.55f, Theme.Concat(ThemeToBridge), swell: 0.1f);
+        q.ViolinLine(b, 0.51f, Theme.Concat(ThemeToBridge), swell: 0.1f);
 
         for (int bar = c; bar < d; bar++)
         {
             var chord = Bridge[bar - c];
-            q.PianoBar(bar, chord, 0.45f, Arpeggio, ArpeggioAccents);
+            q.PianoBar(bar, chord, 0.36f, Arpeggio, ArpeggioAccents);
             q.Bow(bar, 0, 4, chord.Bass, 0.5f);
         }
-        q.ViolinLine(c, 0.5f, BridgeLine, swell: 0.1f);
+        q.FluteLine(c, 0.53f, BridgeLine);
 
         for (int bar = d; bar < coda; bar++)
         {
             var chord = Loop[bar % 4];
-            q.PianoBar(bar, chord, 0.54f, bar % 2 == 1 ? OstinatoHigh : Ostinato, ThreeThreeTwo, octaves: true);
+            q.PianoBar(bar, chord, 0.44f, bar % 2 == 1 ? OstinatoHigh : Ostinato, ThreeThreeTwo, octaves: true);
+            if (bar % 4 < 3)
+                q.Horn(bar, 0, 3.45, chord.Bass + 19, 0.4f);
             WalkingBass(q, bar, chord, Loop[(bar + 1) % 4]);
         }
-        q.ViolinLine(d, 0.6f, Theme.Concat(ThemeEnd), swell: 0.1f);
+        q.ViolinLine(d, 0.535f, Theme.Concat(ThemeEnd), swell: 0.1f);
 
         // Coda: the ostinato thins to quarters, then two rolled chords; the last (G6/9) rings into the intro's Dm9.
         q.PianoBar(coda, Dm9, 0.5f, Quarters, QuarterAccents, step: 1);
@@ -114,7 +139,8 @@ public static class Menu
         q.PianoChord(coda + 3, 0, G69, 0.42f, 4);
         q.Pluck(coda, 0, 4, Dm9.PizzBass, 0.5f);
         q.Pluck(coda + 1, 0, 4, Em7.PizzBass, 0.45f);
-        q.Bow(coda + 2, 0, 8, Fmaj7Sharp11.Bass, 0.35f);
+        q.Bow(coda + 2, 0, 3.8, Fmaj7Sharp11.Bass, 0.35f);
+        q.Harp(coda + 3, 1.5, 2.4, 57, 0.41f);
 
         return q.Finish();
     }

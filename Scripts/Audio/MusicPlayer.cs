@@ -19,7 +19,7 @@ public enum MusicTrack
 /// </summary>
 /// <remarks>
 /// The pieces are recorded loops (Assets/Music, rendered by tools/MusicStudio from the VSCO 2 Community Edition
-/// samples): a version shares every note of the calmer one it grows from, so a crossfade between them only brings
+/// samples). The three versions share a common bed, so a crossfade between them only brings
 /// parts in or out.
 /// </remarks>
 public partial class MusicPlayer : Node
@@ -38,6 +38,8 @@ public partial class MusicPlayer : Node
     private AudioStreamPlayer _current = null!;
     private AudioStreamPlayer _previous = null!;
     private MusicTrack? _playing;
+    private int _wanted;
+    private float _fadeSeconds = RiseSeconds;
     /// <summary>How loud each version of the playing piece is (linear, 0..1).</summary>
     private readonly float[] _layerGain = { 1f, 0f, 0f };
 
@@ -78,14 +80,22 @@ public partial class MusicPlayer : Node
             _previous.Stream = null;
         }
 
-        // The version that matches the intensity comes up, the others go down.
-        int wanted = Math.Clamp(Intensity, 0, 2);
-        for (int i = 0; i < _layerGain.Length; i++)
+        // Shared notes add in phase. Transfer gain from the other layers in proportion
+        // to their current weights, even when a new fight interrupts a fade.
+        int wanted = Math.Clamp(Intensity, 0, Layers.Length - 1);
+        if (wanted != _wanted)
         {
-            float target = i == wanted ? 1f : 0f;
-            float rate = (float)delta / (target > _layerGain[i] ? RiseSeconds : FallSeconds);
-            _layerGain[i] = Mathf.MoveToward(_layerGain[i], target, rate);
+            _fadeSeconds = wanted > _wanted ? RiseSeconds : FallSeconds;
+            _wanted = wanted;
         }
+        float remaining = 1f - _layerGain[wanted];
+        if (remaining <= 0f)
+            return;
+        float transfer = Mathf.Min(remaining, (float)delta / _fadeSeconds);
+        for (int i = 0; i < _layerGain.Length; i++)
+            if (i != wanted)
+                _layerGain[i] *= 1f - transfer / remaining;
+        _layerGain[wanted] += transfer;
         ApplyLayers(_current);
     }
 

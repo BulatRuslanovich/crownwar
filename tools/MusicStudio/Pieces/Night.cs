@@ -4,9 +4,9 @@ namespace Warcrown.MusicStudio.Pieces;
 /// The night, in the same three versions as <see cref="Day"/>. E minor in a slow 4/4 at 66 bpm: 40 bars, 145 s, five
 /// blocks of eight bars on two chord rows — N (Em9 – Cmaj7♯11 – Am9 – B7sus4 – Em9 – Cmaj7♯11 – Am9 – B7♭9) and the
 /// theme's row M (Gmaj7 – F♯m7♭5 – Em9 – Cmaj7 – Am9 – D6/9 – Bsus4 – B7♭9).
-/// Calm: sparse piano quarters with a high star note now and then, a long bowed bass, the violin theme over M.
-/// Tension adds a heartbeat in the piano, plucks on 1 and 3 and a faint violin tremolo.
-/// Battle trades those for broken sixteenths (3 + 3 + 2) in spiccato bass and violin and the piano's octave stabs.
+/// Calm: scattered harp and piano over bowed bass, cello then violin over M.
+/// Tension adds a heartbeat on hand drum, plucks on 3 and a faint violin tremolo.
+/// Battle trades those for broken sixteenths (3 + 3 + 2) in the strings over drum and horn.
 /// </summary>
 public static class Night
 {
@@ -39,11 +39,10 @@ public static class Night
         (7, 0, 4, 75),
     };
 
-    private static readonly int[] Quarters = { 1, 2, 3, 2 };
+    private static readonly int[] Quarters = { 1, -1, 3, -1 };
     private static readonly float[] Even = { 1f, 0.8f, 0.9f, 0.8f };
     /// <summary>Sixteenths grouped 3 + 3 + 2 (twice a bar): where the accents fall.</summary>
     private static readonly float[] Broken = { 0.85f, 0.45f, 0.5f, 0.8f, 0.45f, 0.5f, 0.75f, 0.45f };
-    private static readonly double[] Stabs = { 0, 0.75, 1.5, 2, 2.75, 3.5 };
     /// <summary>The violin's spiccato figure over a chord's hand tones (one per sixteenth of a half bar).</summary>
     private static readonly int[] Figure = { 3, 1, 2, 3, 1, 2, 3, 2 };
 
@@ -64,43 +63,60 @@ public static class Night
                 var chord = row[i];
                 int root = chord.PizzBass;
 
-                // Calm: quarters, a star note on the "and" of 3 every other bar, the bowed bass under it all.
-                q.PianoBar(bar, chord, theme ? 0.3f : 0.34f, Quarters, Even, step: 1);
-                if (i % 2 == 1)
-                    q.PianoNote(bar, 2.5, 3, chord.Hand[3] + 12, 0.22f, 0.25f);
-                q.Bow(bar, 0, 4.2, Math.Max(root, 30), 0.32f);
+                if (i % 2 == 0)
+                    q.PianoBar(bar, chord, theme ? 0.28f : 0.32f, Quarters, Even, step: 1);
+                else
+                {
+                    q.Harp(bar, 0.5, 3, chord.Hand[0] - 12, 0.46f);
+                    if (i != 7)
+                        q.Harp(bar, 2.5, 2, chord.Hand[3], 0.34f);
+                }
+                if (i != 7)
+                    q.Bow(bar, 0, 3.85, root, 0.34f);
+                if (!theme && i == 4)
+                    q.CelloLine(bar, 0.31f, new (int, double, double, int)[]
+                    {
+                        (0, 0.5, 4.5, 59), (1, 1, 2, 55), (1, 3, 1, 54), (2, 0, 3, 52)
+                    });
+
+                if (!theme && i is 0 or 2)
+                    q.Echo(bar, i == 0 ? 1.5 : 2, chord.Hand[2], 0.32f);
 
                 if (level == 1)
                 {
-                    // Tension: a heartbeat (da-dum on 1 and 3), plucks on 1 and 3, a faint tremolo over N.
-                    foreach (double beat in new[] { 0.0, 2.0 })
-                    {
-                        q.PianoNote(bar, beat, 0.5, chord.Bass + 12, 0.36f, -0.25f);
-                        q.PianoNote(bar, beat + 0.5, 1, chord.Bass + 12, 0.3f, -0.25f);
-                        q.Pluck(bar, beat, 1.5, root, 0.48f);
-                    }
-                    if (!theme)
-                        q.ViolinTrem(bar, 0, 4.2, chord.Hand[1] + 12, 0.28f);
+                    q.Drum(bar, 0, 0.41f);
+                    q.Drum(bar, 0.4, 0.29f);
+                    if (i != 7)
+                        q.Pluck(bar, 2, 1.5, root, 0.43f);
+                    if (!theme && i is 2 or 6)
+                        q.ViolinTrem(bar, 0.5, 3, chord.Hand[1], 0.2f);
                 }
                 else if (level == 2)
                 {
-                    // Battle: broken sixteenths in the bass and the violin, the piano stabbing the same accents.
-                    for (int s = 0; s < 16; s++)
+                    if (!theme && i is 0 or 5)
+                        q.Horn(bar, 0, 2.5, root + 19, 0.42f);
+                    q.Drum(bar, 0, 0.62f);
+                    q.Drive(bar, 0, root, 0.54f);
+                    if (i == 7)
+                        continue;
+                    q.Drum(bar, i % 2 == 0 ? 1.5 : 2.75, 0.49f);
+                    q.PianoNote(bar, 2, 1.7, root, 0.34f, -0.25f);
+                    if (i is 2 or 6)
+                        q.Drum(bar, 3.5, 0.36f);
+                    // One half-bar of sixteenths, answered by low strings on the next bar.
+                    for (int s = 0; s < 8; s++)
                     {
-                        float accent = Broken[s % 8];
-                        q.Drive(bar, s * 0.25, root, accent * 0.6f);
-                        int note = chord.Hand[Figure[s % 8]] + (theme ? 0 : 12);
-                        q.ViolinBounce(bar, s * 0.25, note, (theme ? 0.38f : 0.5f) * accent / 0.85f);
-                    }
-                    foreach (double beat in Stabs)
-                    {
-                        q.PianoNote(bar, beat, 0.6, chord.Bass, 0.36f, -0.3f);
-                        q.PianoNote(bar, beat, 0.6, chord.Bass + 12, 0.32f, -0.25f);
+                        if (i % 2 == 1)
+                            q.ViolinBounce(bar, 2 + s * 0.25, chord.Hand[Figure[s]], Broken[s] * 0.41f);
+                        else if (s is 3 or 6 or 7)
+                            q.Drive(bar, s * 0.25, root, Broken[s] * 0.59f);
                     }
                 }
             }
-            if (theme)
-                q.ViolinLine(first, 0.46f, Theme, swell: 0.1f); // the same in every version, so the crossfade keeps one violin
+            if (block == 2)
+                q.CelloLine(first, 0.335f, Theme.Select(n => (n.Item1, n.Item2, n.Item3, n.Item4 - 24)));
+            else if (theme)
+                q.ViolinLine(first, 0.5f, Theme, swell: 0.1f); // the same in every version, so the crossfade keeps one violin
         }
         return q;
     }

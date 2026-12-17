@@ -28,8 +28,15 @@ public static partial class Vsco
     public const string ViolinTremolo = "Strings/Solo Violin/Trem";
     public const string BassSpiccato = "Strings/Solo Contrabass/Spic";
 
+    public const string Harp = "Strings/Harp";
+    public const string Cello = "Strings/Cello Section/susvib";
+    public const string Horn = "Brass/F Horn/sus";
+    public const string Flute = "Woodwinds/Flute/susNV";
+    public const string Drum = "VSCO 1 Percussion/drums/other/ethnic/giant/hand";
+
     public static readonly string[] Folders =
-        { UprightPiano, ViolinArco, ViolinPizz, BassPizz, BassArco, ViolinSpiccato, ViolinTremolo, BassSpiccato };
+        { UprightPiano, ViolinArco, ViolinPizz, BassPizz, BassArco, ViolinSpiccato, ViolinTremolo, BassSpiccato,
+          Harp, Cello, Horn, Flute, Drum };
 
     /// <summary>Downloads every .wav of <see cref="Folders"/> that the cache does not have yet.</summary>
     public static async Task Fetch(string cache)
@@ -67,9 +74,17 @@ public static partial class Vsco
         if (!Directory.Exists(dir))
             throw new DirectoryNotFoundException($"{dir} is missing: run `dotnet run -- fetch` first");
         var list = new List<SampleFile>();
-        foreach (string file in Directory.GetFiles(dir, "*.wav"))
+        foreach (string file in Directory.GetFiles(dir, "*.wav").Order(StringComparer.Ordinal))
         {
-            var m = SampleName().Match(System.IO.Path.GetFileName(file));
+            string name = System.IO.Path.GetFileName(file);
+            if (folder == Drum)
+            {
+                var hit = DrumName().Match(name);
+                if (hit.Success)
+                    list.Add(new SampleFile(file, 60, Dynamic(hit.Groups["dyn"].Value), int.Parse(hit.Groups["rr"].Value)));
+                continue;
+            }
+            var m = SampleName().Match(name);
             if (!m.Success)
             {
                 Console.WriteLine($"  skipped {file}: unexpected name");
@@ -93,6 +108,7 @@ public static partial class Vsco
 
     private static int Dynamic(string name) => name.ToLowerInvariant() switch
     {
+        "ppp" => -1,
         "pp" => 0,
         "p" => 1,
         "mp" => 2,
@@ -102,6 +118,9 @@ public static partial class Vsco
         var v => int.Parse(v[1..]),
     };
 
-    [GeneratedRegex(@"_(?<note>[A-G][#b]?-?\d)_(?<dyn>pp|p|mp|mf|f|ff|v\d)(?:_rr?(?<rr>\d))?\.wav$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"_hit_(?<dyn>ppp|pp|p|mp|f|ff)_(?<rr>\d)\.wav$", RegexOptions.IgnoreCase)]
+    private static partial Regex DrumName();
+
+    [GeneratedRegex(@"_(?<note>[A-G][#b]?-?\d)_(?<dyn>pp|p|mp|mf|f|ff|v\d)(?:_(?:rr?)?(?<rr>\d))?\.wav$", RegexOptions.IgnoreCase)]
     private static partial Regex SampleName();
 }

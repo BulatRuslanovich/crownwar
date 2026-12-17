@@ -4,6 +4,7 @@ using Warcrown.MusicStudio.Pieces;
 
 // Dev-only music studio. Commands:
 //   fetch           download the VSCO 2 CE samples into cache/
+//   cues [game]     render the short instrumental sound effects
 //   analyze         detect the pitch of every sample and compare it with the note in its name
 //   check           play notes across each instrument's range and verify the pitch that comes out
 //   levels <file.wav> <seconds>  RMS per chunk of that many seconds, and how smoothly the loop's end meets its start
@@ -19,6 +20,10 @@ switch (args.FirstOrDefault())
 {
     case "fetch":
         await Vsco.Fetch(cache);
+        break;
+    case "cues":
+        Cues.Render(cache, args.ElementAtOrDefault(1) == "game"
+            ? Path.Combine(root, "..", "..", "Assets", "Sounds") : Path.Combine(root, "out", "cues"));
         break;
     case "analyze":
         Analyze(cache);
@@ -80,7 +85,7 @@ switch (args.FirstOrDefault())
         break;
     }
     default:
-        Console.WriteLine("usage: dotnet run -- fetch | analyze | check | render <piece|all> [game]");
+        Console.WriteLine("usage: dotnet run -- fetch | analyze | check | cues [game] | render <piece|all> [game]");
         return 1;
 }
 return 0;
@@ -105,6 +110,10 @@ static bool Check(string cache)
     var instruments = new (Sampler Sampler, int Low, int High)[]
     {
         // The ranges the pieces use: above B2 the contrabass pizzicato recordings are too noisy to rely on.
+        (new Sampler("harp", cache, Vsco.Harp), 45, 83),
+        (new Sampler("cello", cache, Vsco.Cello, octaveShift: 12), 43, 65),
+        (new Sampler("flute", cache, Vsco.Flute, octaveShift: 12), 64, 86),
+        (new Sampler("horn", cache, Vsco.Horn, octaveShift: 12), 48, 65),
         (new Sampler("piano", cache, Vsco.UprightPiano), 33, 88),
         (new Sampler("violin", cache, Vsco.ViolinArco), 55, 91),
         (new Sampler("bass", cache, Vsco.BassPizz, octaveShift: 12), 28, 47),

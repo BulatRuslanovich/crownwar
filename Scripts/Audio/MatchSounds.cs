@@ -19,9 +19,10 @@ public partial class MatchSounds : Node
 
     private static readonly Dictionary<Sound, double> MinInterval = new()
     {
-        [Sound.SwordHit] = 0.06,
-        [Sound.ArrowShot] = 0.07,
-        [Sound.ArrowHit] = 0.07,
+        [Sound.Alert] = 2.5,
+        [Sound.SwordHit] = 0.09,
+        [Sound.ArrowShot] = 0.14,
+        [Sound.ArrowHit] = 0.1,
         [Sound.BuildingHit] = 0.12,
         [Sound.UnitDeath] = 0.1,
         [Sound.UnitReady] = 0.6,
@@ -32,15 +33,14 @@ public partial class MatchSounds : Node
 
     private readonly List<AudioStreamPlayer2D> _world = new();
     private readonly Dictionary<Sound, double> _lastPlayed = new();
-    private readonly RandomNumberGenerator _rng = new();
+
     /// <summary>A few interface voices in turn, so a new sound does not cut off the one before it.</summary>
     private readonly List<AudioStreamPlayer> _ui = new();
     private int _nextUi;
     private const int UiVoices = 3;
     private MatchController _match = null!;
     private int _nextVoice;
-    private bool _enabled;
-    private Dictionary<Sound, AudioStreamWav> _streams = new();
+    private SoundBank? _bank;
 
     public void Initialize(MatchController match)
     {
@@ -52,8 +52,8 @@ public partial class MatchSounds : Node
             _world.Add(player);
         }
         // Without a display (automated runs) nothing is heard: skip audio entirely.
-        _enabled = DisplayServer.GetName() != "headless";
-        _streams = SoundBank.CreateAll();
+        if (DisplayServer.GetName() != "headless")
+            _bank = new SoundBank();
         for (int i = 0; i < UiVoices; i++)
         {
             var voice = new AudioStreamPlayer { Bus = SoundBank.Bus };
@@ -74,7 +74,7 @@ public partial class MatchSounds : Node
                 break; // the stone's own thud covers everyone it hit
             case AttackLanded hit:
                 bool building = _match.Sim.GetBuilding(hit.TargetId) != null;
-                PlayAt(building ? Sound.BuildingHit : hit.Ranged ? Sound.ArrowHit : Sound.SwordHit, hit.Position, -4f);
+                PlayAt(building ? Sound.BuildingHit : hit.Ranged ? Sound.ArrowHit : Sound.SwordHit, hit.Position, -6f);
                 break;
             case ProjectileFired { Fire: true } breath:
                 PlayAt(Sound.DragonFire, breath.Position, -3f);
@@ -83,7 +83,7 @@ public partial class MatchSounds : Node
                 PlayAt(Sound.CatapultShot, stone.Position, -4f);
                 break;
             case ProjectileFired shot:
-                PlayAt(Sound.ArrowShot, shot.Position, -8f);
+                PlayAt(Sound.ArrowShot, shot.Position, -12f);
                 break;
             case UnitHealed healed when healed.Amount > 0:
                 PlayAt(Sound.UnitReady, healed.Position, -18f); // a soft chime
@@ -154,12 +154,12 @@ public partial class MatchSounds : Node
         }
     }
 
-    public void PlayAlert() => PlayUi(Sound.Alert, -2f);
+    public void PlayAlert() => PlayUi(Sound.Alert, -6f);
 
     /// <summary>The player gave an order: a soft tick.</summary>
     public void PlayOrder() => PlayUi(Sound.Order, -16f);
 
-    /// <summary>Stops playback and releases the generated streams when the match goes away.</summary>
+    /// <summary>Stops playback and releases the recordings when the match goes away.</summary>
     public override void _ExitTree()
     {
         foreach (var voice in _world)
@@ -172,32 +172,30 @@ public partial class MatchSounds : Node
             voice.Stop();
             voice.Stream = null;
         }
-        foreach (var stream in _streams.Values)
-            stream.Dispose();
-        _streams.Clear();
+        _bank?.Dispose();
+        _bank = null;
     }
 
     private void PlayAt(Sound sound, SimVector2 simPosition, float volumeDb, float margin = AudibleMargin)
     {
         var position = SimConvert.ToWorld(simPosition);
-        if (!_enabled || !IsNearScreen(position, margin) || !Throttle(sound))
+        if (_bank == null || !IsNearScreen(position, margin) || !Throttle(sound))
             return;
         var voice = _world[_nextVoice];
         _nextVoice = (_nextVoice + 1) % _world.Count;
-        voice.Stream = _streams[sound];
+        voice.Stream = _bank.Next(sound);
         voice.GlobalPosition = position;
         voice.VolumeDb = volumeDb;
-        voice.PitchScale = _rng.RandfRange(0.92f, 1.08f); // keeps repeated hits from sounding mechanical
         voice.Play();
     }
 
     private void PlayUi(Sound sound, float volumeDb)
     {
-        if (!_enabled || !Throttle(sound))
+        if (_bank == null || !Throttle(sound))
             return;
         var voice = _ui[_nextUi];
         _nextUi = (_nextUi + 1) % _ui.Count;
-        voice.Stream = _streams[sound];
+        voice.Stream = _bank.Next(sound);
         voice.VolumeDb = volumeDb;
         voice.Play();
     }

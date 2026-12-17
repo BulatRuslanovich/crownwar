@@ -4,9 +4,9 @@ namespace Warcrown.MusicStudio.Pieces;
 /// The day, in three versions the game crossfades between by how hot the fighting is. A Dorian in 7/8 (eighths
 /// grouped 2 + 2 + 3) at 240 eighths a minute: 80 bars, 140 s, ten blocks of eight bars on two chord rows —
 /// X (Am9 – Cmaj7♯11 – D6/9 – Am9 – Fmaj7 – G6 – Em7 – Am9) and Y (Fmaj9 – G6 – Em7 – Am9 – Fmaj9 – G6 – Esus4 – E7♭9).
-/// Calm: the piano's lilting 7/8 arpeggio, the bass on the downbeats, the violin's theme in the middle blocks.
-/// Tension adds plucks on every group, a low piano pulse and a high violin tremolo.
-/// Battle trades those for driving spiccato in the bass and violin and the piano's low octave stabs.
+/// Calm: harp and piano alternate under a dialogue between flute and violin.
+/// Tension adds hand drum, plucks, a low piano pulse and brief violin tremolo.
+/// Battle trades those for horn calls, drums and short string strokes.
 /// </summary>
 public static class Day
 {
@@ -93,47 +93,78 @@ public static class Day
                 var chord = row[i];
                 int root = chord.PizzBass;
 
-                // Calm: the piano, lighter under the violin; the bass on the downbeat from the second block.
-                q.PianoBar(bar, chord, melody ? 0.4f : 0.46f, row == Y ? LiltHigh : Lilt, Groups, step: 1);
-                if (block > 0)
+                // Leave the end of each phrase open for the next wind or string entrance.
+                if (block is 0 or 9)
+                {
+                    q.PianoNote(bar, 0, 8, root + 12, 0.4f, -0.24f);
+                    if (i % 4 != 3)
+                        q.Echo(bar, i % 2 == 0 ? 1 : 2, chord.Hand[i % 3], 0.42f);
+                    if (i % 2 == 0)
+                        q.Harp(bar, 4, 4, chord.Hand[1], 0.45f);
+                }
+                else if (block is 2 or 4 or 7)
+                {
+                    q.Harp(bar, 0, 5, chord.Bass + 12, 0.63f);
+                    q.Harp(bar, 1, 3, chord.Hand[0], 0.46f);
+                    q.Harp(bar, 2, 3, chord.Hand[2], 0.55f);
+                    q.Harp(bar, 4, 3, chord.Hand[1], 0.57f);
+                    if (i % 4 != 3)
+                        q.Harp(bar, i % 2 == 0 ? 5 : 6, 2, chord.Hand[3], 0.43f);
+                }
+                else
+                    q.PianoBar(bar, chord, melody ? 0.34f : 0.435f, row == Y ? LiltHigh : Lilt, Groups, step: 1);
+                if (block is > 0 and < 9)
                     q.Pluck(bar, 0, 3, root, 0.55f);
 
                 if (level == 1)
                 {
-                    // Tension: plucks on the other two groups, a low pulse on the last group, a high tremolo.
-                    q.Pluck(bar, 2, 2, root, 0.42f);
-                    q.Pluck(bar, 4, 3, root + 7 <= 47 ? root + 7 : root - 5, 0.48f);
-                    q.PianoNote(bar, 4, 3, chord.Bass, 0.35f, -0.3f);
-                    if (!melody && i % 2 == 0)
-                    {
-                        int high = chord.Hand[3] + 12 <= 88 ? chord.Hand[3] + 12 : chord.Hand[3];
-                        q.ViolinTrem(bar, 0, 14, high, 0.35f);
-                    }
+                    q.Drum(bar, 0, 0.4f);
+                    q.Pluck(bar, 4, 2, root + 7 <= 47 ? root + 7 : root - 5, 0.43f);
+                    if (i % 2 == 1)
+                        q.PianoNote(bar, 2, 4, root, 0.33f, -0.3f);
+                    if (!melody && i % 4 == 1)
+                        q.ViolinTrem(bar, 1, 8, chord.Hand[0], 0.22f);
                 }
                 else if (level == 2)
                 {
-                    // Battle: driving eighths in the bass and the violin, the piano's low octaves on each group.
-                    float[] drive = { 0.8f, 0.5f, 0.75f, 0.5f, 0.75f, 0.5f, 0.55f };
-                    for (int e = 0; e < 7; e++)
-                        q.Drive(bar, e, root, drive[e]);
-                    foreach (int beat in new[] { 0, 2, 4 })
+                    // Call and response across two bars, with a break at each cadence.
+                    q.Drum(bar, 0, i == 7 ? 0.51f : 0.69f);
+                    q.Drive(bar, 0, root, 0.67f);
+                    if (i == 7)
+                        continue;
+                    bool answer = i % 2 == 1;
+                    q.Drum(bar, answer ? 2 : 4, 0.55f);
+                    q.Drive(bar, 4, root, 0.56f);
+                    if (i is 2 or 6)
                     {
-                        q.PianoNote(bar, beat, 1.5, chord.Bass, 0.42f, -0.3f);
-                        q.PianoNote(bar, beat, 1.5, chord.Bass + 12, 0.38f, -0.25f);
+                        q.Drum(bar, 5.5, 0.42f);
+                        q.Drive(bar, 6, root, 0.45f);
                     }
-                    for (int e = 0; e < 7; e++)
+                    if (!melody && i is 0 or 4)
+                        q.Horn(bar, 0, 5, root + 19, 0.47f);
+                    if (answer)
                     {
-                        int note = chord.Hand[Fiddle[e]] - (melody ? 12 : 0); // under the melody, an octave down
-                        q.ViolinBounce(bar, e, Math.Max(note, 55), (melody ? 0.4f : 0.55f) * drive[e] / 0.8f);
+                        q.PianoNote(bar, 0, 4, root, 0.36f, -0.3f);
+                        foreach (int e in new[] { 1, 2, 4, 6 })
+                            q.ViolinBounce(bar, e, chord.Hand[Fiddle[e]], e == 2 ? 0.42f : 0.31f);
                     }
                 }
             }
 
             switch (kind)
             {
-                case Block.XTheme: q.ViolinLine(first, 0.45f, Theme, swell: 0.1f); break;
-                case Block.XAnswer: q.ViolinLine(first, 0.45f, Answer, swell: 0.1f); break;
-                case Block.YLine: q.ViolinLine(first, 0.45f, YLine, swell: 0.1f); break;
+                case Block.X when block == 0:
+                    q.FluteLine(first, 0.39f, new (int, double, double, int)[]
+                    {
+                        (1, 4, 2, 76), (1, 6, 1, 79), (2, 0, 4, 81), (2, 4, 2, 78),
+                        (3, 0, 5, 76), (5, 2, 2, 74), (5, 4, 3, 71), (6, 0, 5, 67), (7, 0, 4, 69)
+                    });
+                    break;
+                case Block.XTheme when block == 2: q.FluteLine(first, 0.5f, Theme); break;
+                case Block.XAnswer when block == 7: q.FluteLine(first, 0.47f, Answer); break;
+                case Block.XTheme: q.ViolinLine(first, 0.41f, Theme, swell: 0.1f); break;
+                case Block.XAnswer: q.ViolinLine(first, 0.41f, Answer, swell: 0.1f); break;
+                case Block.YLine: q.ViolinLine(first, 0.41f, YLine, swell: 0.1f); break;
             }
         }
         return q;

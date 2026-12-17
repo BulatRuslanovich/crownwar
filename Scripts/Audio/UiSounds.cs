@@ -27,7 +27,9 @@ public partial class UiSounds : Node
         foreach (var player in new[] { _click, _hover })
         {
             player.Stop();
+            var stream = player.Stream;
             player.Stream = null;
+            stream?.Dispose();
         }
     }
 

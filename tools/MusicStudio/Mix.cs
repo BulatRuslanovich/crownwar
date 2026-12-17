@@ -76,6 +76,20 @@ public sealed class Mix
         }
     }
 
+    public void LowPass(float cutoffHz)
+    {
+        float amount = 1 - MathF.Exp(-MathF.Tau * cutoffHz / Rate);
+        foreach (var channel in new[] { _left, _right })
+        {
+            float filtered = 0;
+            for (int i = 0; i < channel.Length; i++)
+            {
+                filtered += amount * (channel[i] - filtered);
+                channel[i] = filtered;
+            }
+        }
+    }
+
     public float Peak()
     {
         float peak = 0f;
