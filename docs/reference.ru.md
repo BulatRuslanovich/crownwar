@@ -351,7 +351,7 @@ Godot_v4.7.2-stable_mono_win64_console.exe --headless --path . --export-release 
 ```
 Получается `Warcrown.exe` + `Warcrown.pck` + папка `data_warcrown_windows_x86_64` со встроенным .NET (~180 МБ);
 устанавливать .NET игроку не нужно. В релизной сборке dev-флаги отключены.
-Для друзей: положить рядом `docs/Как запустить.txt` и запаковать папку целиком, например
+Для передачи игры друзьям запакуйте всё содержимое папки `build/windows` в один архив, например
 `Compress-Archive -Path build/windows/* -DestinationPath build/Warcrown-1.2.0-windows.zip` (≈70 МБ).
 Всё это (тесты, экспорт, архив с версией из `GameVersion.cs`) делает `tools/build-release.ps1`.
 Иконку exe Godot ставит сам при экспорте (из `Assets/UI/icon.ico`), rcedit не нужен.
