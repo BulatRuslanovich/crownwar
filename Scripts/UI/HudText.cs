@@ -81,7 +81,7 @@ public static class HudText
     }
 
     /// <summary>A recruit button's tooltip: the unit, its numbers, what is special about it, its upkeep.</summary>
-    public static string DescribeUnitType(Simulation sim, UnitType type)
+    public static string DescribeUnitType(Simulation sim, UnitType type, bool recruiting = true)
     {
         var lines = new List<string> { Names.Of(type) };
         lines.Add(type.IsHealer
@@ -108,7 +108,8 @@ public static class HudText
         if (type.HitsAir)
             lines.Add(T("INFO_HITS_AIR"));
         lines.Add(string.Format(T("INFO_UPKEEP"), type.Upkeep));
-        lines.Add(T("HUD_RECRUIT_SHIFT"));
+        if (recruiting)
+            lines.Add(T("HUD_RECRUIT_SHIFT"));
         return string.Join("\n", lines);
     }
 

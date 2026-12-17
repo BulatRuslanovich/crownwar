@@ -105,6 +105,7 @@ public partial class ShadowsView : CanvasGroup
                 _drawer.DrawCircle(Vector2.Zero, 17f, new Color(0, 0, 0, 0.65f));
             }
             _drawer.DrawSetTransform(view.Position + view.SpriteOffset + new Vector2(0, 1f), 0f, new Vector2(1f, 0.45f));
+            _drawer.DrawCircle(Vector2.Zero, view.Art.Big ? 18f : 11f, new Color(0, 0, 0, 0.38f));
             _drawer.DrawCircle(Vector2.Zero, view.Art.Big ? 14f : 8f, Colors.Black);
         }
         foreach (bool big in new[] { false, true })

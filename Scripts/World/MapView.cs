@@ -22,6 +22,7 @@ public partial class MapView : TileMapLayer
     /// <summary>Fringes of neighbouring biomes over a cell's ground (two layers: a cell can border two other biomes).</summary>
     private TileMapLayer _edges = null!;
     private TileMapLayer _edges2 = null!;
+    private TileMapLayer _features = null!;
     /// <summary>Small things lying on open ground; cleared under buildings once they are seen.</summary>
     private TileMapLayer _decor = null!;
 
@@ -41,12 +42,14 @@ public partial class MapView : TileMapLayer
         _edges2 = new TileMapLayer { Name = "BiomeEdges2", TileSet = TileSet };
         AddChild(_edges);
         AddChild(_edges2);
+        _features = new TileMapLayer { Name = "TerrainFeatures", TileSet = TileSet, UseParentMaterial = true };
+        AddChild(_features);
         _decor = new TileMapLayer { Name = "Decor", TileSet = TileSet };
-        AddChild(_decor);
         _shore = new TileMapLayer { Name = "Shore", TileSet = TileSet };
         AddChild(_shore);
         _shore2 = new TileMapLayer { Name = "Shore2", TileSet = TileSet };
         AddChild(_shore2);
+        AddChild(_decor);
         _bridges = new TileMapLayer { Name = "Bridges", TileSet = TileSet };
         AddChild(_bridges);
         Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Scripts/World/Terrain.gdshader") };
@@ -61,12 +64,18 @@ public partial class MapView : TileMapLayer
                 var cell = new Cell(x, y);
                 var coords = new Vector2I(x, y);
                 int source = (int)(biomes?[y * map.Width + x] ?? Biome.Meadow); // the atlas source of the cell's biome
-                SetCell(coords, source, AtlasFor(map, cell));
-                bool edge = biomes != null && map.GetTerrain(cell) == Terrain.Grass && AddBiomeEdges(map, biomes, cell, (Biome)source);
+                var terrain = map.GetTerrain(cell);
+                SetCell(coords, source, GroundTile(cell, terrain));
+                if (terrain is Terrain.Forest or Terrain.Mountain or Terrain.Road)
+                    _features.SetCell(coords, source, FeatureTile(map, cell));
+                bool edge = biomes != null && terrain is not (Terrain.Water or Terrain.Bridge)
+                    && AddBiomeEdges(map, biomes, cell, (Biome)source);
                 // Land by the water: the water bites into its corners and edges along a smooth coast.
                 if (IsLand(map, x, y) && WaterMask(map, cell) is var water and not 0)
                 {
                     _shore.SetCell(coords, source, ArtLayout.CoastTile(water));
+                    if (source == (int)Biome.Meadow && map.GetTerrain(cell) == Terrain.Grass && Hash(x, y, 42) % 4 == 0)
+                        _decor.SetCell(coords, source, new Vector2I(4, ArtLayout.SceneryRow));
                     edge = true; // no decor under the beach
                 }
                 if (!edge && map.GetTerrain(cell) == Terrain.Grass)
@@ -93,6 +102,8 @@ public partial class MapView : TileMapLayer
                         if (land == 0)
                             continue;
                         layer.SetCell(coords, (int)biome, ArtLayout.ShoreTile(land));
+                        if (biome == Biome.Meadow && map.GetTerrain(cell) == Terrain.Water && Hash(x, y, 45) % 6 == 0)
+                            _decor.SetCell(coords, (int)biome, new Vector2I(5, ArtLayout.SceneryRow));
                         layer = _shore2;
                     }
                 }
@@ -117,9 +128,10 @@ public partial class MapView : TileMapLayer
             for (int i = 0; i < 8; i++)
             {
                 var (dx, dy) = ArtLayout.BlendNeighbours[i];
-                int x = cell.X + dx, y = cell.Y + dy;
-                if (map.InBounds(x, y) && biomes[y * map.Width + x] == other
-                    && map.GetTerrain(new Cell(x, y)) is Terrain.Grass or Terrain.Forest or Terrain.Road)
+                // Clamp at map edges so both tiles sample the same field up to the boundary.
+                int x = Mathf.Clamp(cell.X + dx, 0, map.Width - 1);
+                int y = Mathf.Clamp(cell.Y + dy, 0, map.Height - 1);
+                if (biomes[y * map.Width + x] == other)
                     mask |= 1 << i;
             }
             if (mask == 0)
@@ -138,6 +150,20 @@ public partial class MapView : TileMapLayer
     private void AddDecor(Cell cell, Biome biome)
     {
         uint clump = Hash(cell.X / 5, cell.Y / 5, 17) % 1000;
+        uint roll = Hash(cell.X, cell.Y, 53) % 1000;
+        bool verge = NeighbourMask(_map, cell, IsWay) != 0;
+        if (roll < (verge ? 22 : 3))
+        {
+            _decor.SetCell(new Vector2I(cell.X, cell.Y), (int)biome,
+                new Vector2I(verge ? 2 : 3, ArtLayout.SceneryRow));
+            return;
+        }
+        if (biome == Biome.Meadow && clump < 130 && roll < 150)
+        {
+            _decor.SetCell(new Vector2I(cell.X, cell.Y), (int)biome,
+                new Vector2I((int)(clump % 2), ArtLayout.SceneryRow));
+            return;
+        }
         int chance = clump < 280 ? ClumpDecorPerMille : SparseDecorPerMille;
         if (Hash(cell.X, cell.Y, 29) % 1000 >= chance)
             return;
@@ -156,9 +182,7 @@ public partial class MapView : TileMapLayer
     }
 
     /// <summary>
-    /// Shows the clearing under a building: the woods on its site were felled when it was founded (the map's cells are
-    /// open ground now), so the footprint is drawn afresh as its biome's ground, with the fringes of neighbouring
-    /// biomes, and so are the woods around it, whose edge has moved.
+    /// Remove felled trees and update the adjoining canopy. The blended ground stays in place.
     /// </summary>
     public void ClearWoods(Cell anchor, int size)
     {
@@ -170,14 +194,10 @@ public partial class MapView : TileMapLayer
                     continue;
                 var coords = new Vector2I(x, y);
                 var biome = _biomes?[y * _map.Width + x] ?? Biome.Meadow;
-                SetCell(coords, (int)biome, AtlasFor(_map, cell));
-                bool site = x >= anchor.X && y >= anchor.Y && x < anchor.X + size && y < anchor.Y + size;
-                if (site && _biomes != null && _map.GetTerrain(cell) == Terrain.Grass)
-                {
-                    _edges.EraseCell(coords);
-                    _edges2.EraseCell(coords);
-                    AddBiomeEdges(_map, _biomes, cell, biome);
-                }
+                if (_map.GetTerrain(cell) == Terrain.Forest)
+                    _features.SetCell(coords, (int)biome, FeatureTile(_map, cell));
+                else
+                    _features.EraseCell(coords);
             }
     }
 
@@ -189,7 +209,12 @@ public partial class MapView : TileMapLayer
                 _decor.EraseCell(new Vector2I(anchor.X + x, anchor.Y + y));
     }
 
-    private static uint Hash(int x, int y, int salt) => (uint)(x * 73856093 ^ y * 19349663 ^ salt * 83492791);
+    private static uint Hash(int x, int y, int salt)
+    {
+        uint h = unchecked((uint)(x * 73856093 ^ y * 19349663 ^ salt * 83492791));
+        h = unchecked((h ^ (h >> 16)) * 0x7feb352du);
+        return h ^ (h >> 15);
+    }
 
     /// <summary>One atlas source per biome, its id the biome's number.</summary>
     private static TileSet CreateTileSet()
@@ -208,14 +233,14 @@ public partial class MapView : TileMapLayer
             Texture = texture,
             TextureRegionSize = new Vector2I(ArtLayout.Tile, ArtLayout.Tile),
         };
-        int columns = texture.GetWidth() / ArtLayout.Tile, rows = texture.GetHeight() / ArtLayout.Tile;
+        int columns = texture.GetWidth() / ArtLayout.Tile;
         // The cells under an animated tile hold its later frames: no tiles of their own.
         var frames = new System.Collections.Generic.HashSet<Vector2I>();
         foreach (var group in ArtLayout.AnimatedTiles())
             for (int frame = 1; frame < ArtLayout.TileFrames; frame++)
                 for (int col = 0; col < group.Columns; col++)
                     frames.Add(new Vector2I(col, group.Row + frame));
-        for (int row = 0; row < rows; row++)
+        for (int row = 0; row < ArtLayout.ForestRangeRow; row++)
             for (int col = 0; col < columns; col++)
                 if (!frames.Contains(new Vector2I(col, row)))
                     source.CreateTile(new Vector2I(col, row));
@@ -233,32 +258,45 @@ public partial class MapView : TileMapLayer
                     source.SetTileAnimationMode(tile, TileSetAtlasSource.TileAnimationMode.RandomStartTimes);
             }
         }
+        float[] wind = { 1.4f, 0.45f, 1.1f, 0.45f };
+        for (int variant = 0; variant < ArtLayout.ForestVariants; variant++)
+            for (int mask = 0; mask < 16; mask++)
+            {
+                var tile = ArtLayout.ForestTile(mask, variant);
+                source.CreateTile(tile, new Vector2I(2, 2));
+                source.SetTileAnimationColumns(tile, 1);
+                source.SetTileAnimationFramesCount(tile, ArtLayout.TileFrames);
+                for (int frame = 0; frame < wind.Length; frame++)
+                    source.SetTileAnimationFrameDuration(tile, frame, wind[frame]);
+            }
         return source;
     }
 
-    private static Vector2I AtlasFor(TileGrid map, Cell cell)
+    private static Vector2I GroundTile(Cell cell, Terrain terrain)
     {
         // Cheap positional hash so variants look scattered but stay stable between runs.
         // The low two bits alone repeat every four tiles.
         uint hash = (uint)(cell.X * 73856093 ^ cell.Y * 19349663);
         hash = unchecked((hash ^ (hash >> 16)) * 0x7feb352du);
         hash ^= hash >> 15;
+        return terrain is Terrain.Water or Terrain.Bridge
+            ? new Vector2I((int)(hash % ArtLayout.TerrainVariants), ArtLayout.WaterRow)
+            : new Vector2I((int)(hash % ArtLayout.GroundVariants), ArtLayout.GrassRow);
+    }
+
+    private static Vector2I FeatureTile(TileGrid map, Cell cell)
+    {
         switch (map.GetTerrain(cell))
         {
-            // Woods and ranges join their neighbours into one canopy, one massif; the row follows the cell's position
-            // modulo 2, so the pattern repeats only every two tiles.
             case Terrain.Forest:
-                return new Vector2I(NeighbourMask(map, cell, (m, x, y) => !m.InBounds(x, y) || m.GetTerrain(new Cell(x, y)) == Terrain.Forest),
-                    ArtLayout.ForestRangeRow + (cell.X % ArtLayout.ForestPeriod + cell.Y % ArtLayout.ForestPeriod * ArtLayout.ForestPeriod) * ArtLayout.TileFrames);
-            case Terrain.Water:
-            case Terrain.Bridge: // the deck is a layer of its own, over the water
-                return new Vector2I((int)(hash % ArtLayout.TerrainVariants), ArtLayout.WaterRow);
+                return ArtLayout.ForestTile(NeighbourMask(map, cell, (m, x, y) => m.InBounds(x, y) && m.GetTerrain(new Cell(x, y)) == Terrain.Forest),
+                    (int)(Hash(cell.X, cell.Y, 77) % ArtLayout.ForestVariants));
             case Terrain.Mountain:
                 return new Vector2I(NeighbourMask(map, cell, (m, x, y) => !m.InBounds(x, y) || m.GetTerrain(new Cell(x, y)) == Terrain.Mountain),
                     ArtLayout.MountainRangeRow + cell.X % ArtLayout.MountainPeriod + cell.Y % ArtLayout.MountainPeriod * ArtLayout.MountainPeriod);
             case Terrain.Road:
                 return new Vector2I(NeighbourMask(map, cell, IsWay), ArtLayout.RoadRow);
-            default: return new Vector2I((int)(hash % ArtLayout.GroundVariants), ArtLayout.GrassRow);
+            default: throw new System.ArgumentOutOfRangeException(nameof(cell));
         }
     }
 

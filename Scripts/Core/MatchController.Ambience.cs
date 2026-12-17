@@ -26,7 +26,10 @@ public partial class MatchController
     private const float BattleHeatMax = 15f;
 
     /// <summary>The world dims to this at night (the interface, on its own layers, stays as it is).</summary>
-    private static readonly Color NightTint = new(0.55f, 0.6f, 0.85f);
+    private static readonly Color NightTint = new("788fd0");
+    private static readonly Color Dawn = new("ffe1b3");
+    private static readonly Color Sunset = new("ffa18a");
+    public float MorningLight { get; private set; }
     /// <summary>How quickly dusk and dawn shade the world (per second).</summary>
     private const float DuskSpeed = 1.5f;
     private CanvasModulate _night = null!;
@@ -50,8 +53,14 @@ public partial class MatchController
     /// <summary>Dusk and dawn, the wind's slow veering, and the battle heat cooling down.</summary>
     private void UpdateAmbience(float delta)
     {
-        _night.Color = _night.Color.Lerp(Sim.IsNight ? NightTint : Colors.White, Smoothing.Factor(DuskSpeed, delta));
-        NightAmount = Mathf.Clamp((1f - _night.Color.R) / (1f - NightTint.R), 0f, 1f);
+        float day = Sim.DayProgress;
+        float dawn = 1f - Mathf.SmoothStep(0f, 0.21f, day);
+        float dusk = Mathf.SmoothStep(0.78f, 1f, day);
+        float fade = Smoothing.Factor(DuskSpeed, delta);
+        NightAmount = Mathf.Lerp(NightAmount, Sim.IsNight ? 1f : 0f, fade);
+        MorningLight = Mathf.Lerp(MorningLight, dawn, fade);
+        var daylight = Colors.White.Lerp(Dawn, dawn).Lerp(Sunset, dusk);
+        _night.Color = _night.Color.Lerp(Sim.IsNight ? NightTint : daylight, fade);
         LightBoost = new Color(1f / _night.Color.R, 1f / _night.Color.G, 1f / _night.Color.B);
         _windTime += delta;
         Wind = new Vector2(14f + 6f * MathF.Sin(_windTime / 41f), 3f + 4f * MathF.Sin(_windTime / 27f + 1f));

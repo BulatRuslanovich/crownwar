@@ -67,7 +67,7 @@ public partial class Hud
             var button = new Button
             {
                 CustomMinimumSize = new Vector2(96, 54),
-                Icon = Icons.Building(type.Id, FactionColors.Get(_match.LocalFactionId)),
+                Icon = Icons.BuildingCard(type.Id, FactionColors.Get(_match.LocalFactionId)),
                 IconAlignment = HorizontalAlignment.Left,
                 ToggleMode = true,
                 FocusMode = Control.FocusModeEnum.None,
@@ -77,8 +77,6 @@ public partial class Hud
                       + (type.MaxCount > 0 ? "\n" + string.Format(Tr("INFO_LIMIT"), type.MaxCount) : ""),
                 Visible = type.IsBuildable,
             };
-            // Compact: tall buildings are drawn narrower so every button stays about as high as the text.
-            button.AddThemeConstantOverride("icon_max_width", 22);
             button.AddThemeStyleboxOverride("normal", iron);
             var column = new VBoxContainer
             {
@@ -87,7 +85,7 @@ public partial class Hud
             };
             button.AddChild(column);
             column.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            column.OffsetLeft = 36;
+            column.OffsetLeft = 44;
             column.OffsetRight = -6;
             column.AddThemeConstantOverride("separation", 0);
             var price = new Label { HorizontalAlignment = HorizontalAlignment.Center };

@@ -22,17 +22,19 @@ public static class ArtLayout
     /// <summary>Animated: the coasts of land cells, the water biting into them, by the 8-bit mask of the water around them (laid out as the shores).</summary>
     public const int CoastRow = ShoreRow + 16 * TileFrames;
     /// <summary>
-    /// Woods (animated: sixteen positions modulo 4 in x and y, each <see cref="TileFrames"/> rows, after the coasts) and
-    /// mountain ranges (sixteen positions modulo 4), by neighbour mask.
+    /// Woods use 2×2 atlas cells per frame so crowns can overhang the ground tile.
     /// </summary>
     public const int ForestRangeRow = CoastRow + 16 * TileFrames, MountainRangeRow = 11;
-    /// <summary>Tiles before the woods' and the ranges' patterns repeat (the rows per position).</summary>
-    public const int ForestPeriod = 4, MountainPeriod = 4;
+    /// <summary>Forest layouts per neighbour mask and the repetition period of mountain ranges.</summary>
+    public const int ForestVariants = 4, MountainPeriod = 4;
     /// <summary>First of 16 rows of a biome's ground blending into a neighbouring cell of another biome (8-bit neighbour mask).</summary>
     public const int BiomeBlendRow = 27;
     /// <summary>Decor: small things lying about on open ground, one kind a column over two rows.</summary>
     public const int DecorRow = 67, DecorKinds = 32;
-    public const int TerrainRows = ForestRangeRow + ForestPeriod * ForestPeriod * TileFrames;
+    public const int SceneryRow = 2;
+    public const int TerrainRows = ForestRangeRow + ForestVariants * 4 * TileFrames;
+    public static Vector2I ForestTile(int mask, int variant) =>
+        new(mask % 8 * 2, ForestRangeRow + (variant * 2 + mask / 8) * 2 * TileFrames);
 
     /// <summary>Where the shore of a water cell with land round it by <paramref name="mask"/> (8-bit) is in the atlas.</summary>
     public static Vector2I ShoreTile(int mask) => new(mask % 16, ShoreRow + mask / 16 * TileFrames);
@@ -49,8 +51,6 @@ public static class ArtLayout
         yield return (WaterRow, TerrainVariants, waves, false);
         for (int row = 0; row < 32; row++)
             yield return (ShoreRow + row * TileFrames, 16, waves, false); // shores, then coasts
-        for (int parity = 0; parity < ForestPeriod * ForestPeriod; parity++)
-            yield return (ForestRangeRow + parity * TileFrames, 16, new[] { 1.4f, 0.45f, 1.1f, 0.45f }, false);
     }
 
     /// <summary>Which decor kinds each biome scatters (a kind listed twice turns up twice as often).</summary>

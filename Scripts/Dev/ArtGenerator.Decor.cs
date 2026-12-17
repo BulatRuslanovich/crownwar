@@ -7,6 +7,65 @@ namespace Warcrown.Dev;
 /// <summary>Decor: the small things lying about on open ground, in each biome.</summary>
 public static partial class ArtGenerator
 {
+    // Row 2: two patches of meadow, an abandoned cart, a ruined wall, rushes and lilies.
+    private static void Scenery(PixelCanvas c, int kind)
+    {
+        if (kind is 0 or 1 or 4)
+        {
+            bool reeds = kind == 4;
+            for (int i = 0; i < 32; i++)
+            {
+                int x = 5 + Hash(i, kind, 12) % 22, y = 16 + Hash(i, kind, 14) % 12;
+                int tip = y - 3 - Hash(i, kind, 18) % (reeds ? 12 : 7);
+                int lean = x < 16 ? -2 : 2;
+                c.GroundShadow(x, y, 3, 1, 0.15f);
+                c.Line(x, y, x + lean, tip, i % 3 == 0 ? Land.Tuft : Land.Leaf.Light);
+                c.Line(x, y, x, y - 2, Land.Leaf.Shade);
+                if (reeds && i % 5 == 0)
+                    c.Rect(x + lean, tip - 3, 2, 4, WoodR.Base);
+                else if (!reeds && i % 4 == 0)
+                {
+                    c.Rect(x + lean - 1, tip - 1, 3, 2, kind == 0 ? FlowerWhite : new Color("b497dd"));
+                    c.Px(x + lean, tip, GoldR.Light);
+                }
+            }
+        }
+        else if (kind == 2)
+        {
+            c.GroundShadow(15, 23, 14, 4, 0.38f);
+            for (int i = 0; i < 4; i++)
+                c.Stroke(4, 11 + i * 3, 20, 15 + i * 2, 2.5f, WoodR, -i * 0.3f);
+            c.Stroke(19, 20, 30, 25, 2, DarkWoodR);
+            c.Stroke(19, 16, 26, 18, 2, DarkWoodR);
+            c.Ball(11, 21, 6, 6, IronR);
+            c.Ball(11, 21, 5, 5, DarkWoodR, -1);
+            c.Line(7, 18, 15, 24, WoodR.Light);
+            c.Line(8, 25, 14, 17, WoodR.Light);
+            c.Rect(10, 20, 2, 2, IronR.Light);
+        }
+        else if (kind == 3)
+        {
+            c.GroundShadow(17, 24, 14, 4, 0.32f);
+            for (int i = 0; i < 4; i++)
+                for (int j = 0; j < (i == 0 ? 4 : i == 1 ? 2 : 1); j++)
+                    c.Block(3 + 6 * i, 19 - 4 * j, 6, 5, WallR);
+            c.Ball(8, 7, 5, 2, MossR);
+            c.Line(5, 8, 7, 17, MossR.Light);
+            c.Block(17, 25, 5, 3, WallR);
+        }
+        else
+        {
+            foreach (var (x, y) in new[] { (10, 19), (17, 12), (21, 21) })
+            {
+                c.GroundShadow(x, y + 1, 6, 3, 0.35f);
+                c.Ball(x, y, 5, 2.5f, Land.Leaf, 0.5f, 1f);
+                c.Line(x, y, x + 3, y + 1, Land.Leaf.Shade);
+            }
+            c.Rect(14, 10, 6, 2, FlowerWhite);
+            c.Rect(16, 8, 2, 3, new Color("efafad"));
+        }
+    }
+
     private static readonly Color FlowerRed = new("d8433a");
     private static readonly Color FlowerYellow = new("f2d04a");
     private static readonly Color FlowerWhite = new("f4f1e6");

@@ -10,6 +10,57 @@ namespace Warcrown.UI;
 /// </summary>
 public static class Icons
 {
+    public enum Symbol { Heart, Medal, Sun, Moon, Hammer, Flag, Sword, Heal, Boot }
+
+    public static Texture2D Glyph(Symbol symbol)
+    {
+        string[] pixels = symbol switch
+        {
+            Symbol.Sword => new[] { ".......++", "......++#", ".....++#.", "....++#..", ".#.++#...", "..###....", "..##.....", ".#..#....", "+........" },
+            Symbol.Heal => new[] { ".........", "...+++...", "...###...", ".++#####.", ".#######.", ".#######.", "...###...", "...###...", "........." },
+            Symbol.Boot => new[] { ".+++++...", "..###....", "..###....", "..###....", "..###....", "..####...", "..##++##.", "..#######", "..##.####" },
+            Symbol.Heart => new[] { ".........", ".###.###.", "#++####+#", "#+#######", "#########", ".#######.", "..#####..", "...###...", "....#...." },
+            Symbol.Medal => new[] { ".##...##.", ".###.###.", "..#####..", "....+....", "..+###+..", "..#+###..", "..#####..", "..+###+..", "....+...." },
+            Symbol.Sun => new[] { "....#....", ".#.....#.", "...###...", "..#++##..", "#.#+###.#", "..#####..", "...###...", ".#.....#.", "....#...." },
+            Symbol.Moon => new[] { "...###...", "..##.....", ".#+#.....", ".##....+.", ".###.....", ".####...#", "..######.", "...####..", "........." },
+            Symbol.Hammer => new[] { "....++...", "...++++..", "..+..###.", "....##.##", "...##...#", "..##.....", ".##......", "##.......", "#........" },
+            _ => new[] { ".+.......", ".####....", ".#.#####.", ".#.####..", ".#.#####.", ".#.......", ".#.......", ".#.......", "###......" },
+        };
+        var ink = symbol switch
+        {
+            Symbol.Heart => new Color("dc6351"),
+            Symbol.Moon => UiPalette.Night,
+            Symbol.Sword => new Color("9eb6cd"),
+            Symbol.Heal => UiPalette.Friendly,
+            _ => new Color("deb264"),
+        };
+        var image = Image.CreateEmpty(9, 9, false, Image.Format.Rgba8);
+        for (int y = 0; y < 9; y++)
+            for (int x = 0; x < 9; x++)
+                if (pixels[y][x] != '.')
+                    image.SetPixel(x, y, pixels[y][x] == '+' ? new Color("fff1bb") : ink);
+        return Scaled(image, 2);
+    }
+
+    /// <summary>A head-and-shoulders crop for soldiers, full silhouette for beasts and siege engines.</summary>
+    public static Texture2D Portrait(string id, Color team)
+    {
+        using var sprite = Unit(id, team);
+        using var source = sprite.GetImage();
+        int side = id is "infantry" or "archer" or "heavy" or "monk" or "crossbowman" or "warlord"
+            ? Mathf.Min(23, source.GetHeight()) : Mathf.Max(source.GetWidth(), source.GetHeight());
+        var crop = new Rect2I((source.GetWidth() - side) / 2, 0, side, side)
+            .Intersection(new Rect2I(Vector2I.Zero, source.GetSize()));
+        var bust = source.GetRegion(crop);
+        bust.Resize(42 * crop.Size.X / side, 42 * crop.Size.Y / side, Image.Interpolation.Nearest);
+        var image = Image.CreateEmpty(46, 46, false, Image.Format.Rgba8);
+        image.Fill(new Color("ae884d"));
+        for (int y = 1; y < 45; y++)
+            image.FillRect(new Rect2I(1, y, 44, 1), new Color("131821").Lerp(team, y / 98f));
+        image.BlendRect(bust, new Rect2I(Vector2I.Zero, bust.GetSize()), (image.GetSize() - bust.GetSize()) / 2);
+        return ImageTexture.CreateFromImage(image);
+    }
+
     /// <summary>
     /// The unit's standing frame, <paramref name="scale"/> times its size (a big beast shrunk to a soldier's height
     /// first, so every unit icon is about as tall).
@@ -27,6 +78,23 @@ public static class Icons
     public static Texture2D Building(string buildingTypeId, Color team, float scale = 1f) =>
         Compose(Sprites.Path(buildingTypeId), Sprites.Path(buildingTypeId, "_team"), null, team, scale,
             frames: ArtLayout.BuildingFrames);
+
+    public static Texture2D BuildingCard(string id, Color team)
+    {
+        using var sprite = Building(id, team);
+        using var source = sprite.GetImage();
+        var art = source.GetRegion(source.GetUsedRect());
+        float scale = Mathf.Min(30f / art.GetWidth(), 38f / art.GetHeight());
+        art.Resize(Mathf.RoundToInt(art.GetWidth() * scale), Mathf.RoundToInt(art.GetHeight() * scale), Image.Interpolation.Lanczos);
+        var image = Image.CreateEmpty(32, 40, false, Image.Format.Rgba8);
+        image.Fill(new Color("897046"));
+        var sky = new Color("202633");
+        var horizon = new Color("9a886a");
+        for (int y = 1; y < 39; y++)
+            image.FillRect(new Rect2I(1, y, 30, 1), y < 33 ? sky.Lerp(horizon, y / 33f) : new Color("414239"));
+        image.BlendRect(art, new Rect2I(Vector2I.Zero, art.GetSize()), new Vector2I((32 - art.GetWidth()) / 2, 39 - art.GetHeight()));
+        return ImageTexture.CreateFromImage(image);
+    }
 
     /// <summary>A 12×12 gold coin, enlarged <paramref name="scale"/> times.</summary>
     public static Texture2D Coin(int scale = 2)

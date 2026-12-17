@@ -9,6 +9,8 @@ namespace Warcrown.UI;
 /// </summary>
 public partial class Hud
 {
+    private readonly TextureRect _clock = new() { StretchMode = TextureRect.StretchModeEnum.KeepCentered };
+    private bool? _clockNight;
     private Label? _wave;
     private (int Next, int Left, int Alive, int Text) _waveShown = (-1, -1, -1, -1);
     private int _hordeCountedTick = -1;
@@ -56,6 +58,12 @@ public partial class Hud
 
             var sim = _match.Sim;
             _dayNight.Visible = sim.Rules.NightSeconds > 0f;
+            _clock.Visible = _dayNight.Visible;
+            if (_clock.Visible && _clockNight != sim.IsNight)
+            {
+                _clockNight = sim.IsNight;
+                _clock.Texture = Icons.Glyph(sim.IsNight ? Icons.Symbol.Moon : Icons.Symbol.Sun);
+            }
             int left = secondsLeft;
             _dayNight.Text = string.Format(Tr(sim.IsNight ? "HUD_NIGHT" : "HUD_DAY"), left / 60, left % 60);
             _dayNight.Modulate = sim.IsNight ? NightColor : Colors.White;
@@ -113,8 +121,10 @@ public partial class Hud
         row.MoveChild(soldier, _army.GetIndex());
         row.AddThemeConstantOverride("separation", 8);
         AddDivider(soldier);
+        row.AddChild(_clock);
+        row.MoveChild(_clock, _dayNight.GetIndex());
         if (_match.Sim.Rules.NightSeconds > 0f)
-            AddDivider(_dayNight);
+            AddDivider(_clock);
 
         void AddDivider(Control before)
         {

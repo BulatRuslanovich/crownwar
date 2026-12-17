@@ -150,6 +150,7 @@ public partial class WeatherView : Node2D
 
     public override void _Draw()
     {
+        DrawWildlife();
         foreach (var p in _particles)
         {
             // Fade in and out at the ends of a particle's life.

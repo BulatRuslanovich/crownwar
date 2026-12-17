@@ -18,8 +18,11 @@ public partial class Minimap : Control
 {
     private static readonly Color ViewFrame = new("ffe3a3");
     private static readonly Color Gold = UiPalette.Gold;
-    private static readonly Color Unexplored = new(0.03f, 0.03f, 0.05f, 0.78f);
-    private static readonly Color Remembered = new(0.03f, 0.03f, 0.05f, 0.45f);
+    private static readonly Color Unexplored = new(0.075f, 0.064f, 0.072f, 0.82f);
+    private static readonly Color Remembered = new(0.12f, 0.10f, 0.09f, 0.48f);
+    private static readonly Color Parchment = new("dbbd82");
+    private static readonly Color Ink = new("362b24");
+    private static readonly Color Sea = new("42697a");
     private static readonly Color AlertColor = UiPalette.Hostile;
     private static readonly Color NightShade = new(0.05f, 0.08f, 0.25f, 0.35f);
     private static readonly Color Moon = new("e8ecff");
@@ -46,7 +49,22 @@ public partial class Minimap : Control
         var image = Image.CreateEmpty(map.Width, map.Height, false, Image.Format.Rgba8);
         for (int y = 0; y < map.Height; y++)
             for (int x = 0; x < map.Width; x++)
-                image.SetPixel(x, y, Warcrown.World.Biomes.MinimapColor(match.BiomeAt(new Cell(x, y)), map.GetTerrain(new Cell(x, y))));
+            {
+                var cell = new Cell(x, y);
+                var terrain = map.GetTerrain(cell);
+                var colour = Biomes.MinimapColor(match.BiomeAt(cell), terrain);
+                bool coast = (x > 0 && map.GetTerrain(new Cell(x - 1, y)) == Terrain.Water)
+                    || (y > 0 && map.GetTerrain(new Cell(x, y - 1)) == Terrain.Water);
+                var wash = terrain switch
+                {
+                    Terrain.Water => Sea,
+                    Terrain.Road or Terrain.Bridge => new Color("95623b"),
+                    Terrain.Forest => colour.Lerp(Ink, 0.35f),
+                    Terrain.Mountain => (x + y) % 4 == 0 ? Ink : colour,
+                    _ => coast ? Ink : colour.Lerp(Parchment, 0.56f),
+                };
+                image.SetPixel(x, y, wash.Darkened(((x * 53 ^ y * 97) % 13) * 0.006f));
+            }
         _terrain = ImageTexture.CreateFromImage(image);
         _fog = new FogPainter(map.Width, map.Height, Unexplored, Remembered);
         TextureFilter = TextureFilterEnum.Nearest;
@@ -119,6 +137,14 @@ public partial class Minimap : Control
         float s = TileScale;
         var area = new Rect2(Offset, new Vector2(map.Width, map.Height) * s);
         DrawTextureRect(_terrain, area, tile: false);
+        for (int i = 1; i < 4; i++)
+        {
+            var grid = Ink with { A = 0.19f };
+            float x = area.Position.X + area.Size.X * i / 4;
+            float y = area.Position.Y + area.Size.Y * i / 4;
+            DrawLine(new Vector2(x, area.Position.Y), new Vector2(x, area.End.Y), grid);
+            DrawLine(new Vector2(area.Position.X, y), new Vector2(area.End.X, y), grid);
+        }
 
         foreach (var deposit in _match.Sim.Deposits)
         {
@@ -176,7 +202,15 @@ public partial class Minimap : Control
         // What the camera shows.
         var shown = _match.Camera.VisibleRect;
         var view = new Rect2(Offset + shown.Position / SimConvert.TileSize * s, shown.Size / SimConvert.TileSize * s).Intersection(area);
-        DrawRect(area, new Color(0, 0, 0, 0.8f), filled: false, width: 1f);
+        DrawRect(area.Grow(2), new Color("a88251"), filled: false, width: 1f);
+        DrawRect(area, Ink, filled: false, width: 1f);
+        // A small north star in the binding, outside the playable map.
+        var north = area.Position - new Vector2(6, 4);
+        DrawCircle(north, 6, Ink);
+        DrawLine(north + Vector2.Up * 6, north + Vector2.Down * 6, Parchment, 1);
+        DrawLine(north + Vector2.Left * 5, north + Vector2.Right * 5, Parchment, 1);
+        DrawColoredPolygon(new[] { north + Vector2.Up * 6, north + Vector2.Left * 2,
+            north + Vector2.Down * 2, north + Vector2.Right * 2 }, ViewFrame);
         DrawRect(view, UiPalette.Outline, filled: false, width: 3f);
         DrawRect(view, ViewFrame, filled: false, width: 1f);
     }

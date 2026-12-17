@@ -103,6 +103,12 @@ public partial class CloudsView : Node2D
             var rect = new Rect2(position.Round(), texture.GetSize() * PixelScale);
             if (rect.Intersects(view))
                 DrawTextureRect(texture, rect, false, color);
+            if (_match.MorningLight > 0.02f)
+            {
+                var mist = new Rect2(position + new Vector2(-190, 160), rect.Size * new Vector2(1.7f, 0.33f));
+                if (mist.Intersects(view))
+                    DrawTextureRect(texture, mist, false, new Color(0.9f, 0.95f, 1, _match.MorningLight * 0.16f));
+            }
         }
     }
 }

@@ -21,6 +21,8 @@ public partial class UnitsView : Node2D
     private readonly List<(int Faction, Vector2 Center, int Count)> _groups = new();
     private Node2D _markers = null!;
     private MatchController _match = null!;
+    private World.EffectsView _dust = null!;
+    private float _hoofTime;
 
     /// <summary>Where flyers are drawn: y-sorted among themselves, over everything on the ground.</summary>
     public Node2D Air { get; private set; } = null!;
@@ -28,6 +30,7 @@ public partial class UnitsView : Node2D
     public void Initialize(MatchController match)
     {
         _match = match;
+        _dust = match.GetNode<World.EffectsView>("GroundEffects");
         var actors = GetParent();
         Air = new Node2D { Name = "AirUnits", YSortEnabled = true };
         actors.GetParent().AddChild(Air);
@@ -47,6 +50,10 @@ public partial class UnitsView : Node2D
         _groups.Clear();
         _density.Clear();
         bool distant = _match.Camera.ZoomLevel <= 0.5f;
+        _hoofTime += (float)delta;
+        bool stride = _hoofTime >= 0.2f;
+        if (stride)
+            _hoofTime %= 0.2f;
         var viewport = overview ? _match.Camera.VisibleRect : default;
         float alpha = _match.InterpolationAlpha;
         foreach (var unit in _match.Sim.Units)
@@ -68,6 +75,8 @@ public partial class UnitsView : Node2D
                 continue;
             if (!distant)
             {
+                if (stride && unit.Type.Id == "cavalry" && unit.State == UnitState.Moving)
+                    _dust.HoofDust(view.Position);
                 var cell = (Vector2I)(view.Position / 64f);
                 _density[cell] = _density.GetValueOrDefault(cell) + 1;
             }

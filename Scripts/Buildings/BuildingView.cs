@@ -173,6 +173,8 @@ public partial class BuildingView : Node2D
             b.Type.Tier, b.UpgradeProgress);
         if (now == _drawn)
             return;
+        if (now.IsComplete != _drawn.Complete)
+            QueueRedraw();
         _drawn = now;
         if (b.Type.Tier != _shownTier)
             ShowLevel(b.Type);
@@ -242,15 +244,19 @@ public partial class BuildingView : Node2D
             _glow.Modulate = light;
             _glow.QueueRedraw();
         }
-        if (b.IsComplete && Chimneys.ContainsKey(b.Type.Id))
+        if (b.IsComplete && (Chimneys.ContainsKey(b.Type.Id) || Burning || _wasBurning))
             _smoke.QueueRedraw();
+        _wasBurning = Burning;
     }
+
+    private bool _wasBurning;
 
     public override void _Draw()
     {
+        float half = _building.Type.Size * SimConvert.TileSize / 2f;
+        DrawYard(half);
         if (!_selected)
             return;
-        float half = _building.Type.Size * SimConvert.TileSize / 2f;
         DrawSetTransform(new Vector2(0, -6), 0f, new Vector2(1f, 0.35f));
         DrawArc(Vector2.Zero, half + 12f, 0f, Mathf.Tau, 48, UiPalette.Outline, 6f);
         DrawArc(Vector2.Zero, half + 12f, 0f, Mathf.Tau, 48, SelectionColor, 3f);
@@ -260,6 +266,12 @@ public partial class BuildingView : Node2D
     /// <summary>A soft warm halo round the lit windows, added over the dark (only drawn at night).</summary>
     private void DrawGlow()
     {
+        if (Keep)
+            foreach (int side in new[] { -1, 1 })
+            {
+                var lamp = new Vector2(side * (_building.Type.Size * SimConvert.TileSize / 2f + 6), -17);
+                _glow.DrawTextureRect(_haloTexture, new Rect2(lamp - Vector2.One * 27, Vector2.One * 54), false, HaloColor);
+            }
         if (!Halos.TryGetValue(_spriteName, out var halo) || halo.Radius <= 0f)
             return;
         var center = new Vector2(-FrameWidth / 2f, -SpriteHeight) + halo.Center;
@@ -280,6 +292,8 @@ public partial class BuildingView : Node2D
     /// <summary>Puffs rising from the chimney and drifting with the wind, growing and thinning as they go.</summary>
     private void DrawSmoke()
     {
+        if (Burning)
+            DrawFire();
         if (!Chimneys.TryGetValue(_building.Type.Id, out var chimney) || !_building.IsComplete)
             return;
         var start = new Vector2(-FrameWidth / 2f, -SpriteHeight) + chimney;
@@ -297,6 +311,7 @@ public partial class BuildingView : Node2D
 
     private void DrawOverlay()
     {
+        DrawDamage();
         var b = _building;
         float half = b.Type.Size * SimConvert.TileSize / 2f;
         if (!b.IsComplete)

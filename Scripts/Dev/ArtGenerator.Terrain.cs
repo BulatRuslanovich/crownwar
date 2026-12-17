@@ -49,14 +49,18 @@ public static partial class ArtGenerator
     /// Animated tiles keep their frames in the rows under the first one (<see cref="ArtLayout.TileFrames"/>): water
     /// (4 variants) from row 43. Rows 67–68 hold the decor (one kind a column); from row 69, the shores of water cells
     /// by the 8-bit mask of the land around them, from row 133 the coasts of land cells by the mask of the water around
-    /// them (sixteen masks a row, each row followed by its frames), and from row 197 the woods by mask and by the cell's
-    /// position modulo 4 in each direction (sixteen positions, each with its frames).
-    /// Rows 2, 5, 7–10 and 47–66 are free.
+    /// them (sixteen masks a row, each row followed by its frames), and from row 197 the woods in 64×64 frames.
+    /// Rows 5, 7–10 and 47–66 are free.
     /// </summary>
     private static PixelCanvas Terrain(TerrainPalette land)
     {
         Land = land;
         var c = new PixelCanvas(T * 16, T * ArtLayout.TerrainRows);
+        for (int kind = 0; kind < 6; kind++)
+        {
+            Cell(c, kind, ArtLayout.SceneryRow);
+            Scenery(c, kind);
+        }
         for (int v = 0; v < ArtLayout.GroundVariants; v++)
         {
             Cell(c, v, ArtLayout.GrassRow);
@@ -74,14 +78,17 @@ public static partial class ArtGenerator
         }
         for (int mask = 0; mask < 16; mask++)
         {
-            Cell(c, mask, ArtLayout.RoadRow); GrassTile(c, mask + 20); RoadTile(c, mask);
+            Cell(c, mask, ArtLayout.RoadRow); RoadTile(c, mask);
             Cell(c, mask, ArtLayout.BridgeRow); BridgeTile(c, mask);
             for (int frame = 0; frame < ArtLayout.TileFrames; frame++)
             {
-                for (int parity = 0; parity < ArtLayout.ForestPeriod * ArtLayout.ForestPeriod; parity++)
+                for (int variant = 0; variant < ArtLayout.ForestVariants; variant++)
                 {
-                    Cell(c, mask, ArtLayout.ForestRangeRow + parity * ArtLayout.TileFrames + frame);
-                    ForestRangeTile(c, mask, parity, frame);
+                    var tile = ArtLayout.ForestTile(mask, variant);
+                    var corner = new Vector2I(tile.X, tile.Y + frame * 2) * T;
+                    c.Origin = corner + new Vector2I(T / 2, T / 2);
+                    c.Clip = new Rect2I(corner, new Vector2I(T * 2, T * 2));
+                    ForestRangeTile(c, mask, variant, frame);
                 }
             }
             for (int parity = 0; parity < 16; parity++)
@@ -421,58 +428,52 @@ public static partial class ArtGenerator
             c.Px(x, y, color, solid: false);
     }
 
-    /// <summary>
-    /// Woods as one canopy: leafy crowns (firs in the snow, palms in the desert) on the lattice, drawn from the back row
-    /// to the front so each overlaps the one behind, lit from the top-left, with their shadow on the ground; along the
-    /// open southern edge the trunks show. Crowns near an open edge are smaller, so the wood ends in a rounded fringe.
-    /// </summary>
-    /// <remarks>Through the frames the crowns' tops lean with the wind and back: a pixel or two downwind, upright, upwind.</remarks>
-    private static void ForestRangeTile(PixelCanvas c, int mask, int parity, int frame)
+    // Each tree belongs to exactly one cell. The transparent margin accommodates the
+    // whole silhouette even at a concave forest edge or a change of biome.
+    private static void ForestRangeTile(PixelCanvas c, int mask, int variant, int frame)
     {
         int sway = frame switch { 1 => 1, 3 => -1, _ => 0 };
-        var range = new Range(mask, parity, ArtLayout.ForestPeriod);
-        GrassTile(c, 30 + parity);
-        var crowns = new System.Collections.Generic.List<(float X, float Y, float R, int Hash)>();
-        foreach (var (x, y, h) in range.Points(16))
+        var trees = new System.Collections.Generic.List<(int X, int Y, int R, int Salt)>();
+        for (int i = 0; i < 4; i++)
         {
-            var room = range.Room(x, y);
-            float open = Mathf.Min(Mathf.Min(room.Left, room.Right), Mathf.Min(room.Up, room.Down - 4f));
-            float r = 9.2f + h % 4 * 1.25f;
-            if (open < r + 1f)
-            {
-                // On the wood's edge the crowns stand back from it unevenly, and some are missing: a ragged fringe.
-                if (h % 4 == 0)
-                    continue;
-                r = Mathf.Min(r, open - 1f - h / 7 % 4);
-            }
-            if (r >= 4.4f)
-                crowns.Add((x, y, r, h));
+            int h = Hash(variant + mask * 4, i, 77);
+            int side = i % 2 == 0 ? 8 : 2;
+            int end = i < 2 ? 1 : 4;
+            bool corner = (mask & (side | end)) == 0;
+            // Thin exposed corners, retaining at least one tree in each row.
+            if (corner && i % 2 == (variant + i / 2) % 2 && h % 3 != 0)
+                continue;
+            int x = 8 + i % 2 * 16 + h % 7 - 3;
+            int y = 5 + i / 2 * 15 + h / 7 % 9 - 4;
+            int r = (corner ? 7 : 9) + h / 63 % 3;
+            if ((mask & end) == 0) y += i < 2 ? 3 : -2;
+            if ((mask & side) == 0) x += i % 2 == 0 ? 2 : -2;
+            trees.Add((x, y, r, h));
         }
-        crowns.Sort((a, b) => a.Y.CompareTo(b.Y));
+        trees.Sort((a, b) => (a.Y + a.R).CompareTo(b.Y + b.R));
+        foreach (var (x, y, r, _) in trees)
+            for (int j = -r; j <= r; j++)
+                for (int i = -r; i <= r; i++)
+                    if (i * i + j * j * 2 <= r * r)
+                        c.Px(x + i + 2, y + j + 8, Land.Ground.Deep with { A = 0.55f }, solid: false);
 
-        bool InCrown(int px, int py, float dx, float dy) =>
-            crowns.Exists(k => (px + 0.5f - k.X - dx) * (px + 0.5f - k.X - dx) + (py + 0.5f - k.Y - dy) * (py + 0.5f - k.Y - dy) <= k.R * k.R);
-        // Shadows on the ground, below and to the right of the canopy.
-        for (int y = 0; y < T; y++)
-            for (int x = 0; x < T; x++)
-                if (!InCrown(x, y, 0f, 0f) && InCrown(x, y, 2f, 5f))
-                    c.Px(x, y, Land.Ground.Deep with { A = 0.75f }, solid: false);
-        // Trunks under the crowns (only those at the front edge stay visible).
-        foreach (var k in crowns)
-            for (int ty = 0; ty < 6; ty++)
-            {
-                Plot(c, (int)k.X - 1, (int)(k.Y + k.R) + ty - 2, Land.Bark.Base);
-                Plot(c, (int)k.X, (int)(k.Y + k.R) + ty - 2, Land.Bark.Shade);
-                Plot(c, (int)k.X + 1, (int)(k.Y + k.R) + ty - 2, Land.Bark.Deep);
-            }
-        foreach (var k in crowns)
+        foreach (var (x, y, r, salt) in trees)
         {
-            if (Land.Conifers || Land == MeadowLand && k.Hash % 5 == 0)
-                Fir(c, k.X, k.Y - k.R * 1.1f, k.R * 2.5f, k.Hash, sway, InTile, maxHalf: k.R - 0.5f);
-            else if (Land.Palms)
-                Palm(c, k.X, k.Y + k.R, k.R * 1.6f, k.Hash, sway, InTile);
+            if (Land.Palms)
+            {
+                Palm(c, x, y + r + 3, r * 2f, salt, sway);
+                continue;
+            }
+            for (int j = y + r - 5; j <= y + r + 3; j++)
+            {
+                c.Px(x - 1, j, Land.Bark.Base, solid: false);
+                c.Px(x, j, Land.Bark.Shade, solid: false);
+                c.Px(x + 1, j, Land.Bark.Deep, solid: false);
+            }
+            if (Land.Conifers || salt % 5 == 0)
+                Fir(c, x, y - r * 1.1f, r * 2.5f, salt, sway, maxHalf: r);
             else
-                Crown(c, k.X, k.Y, k.R, k.Hash % 97, sway, InTile);
+                Crown(c, x, y, r, salt, sway);
         }
     }
 
@@ -487,7 +488,6 @@ public static partial class ArtGenerator
     {
         var range = new Range(mask, parity, period: 4);
         var rock = Land.Rock;
-        GrassTile(c, 40 + parity % 4);
         // Rocky ground under the range. Towards open sides it ends raggedly six to twelve pixels short, and where two
         // open sides meet the corner is rounded off, so the massif has no square silhouette.
         for (int y = 0; y < T; y++)
@@ -612,26 +612,41 @@ public static partial class ArtGenerator
         return other / (own + other);
     }
 
-    /// <summary>
-    /// This biome's ground over the part of a cell of another biome where this one prevails. Every cell around (the
-    /// eight neighbours in <paramref name="mask"/> are of this biome, the cell itself and the rest are not) pulls on
-    /// each pixel with a weight that falls off smoothly with the distance from its centre; the pixel takes this biome
-    /// where its share is the larger. The same rule on both sides of a border (each cell draws the other's overlay)
-    /// gives one smooth curve: the tile grid's steps are cut across diagonally and corners rounded off.
-    /// </summary>
+    // Quadratic B-spline weights sum to one on each axis. They maintain the slope across
+    // tile boundaries, so a diagonal doesn't bulge at each successive tile centre.
+    private static float BiomeShare(int mask, int x, int y)
+    {
+        static float Weight(float t, int offset)
+        {
+            if (offset == 0)
+                return 0.75f - (t - 0.5f) * (t - 0.5f);
+            float d = offset < 0 ? 1f - t : t;
+            return 0.5f * d * d;
+        }
+        float u = (x + 0.5f) / T, v = (y + 0.5f) / T, share = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            if ((mask & (1 << i)) == 0)
+                continue;
+            var (dx, dy) = ArtLayout.BlendNeighbours[i];
+            share += Weight(u, dx) * Weight(v, dy);
+        }
+        return share;
+    }
+
     private static void BiomeBlendTile(PixelCanvas c, int mask)
     {
         GrassTile(c, 60 + mask % 7);
         for (int y = 0; y < T; y++)
             for (int x = 0; x < T; x++)
             {
-                // A gentle wobble, so long borders are not ruled straight.
-                float wobble = (Hash(x / 5, y / 5, 13) % 5 - 2) * 0.012f;
-                float share = Share(mask, x, y);
-                if (share <= 0.5f + wobble)
-                    c.Erase(x, y);
-                else if (share <= 0.53f + wobble && (x + y) % 2 == 0)
-                    c.Erase(x, y); // a stippled fringe
+                // Neighbours swap foreground and background. Keep opacity complementary:
+                // alpha(1 - share) = 1 - alpha(share), including at diagonal corners.
+                float share = BiomeShare(mask, x, y);
+                var colour = c.Get(x, y);
+                c.Erase(x, y);
+                if (share > 0.32f)
+                    c.Px(x, y, colour with { A = Mathf.SmoothStep(0.32f, 0.68f, share) }, solid: false);
             }
     }
 
@@ -810,6 +825,16 @@ public static partial class ArtGenerator
             {
                 float share = Share(mask, x, y);
                 float land = (onLand ? 1f - share : share) + (TileNoise(x, y, 16f, 80) - 0.5f) * 0.12f + (TileNoise(x, y, 8f, 81) - 0.5f) * 0.08f + (TileNoise(x, y, 4f, 82) - 0.5f) * 0.03f;
+                // South-facing banks expose a stratified ledge above the surf.
+                bool ledge = (onLand ? (mask & 16) : (mask & 1)) != 0 &&
+                    TileNoise(x, y, 16, 113) > 0.43f;
+                if (ledge && land >= 0.535f && land < 0.79f)
+                {
+                    float face = land > 0.75f ? 1f : land < 0.58f ? -1.7f :
+                        (Hash(x / 5, (int)(land * 13), 117) % 5 - 3) * 0.48f;
+                    c.Shade(x, y, Land.Rock, face, solid: false);
+                    continue;
+                }
                 if (land >= TurfLine + 0.03f)
                 {
                     if (onLand)

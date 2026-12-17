@@ -87,11 +87,14 @@ public partial class Hud : CanvasLayer
         _buildHint = GetNode<Label>("BuildBar/Rows/Hint");
         _buildingPanel = GetNode<Control>("BuildingPanel");
         _title = GetNode<Label>("BuildingPanel/Rows/TitleRow/Title");
+        _title.GetParent().AddChild(_buildingArt);
+        _title.GetParent().MoveChild(_buildingArt, 0);
         _about = GetNode<Control>("BuildingPanel/Rows/TitleRow/About");
         _info = GetNode<Label>("BuildingPanel/Rows/Info");
         _recruitRow = GetNode<Container>("BuildingPanel/Rows/RecruitButtons");
         CreateDoctrineRow(GetNode("BuildingPanel/Rows"), _recruitRow);
         _toCastle = new Button { FocusMode = Control.FocusModeEnum.None, Visible = false };
+        _toCastle.Icon = Icons.Glyph(Icons.Symbol.Flag);
         _toCastle.AddThemeFontSizeOverride("font_size", 14);
         _toCastle.Pressed += GoToCastle;
         GetNode("BuildingPanel/Rows").AddChild(_toCastle);
@@ -99,6 +102,7 @@ public partial class Hud : CanvasLayer
         _progress = GetNode<ProgressBar>("BuildingPanel/Rows/Progress");
         _upgradeTitle = GetNode<Label>("BuildingPanel/Rows/UpgradeTitle");
         _upgradeButton = GetNode<Button>("BuildingPanel/Rows/UpgradeButton");
+        _upgradeButton.Icon = Icons.Glyph(Icons.Symbol.Hammer);
         _upgradeButton.FocusMode = Control.FocusModeEnum.None;
         _upgradeButton.Pressed += UpgradeSelected;
         _upgradeProgress = GetNode<ProgressBar>("BuildingPanel/Rows/UpgradeProgress");
@@ -134,6 +138,7 @@ public partial class Hud : CanvasLayer
         _selectionTitle = GetNode<Label>("SelectionPanel/Rows/Title");
         _selectionTypes = GetNode<Container>("SelectionPanel/Rows/Types");
         _selectionHealth = GetNode<ProgressBar>("SelectionPanel/Rows/Health");
+        CreateTroopStats();
         _selectionPanel.Visible = false;
         FitBottomPanel(_buildingPanel, 0);
         FitBottomPanel(_selectionPanel, 0);

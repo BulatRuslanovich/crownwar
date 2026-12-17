@@ -61,6 +61,9 @@ ERR_UPGRADE_BUSY,Already being upgraded,Уже улучшается
 ERR_UPGRADE_MAX,Highest level already,Уже максимальный уровень
 HUD_UNDER_CONSTRUCTION,Under construction: {0:0}%,Строится: {0:0}%
 HUD_HEALTH,Health {0}/{1},Прочность {0}/{1}
+HUD_XP,XP {0},Опыт {0}
+HUD_POWER,Damage or healing per hit before target modifiers,Урон или лечение за удар до поправок на цель
+HUD_SPEED,Movement speed in tiles per second,Скорость движения в клетках в секунду
 HUD_TRAINING,Training: {0},Обучается: {0}
 HUD_QUEUED," · queued: {0}"," · в очереди: {0}"
 BUILD_OK,ok,можно строить

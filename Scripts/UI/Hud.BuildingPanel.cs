@@ -10,6 +10,15 @@ namespace Warcrown.UI;
 /// <summary>The selected building's panel: health, recruiting, its training queue, upgrades and demolition.</summary>
 public partial class Hud
 {
+    private readonly TextureRect _buildingArt = new()
+    {
+        CustomMinimumSize = new Vector2(44, 48),
+        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+        MouseFilter = Control.MouseFilterEnum.Ignore,
+    };
+    private (string Sprite, int Owner)? _illustrated;
+
     private void UpdateBuildingPanel()
     {
         UpdateSelectionPanel();
@@ -27,6 +36,12 @@ public partial class Hud
         }
 
         bool own = building.FactionId == _match.LocalFactionId;
+        var sprite = World.Sprites.BuildingName(building.Type);
+        if (_illustrated != (sprite, building.FactionId))
+        {
+            _buildingArt.Texture = Icons.Building(sprite, FactionColors.Get(building.FactionId));
+            _illustrated = (sprite, building.FactionId);
+        }
         UpdateBuildingInfo(building, own);
         UpdateRecruitButtons(building, own);
         UpdateDoctrine(building, own);
