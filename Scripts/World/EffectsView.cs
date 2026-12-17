@@ -317,8 +317,8 @@ public partial class EffectsView : Node2D
     /// <summary>A stone's flash, bright against the night too: the world's darkening is undone for it.</summary>
     private void DrawFlash(Effect e, float t)
     {
-        DrawCircle(e.Position, e.Size * (0.5f + 0.5f * t), _match.Lit(e.Color) with { A = 1f - t });
-        DrawCircle(e.Position, e.Size * 0.4f * (1f - t), _match.Lit(Colors.White));
+        _match.Disc.Draw(this, e.Position, e.Size * (0.5f + 0.5f * t), _match.Lit(e.Color) with { A = 1f - t });
+        _match.Disc.Draw(this, e.Position, e.Size * 0.4f * (1f - t), _match.Lit(Colors.White));
     }
 
     /// <summary>Three small crosses drifting up and fading, bright even at night.</summary>
@@ -453,9 +453,9 @@ public partial class EffectsView : Node2D
     {
         float alpha = Mathf.Clamp((e.Duration - e.Age) / CraterFadeSeconds, 0f, 1f) * 0.75f;
         DrawSetTransform(e.Position, 0f, new Vector2(1f, 0.5f));
-        DrawCircle(Vector2.Zero, e.Size + 3f, CraterRim with { A = alpha * 0.8f });
-        DrawCircle(Vector2.Zero, e.Size, e.Color with { A = alpha });
-        DrawCircle(new Vector2(-e.Size * 0.25f, -e.Size * 0.25f), e.Size * 0.45f, e.Color.Darkened(0.3f) with { A = alpha });
+        _match.Disc.Draw(this, Vector2.Zero, e.Size + 3f, CraterRim with { A = alpha * 0.8f });
+        _match.Disc.Draw(this, Vector2.Zero, e.Size, e.Color with { A = alpha });
+        _match.Disc.Draw(this, new Vector2(-e.Size * 0.25f, -e.Size * 0.25f), e.Size * 0.45f, e.Color.Darkened(0.3f) with { A = alpha });
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
         for (int s = 0; s < 10; s++)
         {

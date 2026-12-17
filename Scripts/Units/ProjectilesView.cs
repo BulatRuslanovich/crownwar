@@ -91,11 +91,11 @@ public partial class ProjectilesView : Node2D
         for (int i = 4; i >= 1; i--)
         {
             var trail = at + back * i * 4f + new Vector2(0, Mathf.Sin(i * 2.3f) * 1.5f);
-            DrawCircle(trail.Round(), 5f - i, _match.Lit(FireOuter) with { A = 0.9f - i * 0.18f });
+            _match.Disc.Draw(this, trail.Round(), 5f - i, _match.Lit(FireOuter) with { A = 0.9f - i * 0.18f });
         }
-        DrawCircle(at.Round(), 5f, _match.Lit(FireOuter));
-        DrawCircle(at.Round(), 3f, _match.Lit(new Color("ffc04a")));
-        DrawCircle(at.Round(), 1.5f, _match.Lit(FireCore));
+        _match.Disc.Draw(this, at.Round(), 5f, _match.Lit(FireOuter));
+        _match.Disc.Draw(this, at.Round(), 3f, _match.Lit(new Color("ffc04a")));
+        _match.Disc.Draw(this, at.Round(), 1.5f, _match.Lit(FireCore));
     }
 
     private void DrawStone(Sim.Combat.Projectile p, Vector2 ground)
@@ -103,10 +103,10 @@ public partial class ProjectilesView : Node2D
         float progress = Progress(p);
         float height = Mathf.Sin(progress * Mathf.Pi) * ArcHeight + 8f;
         DrawSetTransform(ground, 0f, new Vector2(1f, 0.5f));
-        DrawCircle(Vector2.Zero, 4f, Shadow);
+        _match.Disc.Draw(this, Vector2.Zero, 4f, Shadow);
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
         var at = ground + new Vector2(0, -height);
-        DrawCircle(at, 4f, Stone);
+        _match.Disc.Draw(this, at, 4f, Stone);
         DrawRect(new Rect2(at + new Vector2(-2, -2), new Vector2(2, 2)), StoneLight);
         DrawRect(new Rect2(at + new Vector2(1, 1), new Vector2(2, 2)), Stone.Darkened(0.3f));
 
@@ -122,7 +122,7 @@ public partial class ProjectilesView : Node2D
             var trail = ground - direction * (progress - q) + new Vector2(0, -(Mathf.Sin(q * Mathf.Pi) * ArcHeight + 8f));
             DrawRect(new Rect2((trail - Vector2.One * 2).Round(), new Vector2(4, 4) * (i < 3 ? 1f : 0.5f)), Lit(FireOuter, 0.8f - i * 0.15f));
         }
-        DrawCircle(at, 6f, Lit(FireOuter, 0.85f));
-        DrawCircle(at, 3f, Lit(FireCore, 1f));
+        _match.Disc.Draw(this, at, 6f, Lit(FireOuter, 0.85f));
+        _match.Disc.Draw(this, at, 3f, Lit(FireCore, 1f));
     }
 }

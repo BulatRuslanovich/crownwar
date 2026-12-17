@@ -77,7 +77,7 @@ public partial class ShadowsView : CanvasGroup
             {
                 float half = view.Building.Type.Size * SimConvert.TileSize / 2f;
                 _drawer.DrawSetTransform(view.Position + new Vector2(0, -4), 0f, new Vector2(1f, 0.3f));
-                _drawer.DrawCircle(Vector2.Zero, half + 4f, Colors.Black);
+                _match.Disc.Draw(_drawer, Vector2.Zero, half + 4f, Colors.Black);
             }
             _drawer.DrawSetTransformMatrix(new Transform2D(Vector2.Right, shear, view.Position));
             _drawer.DrawTextureRectRegion(body, rect, region, Colors.Black);
@@ -94,7 +94,7 @@ public partial class ShadowsView : CanvasGroup
                 // Far below a flyer: a blot the size of its wingspan, shrinking a little as it rises on a beat.
                 float span = (view.Art.Big ? 20f : 12f) * (1f - (view.Lift - ArtLayout.FlightAltitude(view.Unit.Type.Id)) * 0.03f);
                 _drawer.DrawSetTransform(view.Position + new Vector2(-_lean * view.Lift * 0.4f, 1f), 0f, new Vector2(1f, 0.4f));
-                _drawer.DrawCircle(Vector2.Zero, span, Colors.Black);
+                _match.Disc.Draw(_drawer, Vector2.Zero, span, Colors.Black);
                 continue;
             }
             var cell = Sim.World.Cell.FromPosition(view.Unit.Position);
@@ -102,11 +102,11 @@ public partial class ShadowsView : CanvasGroup
             {
                 // In the shared shadow group overlaps do not accumulate into black patches.
                 _drawer.DrawSetTransform(view.Position + new Vector2(0, -12), 0f, new Vector2(1f, 1.15f));
-                _drawer.DrawCircle(Vector2.Zero, 17f, new Color(0, 0, 0, 0.65f));
+                _match.Disc.Draw(_drawer, Vector2.Zero, 17f, new Color(0, 0, 0, 0.65f));
             }
             _drawer.DrawSetTransform(view.Position + view.SpriteOffset + new Vector2(0, 1f), 0f, new Vector2(1f, 0.45f));
-            _drawer.DrawCircle(Vector2.Zero, view.Art.Big ? 18f : 11f, new Color(0, 0, 0, 0.38f));
-            _drawer.DrawCircle(Vector2.Zero, view.Art.Big ? 14f : 8f, Colors.Black);
+            _match.Disc.Draw(_drawer, Vector2.Zero, view.Art.Big ? 18f : 11f, new Color(0, 0, 0, 0.38f));
+            _match.Disc.Draw(_drawer, Vector2.Zero, view.Art.Big ? 14f : 8f, Colors.Black);
         }
         foreach (bool big in new[] { false, true })
         {

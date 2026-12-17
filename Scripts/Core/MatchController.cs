@@ -81,6 +81,7 @@ public partial class MatchController : Node2D
 
     /// <summary>The unit sheets in each faction's colour, shared by the unit, shadow and effect views.</summary>
     public Units.UnitSheets UnitSheets { get; } = new();
+    public World.DiscTexture Disc { get; } = new();
 
     /// <summary>What the local team sees; enemies outside it are not drawn, heard or clickable.</summary>
     public Visibility Fog { get; private set; } = null!;
@@ -263,6 +264,7 @@ public partial class MatchController : Node2D
         EndHitStop();
         Net?.Dispose();
         UnitSheets.Dispose();
+        Disc.Dispose();
     }
 
     public override void _Process(double delta)
