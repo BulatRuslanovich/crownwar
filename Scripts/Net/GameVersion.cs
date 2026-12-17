@@ -9,7 +9,7 @@ namespace Warcrown.Net;
 /// </summary>
 public static class GameVersion
 {
-    public const string Number = "1.1.0";
+    public const string Number = "1.2.0";
 
     // Transport changes do not invalidate deterministic match saves.
     public static string Network => Current + "/2";
