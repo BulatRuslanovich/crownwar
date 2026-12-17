@@ -8,6 +8,7 @@ public static class ArtLayout
 {
     public const int Tile = 32;
     public const int TerrainVariants = 4;
+    public const int GroundVariants = 16;
     public const int GrassRow = 0, ForestRow = 1, MountainRow = 3, RoadRow = 4, BridgeRow = 6;
     /// <summary>Frames of the animated terrain tiles (water, surf, woods), in the rows under each tile's first frame.</summary>
     public const int TileFrames = 4;

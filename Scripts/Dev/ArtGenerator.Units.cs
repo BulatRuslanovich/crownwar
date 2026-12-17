@@ -56,8 +56,8 @@ public static partial class ArtGenerator
     /// </summary>
     private static (PixelCanvas Soldiers, PixelCanvas Big) Units()
     {
-        var soldiers = new PixelCanvas(ArtLayout.UnitCellWidth * ArtLayout.UnitFrames, ArtLayout.UnitCellHeight * ArtLayout.UnitKinds.Length);
-        var big = new PixelCanvas(ArtLayout.BigCellSize * ArtLayout.UnitFrames, ArtLayout.BigCellSize * ArtLayout.BigKinds.Length);
+        var soldiers = new PixelCanvas(ArtLayout.UnitCellWidth * ArtLayout.UnitFrames, ArtLayout.UnitCellHeight * ArtLayout.UnitKinds.Length) { FlatShading = true };
+        var big = new PixelCanvas(ArtLayout.BigCellSize * ArtLayout.UnitFrames, ArtLayout.BigCellSize * ArtLayout.BigKinds.Length) { FlatShading = true };
         for (int row = 0; row < ArtLayout.UnitKinds.Length; row++)
             DrawRow(soldiers, row, ArtLayout.UnitKinds[row], new Vector2I(ArtLayout.UnitCellWidth, ArtLayout.UnitCellHeight), ArtLayout.UnitFeet);
         for (int row = 0; row < ArtLayout.BigKinds.Length; row++)
@@ -337,8 +337,8 @@ public static partial class ArtGenerator
 
     // Materials of the Empire's soldiery, grim and worn: blackened and dull steel, brass trim, dark wool and leather,
     // quilted linen, parchment and wax. The faction's colour is kept for the accents only.
-    private static readonly Ramp PlateR = Ramp.Of(new Color("7f8794"), mood: FigureMood);
-    private static readonly Ramp BlackSteelR = Ramp.Of(new Color("4c515c"), mood: FigureMood);
+    private static readonly Ramp PlateR = new(new("1c2132"), new("39465e"), new("718299"), new("bacbd2"), new("fff3d4"));
+    private static readonly Ramp BlackSteelR = new(new("0c1020"), new("202739"), new("414e68"), new("8597ad"), new("e5e6da"));
     private static readonly Ramp BrassR = Ramp.Of(new Color("b88f3e"), mood: FigureMood);
     private static readonly Ramp DoubletR = Ramp.Of(new Color("3e2e33"), mood: FigureMood);
     private static readonly Ramp GambesonR = Ramp.Of(new Color("8c7b5c"), mood: FigureMood);
@@ -724,7 +724,7 @@ public static partial class ArtGenerator
         /// <summary>A shoulder guard of lames, brass-rimmed, over a shoulder; with a purity seal hanging from it if <paramref name="seal"/>.</summary>
         public void Pauldron(bool near, Ramp metal, bool seal = false)
         {
-            float size = B.Shoulder * 0.5f;
+            float size = B.Shoulder * (seal ? 0.66f : 0.56f);
             var c = (near ? NearShoulder : FarShoulder) + new Vector2(near ? -0.3f : 0.3f, -0.2f);
             F.Ball(c.X, c.Y, size, size * 0.8f, metal, near ? 0.6f : 0.1f);
             F.Stroke(c.X - size + 0.4f, c.Y + size * 0.6f, c.X + size - 0.4f, c.Y + size * 0.6f, 1.1f, BrassR, near ? 0.2f : -0.4f);
@@ -817,11 +817,19 @@ public static partial class ArtGenerator
             var c = at ?? Head;
             float r = B.HeadR;
             F.Ball(c.X, c.Y - r * 0.05f, r * 1.05f, r * 1.12f, metal, 0.4f);
+            if (at == null)
+            {
+                // A swept horsehair crest, attached to the moving helm.
+                F.Poly(null, (x, y) => y < c.Y - r * 1.3f ? 1f : -0.5f,
+                    c.X, c.Y - r, c.X - 1f, c.Y - r - 3f, c.X - 6f, c.Y - r - 3f,
+                    c.X - 10f, c.Y - r + 2f, c.X - 5f, c.Y - r, c.X - 2f, c.Y - r + 1f);
+                F.Ball(c.X - 1, c.Y - r, 1.5f, 1.2f, BrassR, 0.6f);
+            }
             // The visor: a snout to the front-right, the slit across it.
             F.Poly(metal, (x, y) => 0.9f - (y - c.Y) * 0.3f,
                 c.X - r * 0.1f, c.Y - r * 0.35f, c.X + r * 1.05f, c.Y - r * 0.25f, c.X + r * 1.3f, c.Y + r * 0.35f, c.X + r * 0.7f, c.Y + r * 0.95f,
                 c.X - r * 0.15f, c.Y + r * 0.8f);
-            F.Stroke(c.X + r * 0.05f, c.Y - r * 0.05f, c.X + r * 1.1f, c.Y, 1.1f, BlackSteelR, -2.2f);
+            F.Stroke(c.X + r * 0.05f, c.Y - r * 0.05f, c.X + r * 1.1f, c.Y, 1.65f, BlackSteelR, -2.2f);
             F.Stroke(c.X - r * 0.5f, c.Y - r * 1.05f, c.X + r * 0.55f, c.Y - r * 1.05f, 0.9f, metal, 1.6f); // the comb's gleam
             F.Dot(c.X - r * 0.3f, c.Y + r * 0.05f, BrassR.Light);
         }
@@ -846,6 +854,16 @@ public static partial class ArtGenerator
                 c.X + r * 1.2f, c.Y - r * 1.05f, c.X + r * 1.25f, c.Y + r * 1.15f);
             F.Stroke(c.X - r * 0.35f, c.Y - r * 0.15f, c.X + r * 1.2f, c.Y - r * 0.15f, 1.3f, BlackSteelR, -2.2f);
             F.Stroke(c.X - r * 1.05f, c.Y - r * 0.6f, c.X + r * 1.2f, c.Y - r * 0.6f, 0.9f, BrassR, 0.2f);
+            F.Stroke(c.X + 1, c.Y - r * 1.15f, c.X + 1, c.Y + r, 1.4f, BrassR, 0.65f);
+            if (at == null)
+            {
+                // Broad swept wings distinguish the heavy guard from a plumed swordsman.
+                foreach (int side in new[] { -1, 1 })
+                {
+                    float edge = c.X + side * r;
+                    F.Taper(edge, c.Y - 1, edge + side * 3, c.Y - r - 3, 3.2f, 0.7f, BrassR, 0.5f);
+                }
+            }
             for (int i = 0; i < 3; i++)
                 F.Dot(c.X + r * (0.35f + i * 0.28f), c.Y + r * 0.5f, BlackSteelR.Deep);
         }
@@ -875,6 +893,12 @@ public static partial class ArtGenerator
             };
             F.Poly(cloth, light, hood);
             F.Poly(cloth, (x, y) => -0.3f - dim, c.X - r * 0.9f, c.Y - r * 0.9f, c.X - r * 2.2f, c.Y + r * 0.7f, c.X - r * 1.1f, c.Y + r * 0.3f);
+            if (cloth == null)
+            {
+                // A pale feather projecting behind the archer's hood.
+                F.Taper(c.X - r, c.Y - 1, c.X - r - 5, c.Y - r - 3, 2.6f, 0.6f, ParchmentR, 0.8f);
+                F.Dot(c.X - r, c.Y - 1, BrassR.Light);
+            }
             // The hollow where the face is, turned to the front-right.
             F.Ball(c.X + r * 0.35f, c.Y + r * 0.2f, r * 0.68f, r * 0.82f, FaceShadowR, -1.2f);
         }
@@ -882,26 +906,25 @@ public static partial class ArtGenerator
 
     // ---- The soldiers ---------------------------------------------------------------------------------------------
 
-    /// <summary>A kite shield on the far arm: an iron rim, the field in the faction's colours, a gilded lily on it.</summary>
+    /// <summary>A kite shield on the far arm: an iron rim, the field in the faction's colours, a gilded chevron on it.</summary>
     private static void KiteShield(Figure f, Vector2 s, float scale = 1f)
     {
-        float w = 4.6f * scale, h = 12f * scale;
+        float w = 5.2f * scale, h = 14f * scale;
         f.Poly(IronR, (x, y) => 0.3f, s.X - w, s.Y - h * 0.4f, s.X - w * 0.5f, s.Y - h * 0.5f, s.X + w * 0.5f, s.Y - h * 0.5f,
             s.X + w, s.Y - h * 0.4f, s.X + w * 0.85f, s.Y + h * 0.1f, s.X, s.Y + h * 0.5f, s.X - w * 0.85f, s.Y + h * 0.1f);
         float iw = w - 1f, ih = h - 2f;
         f.Poly(null, (x, y) => 1f - (x - s.X + iw) * 0.18f - (y - s.Y + ih * 0.4f) * 0.06f,
             s.X - iw, s.Y - ih * 0.4f, s.X - iw * 0.5f, s.Y - ih * 0.5f, s.X + iw * 0.5f, s.Y - ih * 0.5f, s.X + iw, s.Y - ih * 0.4f,
             s.X + iw * 0.85f, s.Y + ih * 0.1f, s.X, s.Y + ih * 0.5f, s.X - iw * 0.85f, s.Y + ih * 0.1f);
-        // The lily: a stem and two curling petals.
-        f.Stroke(s.X, s.Y - ih * 0.3f, s.X, s.Y + ih * 0.15f, 1.2f, GoldR, 0.6f);
-        f.Stroke(s.X, s.Y - ih * 0.05f, s.X - 1.6f * scale, s.Y - ih * 0.25f, 1f, GoldR, 0.4f);
-        f.Stroke(s.X, s.Y - ih * 0.05f, s.X + 1.6f * scale, s.Y - ih * 0.25f, 1f, GoldR, 0f);
-        f.Stroke(s.X - 1.2f * scale, s.Y + ih * 0.05f, s.X + 1.2f * scale, s.Y + ih * 0.05f, 0.9f, GoldR, 0f);
+        // A single bright chevron reads at a distance, even on a moving shield.
+        f.Stroke(s.X - 2.8f * scale, s.Y, s.X, s.Y - 2.6f * scale, 1.8f, GoldR, 1f);
+        f.Stroke(s.X, s.Y - 2.6f * scale, s.X + 2.8f * scale, s.Y, 1.8f, GoldR, 0.4f);
+        f.Dot(s.X, s.Y + 1.5f * scale, GoldR.Glint);
     }
 
     /// <summary>
     /// The man-at-arms: an armet with a pointed visor, a scarf in his colours, a breastplate over a dark doublet, a
-    /// tabard in his colours with a torn hem, a dark cloak, a kite shield with a gilded lily on his left arm and a sword
+    /// tabard in his colours with a torn hem, a dark cloak, a kite shield with a gilded chevron on his left arm and a sword
     /// in his right that cleaves an arc of light. Struck down, he lies on his back on his cloak, sword and shield fallen,
     /// the armet rolled off.
     /// </summary>
@@ -1260,9 +1283,11 @@ public static partial class ArtGenerator
         f.TeamStroke(n.X + 1.4f, n.Y + 1f, b.Hip.X + 1.8f + sway * 0.4f, hem - 3f, 1.8f, -0.3f);
         b.Line(b.Local(0.5f, -b.B.Waist), b.Local(0.5f, b.B.Waist), 1.4f, RopeR, -0.2f);
         b.Hood(HabitR);
-        var staffTop = staffHand + new Vector2(0f, blessing ? -10f : -14f);
+        var staffTop = staffHand + new Vector2(2.5f, blessing ? -10f : -17f);
         var staffFoot = blessing ? staffHand + new Vector2(0f, 8f) : new Vector2(staffHand.X, 38.6f);
         f.Stroke(staffFoot.X, staffFoot.Y, staffTop.X, staffTop.Y, 1.6f, DarkWoodR);
+        f.Ball(staffTop.X, staffTop.Y, 3.2f, 3.2f, BrassR, 0.7f);
+        f.TeamBall(staffTop.X, staffTop.Y, 2.2f, 2.2f, 0.1f);
         Comet(f, staffTop.X, staffTop.Y, pose.Strike ? 1.8f : blessing ? 0.8f : 0.3f);
         if (pose.Strike && !pose.Follow)
             f.Smear(staffTop.X, staffTop.Y, 4.5f, 0f, 360f, 1.5f, Holy, 0.7f);
@@ -1520,8 +1545,8 @@ public static partial class ArtGenerator
         f.Stroke(13f, 11.7f, 19.2f, 11.7f, 0.8f, BrassR);
         f.Ball(16.5f, 7f, 3.6f, 3.8f, FaceShadowR, -0.6f);
         f.Poly(PlateR, (x, y) => 1.2f - (x - 13f) * 0.2f, 12.8f, 8f, 13.5f, 4f, 16f, 2.8f, 19f, 3.5f, 20.5f, 6.5f, 20f, 7.5f, 16.5f, 6f, 15f, 9.5f);
-        f.TeamStroke(14.5f, 3f, 11.5f, 1.8f, 1.8f, 0.5f);
-        f.TeamStroke(11.5f, 1.8f, 9.5f, 3.5f, 1.3f, 0f);
+        f.TeamStroke(14.5f, 3f, 11.5f, 1.8f, 2.6f, 0.5f);
+        f.TeamStroke(11.5f, 1.8f, 6.5f, 6.5f, 2.5f, 0f);
         if (pose.Windup)
         {
             Spear(f, 2f, 9f, 18f, 15f);
@@ -1575,6 +1600,11 @@ public static partial class ArtGenerator
         for (int i = 0; i < 4; i++)
             f.Stroke(7f + i * 6f, 10.5f, 5.5f + i * 7f, 19.5f, 0.8f, LeatherR, -1.2f);
         f.Stroke(2.5f, 20f, 29.5f, 20f, 1.4f, IronR, -0.2f);
+        // A broad dyed hide over the ridge and a brass crest on its hem.
+        f.Poly(null, (x, y) => 1.2f - (y - 10f) * 0.21f,
+            13, 9, 19, 9, 21, 20, 16, 23, 11, 20);
+        f.Stroke(12, 19, 16, 21, 1.2f, BrassR, 1f);
+        f.Stroke(16, 21, 20, 19, 1.2f, BrassR, 0.4f);
         // A pole on the roof with the crew's pennon.
         f.Stroke(22f, 9.5f, 22f, 2f, 1f, DarkWoodR, 0.4f);
         Pennon(f, pose, 21.5f, 2f, 5f);
@@ -1630,7 +1660,8 @@ public static partial class ArtGenerator
             f.Smear(pivot.X, pivot.Y, 15f, -170f, -55f, 3f, new Color("e8d0a0"), 0.6f);
         f.Stroke(pivot.X, pivot.Y, longEnd.X, longEnd.Y, 2f, WoodR, 0.3f);
         f.Stroke(pivot.X, pivot.Y, shortEnd.X, shortEnd.Y, 2.6f, WoodR, 0.3f);
-        f.Ball(pivot.X, pivot.Y, 1.4f, 1.4f, IronR, 0.6f);
+        f.TeamBall(pivot.X, pivot.Y, 3f, 3f, 0.8f);
+        f.Ball(pivot.X, pivot.Y, 1.4f, 1.4f, BrassR, 0.6f);
         f.Stroke(longEnd.X, longEnd.Y, longEnd.X + (pose.Strike ? 2f : 0f), longEnd.Y + 3f, 0.8f, RopeR);
         if (pose.Windup)
             f.Ball(longEnd.X + 2f, longEnd.Y + 1f, 2f, 2f, StoneR, 0.4f);

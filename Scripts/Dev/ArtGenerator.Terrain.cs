@@ -19,7 +19,7 @@ public static partial class ArtGenerator
         public bool Snow => Conifers;
     }
 
-    private static readonly TerrainPalette MeadowLand = new("meadow", Ramp.Of(new Color("5b7e3e"), 0.7f), Ramp.Of(new Color("355f35")),
+    private static readonly TerrainPalette MeadowLand = new("meadow", Ramp.Of(new Color("5b7e3e"), 0.7f), new Ramp(new("152a2c"), new("203e34"), new("355b38"), new("588044"), new("91a553")),
         Ramp.Of(new Color("553722")), Ramp.Of(new Color("76716b")), Ramp.Of(new Color("e8edf0"), 0.5f), Ramp.Of(new Color("8b7150"), 0.75f),
         Ramp.Of(new Color("bba878"), 0.7f), new Color("94b463"));
 
@@ -32,7 +32,7 @@ public static partial class ArtGenerator
         Ramp.Of(new Color("dfc790"), 0.55f), new Color("dec089"), Palms: true);
 
     /// <summary>Water: the same in every biome, so a lake or a river across a biome border is one sheet of water.</summary>
-    private static readonly Ramp WaterR = Ramp.Of(new Color("2b5a84"), 0.75f);
+    private static readonly Ramp WaterR = Ramp.Of(new Color("286078"), 0.78f);
     private static readonly Color FoamColor = new("d9e7ea");
 
     /// <summary>The biome being drawn.</summary>
@@ -41,7 +41,7 @@ public static partial class ArtGenerator
     private const int T = ArtLayout.Tile;
 
     /// <summary>
-    /// 32×32 tiles, 16 columns. Row 0 grass, 1 a lone tree, 3 a lone mountain (4 variants each); row 4 roads, by a 4-bit
+    /// 32×32 tiles, 16 columns. Row 0 grass (16 variants), 1 a lone tree, 3 a lone mountain (4 each); row 4 roads, by a 4-bit
     /// neighbour mask N=1, E=2, S=4, W=8; row 6 bridge decks over water (transparent around them) by the mask of the
     /// road or bridge cells they join; rows 11–26 mountain ranges, by neighbour mask (column) and the cell's position
     /// modulo 4 in each direction (row); rows 27–42 this biome's ground reaching into a neighbouring cell of another
@@ -57,9 +57,13 @@ public static partial class ArtGenerator
     {
         Land = land;
         var c = new PixelCanvas(T * 16, T * ArtLayout.TerrainRows);
+        for (int v = 0; v < ArtLayout.GroundVariants; v++)
+        {
+            Cell(c, v, ArtLayout.GrassRow);
+            GrassTile(c, v);
+        }
         for (int v = 0; v < ArtLayout.TerrainVariants; v++)
         {
-            Cell(c, v, ArtLayout.GrassRow); GrassTile(c, v);
             Cell(c, v, ArtLayout.ForestRow); GrassTile(c, v + 10); TreeTile(c, v);
             Cell(c, v, ArtLayout.MountainRow); MountainTile(c, v);
             for (int frame = 0; frame < ArtLayout.TileFrames; frame++)
@@ -183,13 +187,13 @@ public static partial class ArtGenerator
             {
                 float lush = TileNoise(x, y, 8f, 5);
                 int h = Hash(x, y, v * 7 + 1);
-                if (h >= 4 + lush * 18f)
+                if (h >= 1 + lush * 6f)
                     continue;
                 c.Px(x, y, g.Shade, solid: false);
-                c.Px(x, y - 1, h % 3 == 0 ? Land.Tuft : g.Light, solid: false);
+                c.Px(x, y - 1, h % 4 == 0 ? Land.Tuft : g.Base.Lerp(g.Light, 0.6f), solid: false);
             }
         // Tufts: blades fanning out of a dab of shadow, the ones on the sunny side lit.
-        if (v % 4 == 1)
+        if (v % 5 == 1)
         {
             int x = 3 + Hash(0, v, 7) % 26, y = 6 + Hash(v, 0, 9) % 23;
             for (int i = -2; i <= 3; i++)
@@ -245,11 +249,11 @@ public static partial class ArtGenerator
                     float local = (-0.55f * nx - 0.62f * ny + 0.56f * nz) * 2.4f - 0.5f;
                     float gx = (x + 0.5f - cx) / r, gy = (y + 0.5f - cy) / r;
                     float global = -0.9f * gx - 1.1f * gy;
-                    float leaves = (Hash(x / 2, y / 2, salt) % 5 - 2) * 0.1f;
-                    float light = local * 0.55f + global * 0.6f + leaves - 0.15f;
+                    float leaves = (Hash((x - (int)cx + 24) / 3, (y - (int)cy + 24) / 2, salt) % 5 - 2) * 0.12f;
+                    float light = local * 0.68f + global * 0.76f + leaves - 0.18f;
                     if (d > 0.72f && nx + ny > 0.2f)
                         light = Mathf.Min(light, -1.4f); // where the clump tucks under its neighbour
-                    c.Shade(px, y, leaf, light, solid: false);
+                    c.Px(px, y, leaf[Mathf.RoundToInt(light)], solid: false);
                 }
         }
     }
@@ -262,15 +266,15 @@ public static partial class ArtGenerator
     private static void Fir(PixelCanvas c, float cx, float top, float height, int salt, int sway, Func<int, int, bool>? clip = null, float maxHalf = float.MaxValue)
     {
         var leaf = Land.Leaf;
-        int tiers = 4;
+        int tiers = 3;
         for (int t = 0; t < tiers; t++)
         {
             float ty = top + t * height / (tiers + 1);
-            float half = (3.5f + t * height / 6.5f) * Mathf.Min(1f, maxHalf / (3.5f + (tiers - 1) * height / 6.5f));
+            float half = (3.5f + t * height / 5f) * Mathf.Min(1f, maxHalf / (3.5f + (tiers - 1) * height / 5f));
             for (int y = (int)ty; y < (int)(ty + height / 3f); y++)
             {
                 float k = (y - ty) / (height / 3f);
-                float w = half * (0.35f + 0.65f * k);
+                float w = t == 0 ? Mathf.Max(0.7f, half * k) : half * (0.35f + 0.65f * k);
                 for (int x = (int)Mathf.Floor(cx - w); x <= (int)Mathf.Ceil(cx + w); x++)
                 {
                     int px = x + (t == 0 ? sway : 0);
@@ -279,7 +283,7 @@ public static partial class ArtGenerator
                     float across = (x + 0.5f - (cx - w)) / (2f * w);
                     if (across < 0f || across > 1f)
                         continue;
-                    float snowLine = 0.3f + 0.1f * Mathf.Sin(x * 1.1f + t * 2.3f + salt);
+                    float snowLine = 0.48f + 0.13f * Mathf.Sin((x - cx) * 0.8f + t * 2.3f + salt);
                     if (Land.Conifers && k < snowLine)
                         c.Px(px, y, across < 0.6f ? Land.Cap.Light : Land.Cap.Shade, solid: false);
                     else
@@ -433,7 +437,7 @@ public static partial class ArtGenerator
         {
             var room = range.Room(x, y);
             float open = Mathf.Min(Mathf.Min(room.Left, room.Right), Mathf.Min(room.Up, room.Down - 4f));
-            float r = 8.8f + h % 4 * 0.9f;
+            float r = 9.2f + h % 4 * 1.25f;
             if (open < r + 1f)
             {
                 // On the wood's edge the crowns stand back from it unevenly, and some are missing: a ragged fringe.
@@ -463,7 +467,7 @@ public static partial class ArtGenerator
             }
         foreach (var k in crowns)
         {
-            if (Land.Conifers)
+            if (Land.Conifers || Land == MeadowLand && k.Hash % 5 == 0)
                 Fir(c, k.X, k.Y - k.R * 1.1f, k.R * 2.5f, k.Hash, sway, InTile, maxHalf: k.R - 0.5f);
             else if (Land.Palms)
                 Palm(c, k.X, k.Y + k.R, k.R * 1.6f, k.Hash, sway, InTile);
@@ -637,23 +641,26 @@ public static partial class ArtGenerator
     /// </summary>
     private static void WaterTile(PixelCanvas c, int v, int frame)
     {
+        float phase = frame * Mathf.Pi / 2f;
         for (int y = 0; y < T; y++)
             for (int x = 0; x < T; x++)
             {
-                float band = Mathf.Sin((y + TileNoise(x, y, 8f, 40) * 6f) * Mathf.Tau / 16f + frame * Mathf.Pi / 2f);
-                float light = band * 0.3f - 0.45f + (TileNoise(x, y, 16f, 41) - 0.5f) * 0.7f;
-                c.Shade(x, y, WaterR, light, solid: false);
+                float drift = Mathf.Sin(phase + TileNoise(x, y, 16f, 41) * Mathf.Tau);
+                float depth = TileNoise(x, y, 8f, 40) - 0.5f;
+                float light = -0.48f + depth * 0.84f + drift * 0.12f;
+                c.Px(x, y, WaterR.Shade.Lerp(WaterR.Base, Mathf.Clamp(1f + light, 0f, 1f)), solid: false);
             }
-        // Wavelets: short arcs, lit on top, drifting a pixel a frame.
+        // Broken ribbons of reflected light, lifting and falling over the four frames.
         for (int w = 0; w < 3; w++)
         {
-            int x = Hash(w, v, 3) % T + frame * 2, y = Hash(v, w, 5) % (T - 4) + 2;
+            int x = Hash(w, v, 3) % T + (frame == 3 ? 1 : frame), y = Hash(v, w, 5) % (T - 4) + 2;
             int length = 4 + (frame + w) % 3 * 2;
             for (int i = 0; i < length; i++)
             {
-                int lift = i == 0 || i == length - 1 ? 0 : 1;
-                c.Px((x + i) % T, y - lift, WaterR.Light, solid: false);
-                c.Px((x + i) % T, y - lift + 1, WaterR.Shade, solid: false);
+                int lift = i < length / 3 ? 0 : 1;
+                float shine = (frame + v + w) % 4 == 0 ? 0.58f : 0.24f;
+                if (i != length / 3)
+                    c.Px((x + i) % T, y - lift, WaterR.Base.Lerp(WaterR.Light, shine), solid: false);
             }
         }
         if (Hash(v, frame, 77) % 3 == 0)
@@ -687,46 +694,38 @@ public static partial class ArtGenerator
     /// <summary>A dirt road through the tile and on to its road neighbours: wheel ruts, pebbles, a grassy fringe.</summary>
     private static void RoadTile(PixelCanvas c, int mask)
     {
-        const int from = 8, to = 24; // the band is 16 px wide
-        bool Dirt(int x, int y)
+        // Distance to the cart track. A bend is a quarter circle tangent to both adjoining tiles.
+        float Distance(float x, float y)
         {
-            bool centre = x >= from && x < to && y >= from && y < to;
-            return centre || (mask & 1) != 0 && x >= from && x < to && y < from || (mask & 2) != 0 && y >= from && y < to && x >= to
-                   || (mask & 4) != 0 && x >= from && x < to && y >= to || (mask & 8) != 0 && y >= from && y < to && x < from;
+            if (mask is 3 or 6 or 9 or 12)
+            {
+                float dx = (mask & 2) != 0 ? T - x : x;
+                float dy = (mask & 4) != 0 ? T - y : y;
+                return Mathf.Abs(Mathf.Sqrt(dx * dx + dy * dy) - T / 2f);
+            }
+            float u = x - T / 2f, v = y - T / 2f;
+            float horizontal = (mask & (u < 0 ? 8 : 2)) != 0 ? Mathf.Abs(v) : float.PositiveInfinity;
+            float vertical = (mask & (v < 0 ? 1 : 4)) != 0 ? Mathf.Abs(u) : float.PositiveInfinity;
+            float nearest = Mathf.Min(horizontal, vertical);
+            return float.IsInfinity(nearest) ? Mathf.Sqrt(u * u + v * v) : nearest;
         }
-        // A ragged edge: a pixel of the fringe in or out by a hash, kept straight where the road leaves the tile.
-        bool Road(int x, int y)
-        {
-            if (!InTile(x, y))
-                return false;
-            if (Dirt(x, y))
-                return !(Hash(x, y, mask + 3) % 9 == 0 && (!Dirt(x - 1, y) || !Dirt(x + 1, y) || !Dirt(x, y - 1) || !Dirt(x, y + 1)));
-            return Hash(x, y, mask + 4) % 11 == 0 && (Dirt(x - 1, y) || Dirt(x + 1, y) || Dirt(x, y - 1) || Dirt(x, y + 1));
-        }
-        bool vertical = (mask & 5) != 0 && (mask & 10) == 0;
+
         for (int y = 0; y < T; y++)
             for (int x = 0; x < T; x++)
             {
-                if (!Road(x, y))
+                float distance = Distance(x + 0.5f, y + 0.5f);
+                float wear = TileNoise(x, y, 4f, 60) - 0.5f;
+                float edge = 8f + wear * 2.4f + (Hash(x, y, 59) % 3 - 1) * 0.32f;
+                if (distance > edge)
                     continue;
-                bool rim = !Road(x - 1, y) && x > 0 || !Road(x + 1, y) && x < T - 1 || !Road(x, y - 1) && y > 0 || !Road(x, y + 1) && y < T - 1;
-                // Two wheel ruts along the way.
-                int across = vertical ? x : y;
-                bool rut = across is 12 or 19;
-                float light = rim ? -1.2f : rut ? -0.7f : (TileNoise(x, y, 4f, 60) - 0.5f) * 1.2f + (Hash(x, y, 61) % 13 == 0 ? 1f : 0f);
+                float rut = Mathf.Abs(distance - 4f);
+                float light = distance > edge - 1.2f ? -0.95f : rut < 0.85f ? -0.76f :
+                    rut < 1.75f ? 0.45f : 0.05f;
+                light += wear * 1.2f;
+                if (Hash(x, y, 61) % 47 == 0)
+                    light += 0.85f;
                 c.Shade(x, y, Land.Dirt, light, solid: false);
             }
-        // Pebbles.
-        for (int p = 0; p < 5; p++)
-        {
-            int x = Hash(p, mask, 62) % T, y = Hash(mask, p, 63) % T;
-            if (Road(x, y) && Road(x + 1, y + 1))
-            {
-                c.Px(x, y, Land.Rock.Light, solid: false);
-                c.Px(x + 1, y, Land.Rock.Base, solid: false);
-                c.Px(x, y + 1, Land.Rock.Shade, solid: false);
-            }
-        }
     }
 
     /// <summary>

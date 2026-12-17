@@ -26,8 +26,8 @@ public static partial class ArtGenerator
     /// <summary>How much darker than the banners the slates stained in the owner's colours are (light levels).</summary>
     private const float RoofStain = 1.05f;
 
-    private static readonly Ramp WallR = Ramp.Of(new Color("6d6a67"), mood: BuildingMood);
-    private static readonly Ramp WallLightR = Ramp.Of(new Color("807b75"), mood: BuildingMood);
+    private static readonly Ramp WallR = new(new("1c1e30"), new("39404f"), new("5e626a"), new("898887"), new("c4b397"));
+    private static readonly Ramp WallLightR = new(new("242739"), new("495161"), new("787a7c"), new("aca697"), new("e5cfab"));
     private static readonly Ramp FlagstoneR = Ramp.Of(new Color("8a847b"), 0.8f, mood: BuildingMood);
     private static readonly Ramp MossR = Ramp.Of(new Color("4f5b35"), 0.8f, mood: BuildingMood);
     private static readonly Ramp PlasterR = Ramp.Of(new Color("a39780"), 0.8f, mood: BuildingMood);
@@ -46,7 +46,7 @@ public static partial class ArtGenerator
     /// </summary>
     private static PixelCanvas Sheet(int w, int h, Action<PixelCanvas, int> draw)
     {
-        var c = new PixelCanvas(w * ArtLayout.BuildingFrames, h);
+        var c = new PixelCanvas(w * ArtLayout.BuildingFrames, h) { FlatShading = true };
         for (int frame = 0; frame < ArtLayout.BuildingFrames; frame++)
         {
             var cell = new Vector2I(frame * w, 0);
@@ -64,26 +64,29 @@ public static partial class ArtGenerator
 
     /// <summary>
     /// The light of masonry <paramref name="along"/> px along a wall and <paramref name="up"/> px above its foot (both
-    /// ≥ 0): courses 4 px high of blocks 5–9 long, each block its own shade (now and then a weathered dark one), lit
+    /// ≥ 0): courses 6 px high of blocks 8–13 long, each block its own shade (now and then a weathered dark one), lit
     /// along its top and shaded above the joint under it; the joints dark.
     /// </summary>
     private static float MasonryLight(int along, int up, int salt, out bool joint)
     {
-        int course = up >> 2, row = up & 3;
+        int course = up / 6, row = up % 6;
         int start = -(Hash(course, salt, 51) % 6), block = 0;
-        int length = 5 + Hash(course, 0, salt) % 5;
+        int length = 8 + Hash(course, 0, salt) % 6;
         while (start + length <= along)
         {
             start += length;
             block++;
-            length = 5 + Hash(course, block, salt) % 5;
+            length = 8 + Hash(course, block, salt) % 6;
         }
-        joint = row == 0 || along == start;
-        if (joint)
-            return -1.25f;
         int h = Hash(block, course, salt + 2);
-        return (h % 5 - 2) * 0.07f + (h % 17 == 0 ? -0.3f : 0f) + (row == 3 ? 0.4f : row == 1 ? -0.15f : 0f)
-               + (along == start + 1 ? 0.2f : 0f);
+        // Keep only broken seams. Shadow and the bevel describe the larger blocks.
+        joint = row == 0 && h % 4 != 0 || along == start && row < 4;
+        if (joint)
+            return -0.75f;
+        float face = (h % 7 - 3) * 0.1f;
+        if (row == 5 && along > start + 1 && h % 3 != 0)
+            face += 0.52f;
+        return face;
     }
 
     /// <summary>
@@ -272,12 +275,12 @@ public static partial class ArtGenerator
                 }
                 float t = (lo + hi) / 2f;
                 float sin = Mathf.Clamp(dx / Mathf.Max(0.01f, r * t), -1f, 1f);
-                float rows = t * tall / 3.2f;
+                float rows = t * tall / 5f;
                 int row = (int)rows;
                 float inRow = rows - row;
                 int tab = (int)Mathf.Floor((Mathf.Asin(sin) * r * t + row % 2 * 1.5f) / 3f);
                 int h = Hash(tab, row, salt + 31);
-                float light = CylinderShade(sin) + 0.3f + (inRow > 0.72f ? -0.8f : inRow < 0.3f ? 0.25f : 0f) + (h % 3 - 1) * 0.07f;
+                float light = CylinderShade(sin) * 1.4f + 0.4f + (inRow > 0.72f ? -0.8f : inRow < 0.3f ? 0.25f : 0f) + (h % 3 - 1) * 0.07f;
                 bool eave = y >= yBottom - 1;
                 if (eave && gilded)
                     c.Shade(x, y, GoldR, light);
@@ -434,9 +437,12 @@ public static partial class ArtGenerator
             {
                 if (j > h - 3 && Mathf.Abs(i - (w - 1) / 2f) < (j - (h - 3)) * 0.8f)
                     continue; // the swallowtail notch
-                float fold = Mathf.Sin((i + 0.5f) / w * Mathf.Tau * (w >= 10 ? 1.5f : 1f)) * 0.35f;
+                float fold = Mathf.Sin((i + 0.5f) / w * Mathf.Tau) * 0.82f;
                 float light = (i == 0 ? 0.5f : i == w - 1 ? -1f : 0f) + (j == 1 ? 0.8f : 0f) - j * 0.04f + fold - 0.1f;
-                c.TeamLit(x + i, y + j, light);
+                if (w >= 10 && (i == 0 || i == w - 1 || j == h - 4))
+                    c.Shade(x + i, y + j, GoldR, i == 0 ? 0.5f : -0.5f);
+                else
+                    c.TeamLit(x + i, y + j, light);
             }
         int cx = x + (w - 1) / 2, cy = y + h / 2 - 1;
         if (w >= 8)
@@ -578,22 +584,38 @@ public static partial class ArtGenerator
         Battlement(c, 22, 47, 52, WallR);
         Flagstones(c, 20, 92, 56, 12, CourtR, 5); // the courtyard
         // The keep, rising from the yard.
-        Flag(c, 48, 0, frame, pole: 26);
+        Flag(c, 48, 2, frame, length: 22, pole: 24);
         Flagstones(c, 30, 20, 36, 14, FlagstoneR, 1);
         Battlement(c, 30, 20, 36, WallLightR);
         Ashlar(c, 30, 34, 36, 70, WallLightR, salt: 1, grime: false);
         Battlement(c, 30, 34, 36, WallLightR);
         ArchWindow(c, 35, 44, 4, 8);
         ArchWindow(c, 57, 44, 4, 8);
-        ArchWindow(c, 46, 76, 4, 9);
-        ArchWindow(c, 36, 82, 3, 6);
-        ArchWindow(c, 57, 82, 3, 6);
-        Banner(c, 41, 38, 14, 24);
+        // Projecting buttresses cast deep narrow shadows down the keep.
+        foreach (int x in new[] { 29, 62 })
+        {
+            c.Rect(x + 2, 36, 6, 66, WallR.Shade);
+            c.Block(x, 36, 5, 65, WallLightR);
+            foreach (int y in new[] { 38, 67, 94 })
+                c.Block(x - 1, y, 7, 4, FlagstoneR);
+        }
+        Banner(c, 40, 38, 16, 33);
+        // A narrow gallery under the standard.
+        for (int x = 35; x <= 57; x += 11)
+            ArchWindow(c, x, 78, 5, 13);
+        c.Block(33, 92, 30, 3, FlagstoneR);
         // The front wall and its gate.
         Flagstones(c, 18, 102, 60, 6, FlagstoneR, 4);
         Ashlar(c, 18, 108, 60, 34, WallR, salt: 4);
         Battlement(c, 18, 108, 60, WallR);
-        Gate(c, 38, 117, 20, 25);
+        // A projecting gatehouse with a raised parapet and a deep portcullis.
+        c.Rect(30, 101, 36, 41, WallR.Deep);
+        Ashlar(c, 31, 98, 34, 44, WallLightR, salt: 17);
+        Flagstones(c, 30, 95, 36, 5, FlagstoneR, 17);
+        Battlement(c, 30, 100, 36, WallLightR);
+        Gate(c, 37, 113, 22, 29);
+        c.Block(45, 106, 6, 6, FlagstoneR);
+        c.TeamBall(48, 108, 2.4f, 2.8f, 1f);
         Torch(c, 31, 118, frame);
         Torch(c, 65, 118, (frame + 2) % 4);
         Slit(c, 27, 124, 5);
@@ -602,9 +624,11 @@ public static partial class ArtGenerator
         foreach (int tx in new[] { 13, 83 })
         {
             var top = RoundTower(c, tx, 142, 13, 58, WallLightR, salt: tx + 7);
-            RingBattlement(c, tx, top.Y, 14.5f, WallLightR, inside: () => ConeRoof(c, tx, top.Y, 12f, 31, salt: tx + 1));
+            RingBattlement(c, tx, top.Y, 14.5f, WallLightR, inside: () => ConeRoof(c, tx, top.Y, 12f, 31, gilded: true, salt: tx + 1));
             Slit(c, tx - 1, 89, 6);
-            Banner(c, tx - 5, 104, 11, 18);
+            IronBand(c, tx, 101, 13);
+            IronBand(c, tx, 135, 13);
+            Banner(c, tx - 6, 103, 13, 24);
         }
     });
 
@@ -776,6 +800,12 @@ public static partial class ArtGenerator
             }
         Ashlar(c, 5, 79, 54, 4, WallR, salt: 8);
         ArchDoor(c, 26, 63, 12, 16);
+        // Crossed blades over the entrance identify the training hall at map scale.
+        foreach (int side in new[] { -1, 1 })
+        {
+            c.Taper(32 - side * 4, 62, 32 + side * 9, 51, 2.8f, 0.5f, SteelR, 1f);
+            c.Stroke(32 - side * 6, 60, 32 - side * 2, 64, 1.5f, BrassR);
+        }
         c.TeamBall(32, 59.5f, 3.2f, 3.4f, 0.2f); // the shield over the door
         c.Px(32, 59, SteelR.Light);
         ShutteredWindow(c, 11, 61, 5, 5);
@@ -1088,13 +1118,13 @@ public static partial class ArtGenerator
         if (tier >= 2)
             c.Stroke(24, foot + 14, 40, foot + 6, 1.6f, post, -0.3f); // a brace
         var wheel = tier >= 3 ? GoldR : IronR;
-        c.Ball(32, 15, 4.6f, 4.6f, wheel, 0.2f);
-        c.Ball(32, 15, 3f, 3f, tier >= 3 ? GoldR : DarkWoodR, -0.6f);
+        c.Ball(32, 15, 6.4f, 6.4f, wheel, 0.2f);
+        c.Ball(32, 15, 4.6f, 4.6f, tier >= 3 ? GoldR : DarkWoodR, -0.6f);
         float angle = frame * Mathf.Pi / 4f;
         for (int s = 0; s < 2; s++)
         {
             float a = angle + s * Mathf.Pi / 2f;
-            c.Stroke(32 - Mathf.Cos(a) * 3f, 15 - Mathf.Sin(a) * 3f, 32 + Mathf.Cos(a) * 3f, 15 + Mathf.Sin(a) * 3f, 1f, tier >= 3 ? GoldR : WoodR, 0.5f);
+            c.Stroke(32 - Mathf.Cos(a) * 4.6f, 15 - Mathf.Sin(a) * 4.6f, 32 + Mathf.Cos(a) * 4.6f, 15 + Mathf.Sin(a) * 4.6f, 1.5f, tier >= 3 ? GoldR : WoodR, 0.5f);
         }
         c.Ball(32, 15, 1.1f, 1.1f, SteelR, 0.8f);
         Flag(c, 41, 0, frame, 9, pole: 11);
@@ -1159,7 +1189,7 @@ public static partial class ArtGenerator
     /// </summary>
     private static PixelCanvas Deposit()
     {
-        var c = new PixelCanvas(64, 64);
+        var c = new PixelCanvas(64, 64) { FlatShading = true };
         GoldOutcrop(c, 0, mined: false);
         c.SelOut(SilhouetteRim);
         return c;
@@ -1182,6 +1212,15 @@ public static partial class ArtGenerator
             Outcrop(c, x, top + y, w, h, seed, veins: w > 5);
         if (mined)
             return;
+        // Two wedges of exposed ore break the outline of the central rock.
+        foreach (var (x, y, lean) in new[] { (25, 18, -4), (30, 15, 2), (45, 31, 5), (18, 36, -4) })
+        {
+            int foot = top + y;
+            c.Polygon(new[] { new Vector2(x - 3, foot), new Vector2(x + lean - 2, foot - 7),
+                new Vector2(x + lean, foot - 10), new Vector2(x + lean + 3, foot - 7), new Vector2(x + 3, foot) },
+                OreR, (px, py) => px < x + lean * (foot - py) / 10f ? 1f : -0.5f);
+            c.Line(x + lean - 1, foot - 8, x + lean, foot - 10, OreR.Glint);
+        }
         foreach (var (x, y) in new[] { (18, 50), (43, 53), (29, 56) })
         {
             c.Ball(x, top + y, 2.2f, 1.6f, OreR, 0.8f);

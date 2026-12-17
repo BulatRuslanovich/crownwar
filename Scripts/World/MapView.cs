@@ -147,8 +147,10 @@ public partial class MapView : TileMapLayer
             Biome.Desert => ArtLayout.DesertDecor,
             _ => ArtLayout.MeadowDecor,
         };
-        // Within a clump the same few kinds repeat; elsewhere anything goes.
-        uint pick = clump < 280 ? (clump + Hash(cell.X, cell.Y, 31) % 3) : Hash(cell.X, cell.Y, 37);
+        // Keep patches of related plants, but break up repeated silhouettes of rocks and ruins.
+        uint pick = clump < 280 && Hash(cell.X, cell.Y, 33) % 3 == 0
+            ? clump + Hash(cell.X, cell.Y, 31) % 3
+            : Hash(cell.X, cell.Y, 37);
         int kind = pool[pick % (uint)pool.Length];
         _decor.SetCell(new Vector2I(cell.X, cell.Y), (int)biome, new Vector2I(kind % 16, ArtLayout.DecorRow + kind / 16));
     }
@@ -240,7 +242,7 @@ public partial class MapView : TileMapLayer
         // The low two bits alone repeat every four tiles.
         uint hash = (uint)(cell.X * 73856093 ^ cell.Y * 19349663);
         hash = unchecked((hash ^ (hash >> 16)) * 0x7feb352du);
-        int variant = (int)((hash ^ (hash >> 15)) % ArtLayout.TerrainVariants);
+        hash ^= hash >> 15;
         switch (map.GetTerrain(cell))
         {
             // Woods and ranges join their neighbours into one canopy, one massif; the row follows the cell's position
@@ -250,13 +252,13 @@ public partial class MapView : TileMapLayer
                     ArtLayout.ForestRangeRow + (cell.X % ArtLayout.ForestPeriod + cell.Y % ArtLayout.ForestPeriod * ArtLayout.ForestPeriod) * ArtLayout.TileFrames);
             case Terrain.Water:
             case Terrain.Bridge: // the deck is a layer of its own, over the water
-                return new Vector2I(variant, ArtLayout.WaterRow);
+                return new Vector2I((int)(hash % ArtLayout.TerrainVariants), ArtLayout.WaterRow);
             case Terrain.Mountain:
                 return new Vector2I(NeighbourMask(map, cell, (m, x, y) => !m.InBounds(x, y) || m.GetTerrain(new Cell(x, y)) == Terrain.Mountain),
                     ArtLayout.MountainRangeRow + cell.X % ArtLayout.MountainPeriod + cell.Y % ArtLayout.MountainPeriod * ArtLayout.MountainPeriod);
             case Terrain.Road:
                 return new Vector2I(NeighbourMask(map, cell, IsWay), ArtLayout.RoadRow);
-            default: return new Vector2I(variant, ArtLayout.GrassRow);
+            default: return new Vector2I((int)(hash % ArtLayout.GroundVariants), ArtLayout.GrassRow);
         }
     }
 

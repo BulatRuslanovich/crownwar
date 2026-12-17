@@ -44,13 +44,14 @@ public static partial class ArtGenerator
                 }
                 break;
             case 5: Bush(c, 16, 19, 8.5f, false); c.SelOut(SilhouetteRim, cell); break;
-            case 6: // pebbles
-                foreach (var (x, y) in new[] { (8, 12), (20, 8), (14, 22), (24, 24), (6, 26) })
+            case 6: // A broken outcrop, half sunk into the soil.
+                foreach (var (x, y, w) in new[] { (12, 18, 4), (19, 16, 2), (9, 22, 2), (23, 19, 1) })
                 {
-                    c.GroundShadow(x + 1.5f, y + 2.5f, 3f, 1.4f, 0.25f);
-                    c.Ball(x, y, 2.2f, 1.7f, Land.Rock, 0.4f);
+                    c.GroundShadow(x + 1, y + 1, w + 1, 1.5f, 0.21f);
+                    c.Line(x - w, y, x + w, y, Land.Rock.Shade);
+                    c.Line(x - w + 1, y - 1, x + w - 1, y - 1, Land.Rock.Base);
+                    c.Line(x - w + 1, y - 2, x, y - 2, Land.Rock.Light);
                 }
-                c.SelOut(SilhouetteRim, cell);
                 break;
             case 7: // mushrooms
                 foreach (var (x, y, w) in new[] { (10f, 22f, 4.5f), (21f, 25f, 3.5f) })
@@ -265,13 +266,19 @@ public static partial class ArtGenerator
             for (int x = (int)(cx - r - 2); x <= (int)(cx + r + 2); x++)
             {
                 float dx = (x + 0.5f - cx) / (r + 1.5f), dy = (y + 0.5f - cy) / r;
-                float d = dx * dx + dy * dy;
-                if (d > 1f)
+                // An asymmetric wedge with a split front, chipped ledge and shaded right face.
+                if (dy < -0.84f + Mathf.Abs(dx + 0.23f) * 0.53f || dy > 0.58f - dx * 0.12f ||
+                    dx < -0.94f - dy * 0.24f || dx > 0.9f - Mathf.Abs(dy) * 0.35f)
                     continue;
-                // Facets: a lit top, a mid face, a shaded side.
-                float light = dy < -0.35f ? 1.2f : dx > 0.35f ? -1f : 0.1f;
-                light += (Hash(x / 2, y / 2, cx) % 3 - 1) * 0.2f;
-                c.Shade(x, y, Land.Rock, light);
+                float light = dx > 0.23f + dy * 0.4f ? -1.1f : 0f;
+                if (dy < -0.24f - 0.22f * dx)
+                    light = dx < 0.3f ? 1f : 0f;
+                if (dy > 0.31f - 0.12f * dx)
+                    light -= 0.85f;
+                if (dx < -0.38f && dy > 0.12f && Land == MeadowLand)
+                    c.Shade(x, y, Land.Leaf, -0.4f);
+                else
+                    c.Shade(x, y, Land.Rock, light);
             }
     }
 

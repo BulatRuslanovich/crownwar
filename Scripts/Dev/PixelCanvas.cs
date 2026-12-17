@@ -247,10 +247,15 @@ public sealed class PixelCanvas
 
     // ---- Lit shapes ----------------------------------------------------------------------------------------------
 
+    /// <summary>Use clean bands of colour on small figures and architecture.</summary>
+    public bool FlatShading { get; init; }
+
     /// <summary>The ramp tone (-2..2) for a light level at a pixel, dithered between the two nearest tones.</summary>
     public int Tone(int x, int y, float light)
     {
         light = Mathf.Clamp(light, -2f, 2f);
+        if (FlatShading)
+            return Mathf.RoundToInt(light);
         int low = (int)Mathf.Floor(light);
         float frac = light - low;
         int ax = x + Origin.X, ay = y + Origin.Y;
