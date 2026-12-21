@@ -1,9 +1,10 @@
+using System.Collections.Generic;
 using Godot;
 using Warcrown.Core;
 using Warcrown.Sim.Buildings;
 using Warcrown.Sim.Core;
 using Warcrown.Sim.World;
-using Warcrown.World;
+using Warcrown.UI;
 
 namespace Warcrown.Interaction;
 
@@ -24,6 +25,7 @@ public partial class BuildPlacement : Node2D
     private static readonly Color Planned = new(1f, 0.85f, 0.3f, 0.35f);
     private static readonly Color PlanLine = new(1f, 0.9f, 0.5f, 0.7f);
 
+    private readonly Dictionary<string, Texture2D> _ghosts = new();
     private MatchController _match = null!;
     private BuildingType? _type;
     private Cell _anchor;
@@ -60,10 +62,10 @@ public partial class BuildPlacement : Node2D
         // Planned sites stay drawn while their builders walk.
         if (_type == null)
         {
-            if (_match.Sim.BuildPlans.Count > 0 || _hadPlans || _preview || _match.Selection.BuildingId != null)
+            if (_match.Sim.BuildPlans.Count > 0 || _match.Net?.Orders.Count > 0 || _hadPlans || _preview || _match.Selection.BuildingId != null)
                 QueueRedraw();
             _preview = _match.Selection.BuildingId != null;
-            _hadPlans = _match.Sim.BuildPlans.Count > 0;
+            _hadPlans = _match.Sim.BuildPlans.Count > 0 || _match.Net?.Orders.Count > 0;
             return;
         }
         _anchor = AnchorUnderCursor(_type);
@@ -134,7 +136,9 @@ public partial class BuildPlacement : Node2D
         foreach (var unit in _match.Sim.Units)
         {
             var p = SimConvert.ToWorld(unit.Position);
-            if (unit.FactionId == _match.LocalFactionId && p.DistanceTo(center) < radius * 3f)
+            if ((unit.FactionId == _match.LocalFactionId || ((_type.Attack != null && !_type.IsCapital || _type.LightRadius > 0)
+                && _match.Sim.CanHelp(_match.LocalFactionId, unit.FactionId))) && !unit.IsCaravan && unit.Borrower < 0
+                && p.DistanceTo(center) < radius * 3f)
                 DrawArc(p, radius, 0f, Mathf.Tau, 48, RadiusColor, 1f / _match.Camera.ZoomLevel);
         }
     }
@@ -144,20 +148,40 @@ public partial class BuildPlacement : Node2D
     {
         int t = SimConvert.TileSize;
         float width = 1f / _match.Camera.ZoomLevel;
+        if (_match.Net is { } net)
+        {
+            foreach (var order in net.Orders)
+            {
+                if (order.Command is not BuildCommand build) continue;
+                var type = _match.Sim.Rules.GetBuildingType(build.BuildingTypeId);
+                var site = new Rect2(build.Anchor.X * t, build.Anchor.Y * t, type.Size * t, type.Size * t);
+                DrawRect(site, Planned);
+                DrawSite(type.Id, site, width);
+                var label = $"−{order.Price}";
+                var at = new Vector2(site.Position.X, site.End.Y - 4);
+                DrawStringOutline(ThemeDB.FallbackFont, at, label, HorizontalAlignment.Center, site.Size.X, 15, 5, UiPalette.Outline);
+                DrawString(ThemeDB.FallbackFont, at, label, HorizontalAlignment.Center, site.Size.X, 15, UiPalette.Gold);
+            }
+        }
         foreach (var plan in _match.Sim.BuildPlans)
         {
             if (plan.FactionId != _match.LocalFactionId)
                 continue;
             var rect = new Rect2(plan.Anchor.X * t, plan.Anchor.Y * t, plan.Type.Size * t, plan.Type.Size * t);
-            var picture = GD.Load<Texture2D>(Sprites.Path(plan.Type.Id));
-            var size = new Vector2(picture.GetWidth() / (float)ArtLayout.BuildingFrames, picture.GetHeight());
-            var bottom = new Vector2(rect.GetCenter().X, rect.End.Y);
-            DrawTextureRectRegion(picture, new Rect2(bottom - new Vector2(size.X / 2f, size.Y), size), new Rect2(Vector2.Zero, size),
-                new Color(1f, 1f, 1f, 0.4f));
-            DrawRect(rect, Planned with { A = 0.8f }, filled: false, width: width);
+            DrawSite(plan.Type.Id, rect, width);
             if (_match.Sim.GetUnit(plan.BuilderId) is { } builder)
                 DrawDashedLine(SimConvert.ToWorld(builder.Position), rect.GetCenter(), PlanLine, width, 8f);
         }
+    }
+
+    private void DrawSite(string type, Rect2 site, float width)
+    {
+        if (!_ghosts.TryGetValue(type, out var picture))
+            _ghosts[type] = picture = Icons.Building(type, FactionColors.Get(_match.LocalFactionId));
+        var origin = new Vector2(site.GetCenter().X - picture.GetWidth() * 0.5f, site.End.Y - picture.GetHeight());
+        DrawTexture(picture, origin.Round(), new Color(1f, 1f, 1f, 0.48f));
+        DrawRect(site, UiPalette.Outline with { A = 0.7f }, filled: false, width: width * 3);
+        DrawRect(site, Planned with { A = 0.92f }, filled: false, width: width);
     }
 
     private void DrawNightRange()

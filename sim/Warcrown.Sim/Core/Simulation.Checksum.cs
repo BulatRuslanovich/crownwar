@@ -20,6 +20,14 @@ public sealed partial class Simulation
             hash.Add(BitConverter.SingleToInt32Bits(unit.Position.Y));
             hash.Add(unit.Health);
             hash.Add(unit.Experience);
+            hash.Add(unit.Borrower);
+            hash.Add(unit.LoanEnds);
+            if (unit.IsCaravan)
+            {
+                hash.Add(unit.Cargo);
+                hash.Add(unit.Recipient);
+                hash.Add(unit.ShipmentEnds);
+            }
             hash.Add((int)unit.Order);
             hash.Add(unit.Target?.Id ?? 0);
             hash.Add(unit.PathIndex);
@@ -30,6 +38,7 @@ public sealed partial class Simulation
             hash.Add(building.Id);
             hash.Add(building.FactionId); // forts change hands
             hash.Add(building.Health);
+            hash.Add(building.DemolitionTicksLeft);
             hash.Add(building.ConstructionTicksLeft);
             hash.Add(building.Queue.Count);
             hash.Add(building.Target?.Id ?? 0);
@@ -50,6 +59,9 @@ public sealed partial class Simulation
         }
         foreach (var faction in _factions)
         {
+            hash.Add(faction.NextShipmentTick);
+            hash.Add(faction.NextRequestTick);
+            hash.Add(faction.UnpaidTicks);
             hash.Add(faction.Treasury.Gold);
             hash.Add(faction.Treasury.Remainder);
             hash.Add(faction.IsEliminated ? 1 : 0);

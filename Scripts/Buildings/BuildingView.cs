@@ -242,7 +242,6 @@ public partial class BuildingView : Node2D
             var light = _match.Lit(Colors.White) * night * flicker;
             _lights.Modulate = light;
             _glow.Modulate = light;
-            _glow.QueueRedraw();
         }
         if (b.IsComplete && (Chimneys.ContainsKey(b.Type.Id) || Burning || _wasBurning))
             _smoke.QueueRedraw();
@@ -412,10 +411,22 @@ public partial class BuildingView : Node2D
     }
 
     /// <summary>The pictures of the building's level (the first level's if a higher one has none of its own).</summary>
+    public int CapitalStage { get; private set; } = 1;
+
+    public void ShowCapital(int stage)
+    {
+        if (stage == CapitalStage || Ghost || !Visible)
+            return;
+        CapitalStage = stage;
+        ShowLevel(_building.Type);
+        _overlay.QueueRedraw();
+    }
+
     private void ShowLevel(BuildingType type)
     {
         _shownTier = type.Tier;
-        _spriteName = Sprites.BuildingName(type);
+        _spriteName = type.IsCapital ? CapitalStage switch { 1 => "outpost", 3 => "palace", _ => type.Id }
+            : Sprites.BuildingName(type);
         SetTexture(_body, Sprites.Path(_spriteName));
         SetTexture(_team, Sprites.Path(_spriteName, "_team"));
         string lights = Sprites.Path(_spriteName, "_lights");
@@ -429,6 +440,7 @@ public partial class BuildingView : Node2D
         {
             _lights.Texture = null;
         }
+        _glow.QueueRedraw();
         QueueRedraw();
     }
 

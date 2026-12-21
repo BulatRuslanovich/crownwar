@@ -43,7 +43,9 @@ public sealed record UnitType(
     bool IsFlying = false,
     bool HitsAir = false,
     float SplashRadius = 0f,
-    string? Doctrine = null)
+    string? Doctrine = null,
+    float BannerRadius = 0f,
+    int Repair = 0)
 {
     public bool IsRanged => ProjectileSpeed > 0f;
 
@@ -94,6 +96,7 @@ public sealed class UnitCatalog
 
         Require(t.Speed > 0f, "speed must be > 0");
         Require(t.Radius > 0f && t.Radius < 0.5f, "radius must be in (0, 0.5)");
+        Require(t.BannerRadius >= 0f && t.Repair >= 0, "invalid support ability");
         Require(t.Cost >= 0 && t.BuildTime >= 0f, "cost and build time cannot be negative");
         Require(t.MaxHealth > 0 && t.Damage >= 0, "health must be > 0 and damage >= 0");
         Require(t.AttackRange >= 0f && t.AttackCooldown > 0f, "attack range >= 0 and cooldown > 0");

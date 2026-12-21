@@ -46,13 +46,22 @@ public partial class Minimap : Control
         var map = match.Sim.Map;
         var dimensions = new Vector2(map.Width, map.Height);
         CustomMinimumSize = (dimensions * Mathf.Min(236f / dimensions.X, 180f / dimensions.Y)).Ceil();
+        _terrain = TerrainTexture(map, match.BiomeAt);
+        _fog = new FogPainter(map.Width, map.Height, Unexplored, Remembered);
+        TextureFilter = TextureFilterEnum.Nearest;
+        MouseFilter = MouseFilterEnum.Stop;
+        match.AttackAlerted += position => _alerts.Add((position, 0f));
+    }
+
+    internal static ImageTexture TerrainTexture(TileGrid map, System.Func<Cell, Biome> biome)
+    {
         var image = Image.CreateEmpty(map.Width, map.Height, false, Image.Format.Rgba8);
         for (int y = 0; y < map.Height; y++)
             for (int x = 0; x < map.Width; x++)
             {
                 var cell = new Cell(x, y);
                 var terrain = map.GetTerrain(cell);
-                var colour = Biomes.MinimapColor(match.BiomeAt(cell), terrain);
+                var colour = Biomes.MinimapColor(biome(cell), terrain);
                 bool coast = (x > 0 && map.GetTerrain(new Cell(x - 1, y)) == Terrain.Water)
                     || (y > 0 && map.GetTerrain(new Cell(x, y - 1)) == Terrain.Water);
                 var wash = terrain switch
@@ -65,11 +74,7 @@ public partial class Minimap : Control
                 };
                 image.SetPixel(x, y, wash.Darkened(((x * 53 ^ y * 97) % 13) * 0.006f));
             }
-        _terrain = ImageTexture.CreateFromImage(image);
-        _fog = new FogPainter(map.Width, map.Height, Unexplored, Remembered);
-        TextureFilter = TextureFilterEnum.Nearest;
-        MouseFilter = MouseFilterEnum.Stop;
-        match.AttackAlerted += position => _alerts.Add((position, 0f));
+        return ImageTexture.CreateFromImage(image);
     }
 
     public override void _Process(double delta)
@@ -174,7 +179,14 @@ public partial class Minimap : Control
             if (_match.IsHidden(unit))
                 continue;
             var p = ToMinimap(unit.Position);
-            DrawRect(new Rect2(p - Vector2.One, Vector2.One * 2.5f), FactionColors.Get(unit.FactionId));
+            if (unit.IsCaravan)
+            {
+                DrawCircle(p, 3.8f, UiPalette.Outline);
+                DrawCircle(p, 3f, FactionColors.Get(unit.FactionId));
+                DrawCircle(p, 1.8f, UiPalette.Gold);
+            }
+            else
+                DrawRect(new Rect2(p - Vector2.One, Vector2.One * 2.5f), FactionColors.Get(unit.FactionId));
         }
 
         DrawTextureRect(_fog.Texture, area, tile: false);

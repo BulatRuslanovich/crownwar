@@ -63,7 +63,10 @@ public sealed partial class Simulation
             return BuildError.OnDeposit;
         }
 
-        if (!HasUnitNear(factionId, Building.CenterOf(anchor, type.Size), Rules.BuildRadius))
+        var center = Building.CenterOf(anchor, type.Size);
+        bool fortification = type.Attack != null && !type.IsCapital || type.LightRadius > 0;
+        if (!HasUnitNear(factionId, center, Rules.BuildRadius)
+            && !(fortification && AlliedBuildersNear(factionId, center)))
             return BuildError.NoUnitsNearby;
 
         if (checkGold && !faction.Treasury.CanAfford(BuildCost(type, factionId)))
@@ -100,9 +103,17 @@ public sealed partial class Simulation
         float radiusSq = radius * radius;
         foreach (var u in _units)
         {
-            if (u.FactionId == factionId && u.IsAlive && Vector2.DistanceSquared(u.Position, point) <= radiusSq)
+            if (u.FactionId == factionId && !u.IsCaravan && u.Borrower < 0 && u.IsAlive && Vector2.DistanceSquared(u.Position, point) <= radiusSq)
                 return true;
         }
+        return false;
+    }
+
+    private bool AlliedBuildersNear(int factionId, Vector2 center)
+    {
+        foreach (var other in _factions)
+            if (CanHelp(factionId, other.Id) && HasUnitNear(other.Id, center, Rules.BuildRadius))
+                return true;
         return false;
     }
 
@@ -112,7 +123,14 @@ public sealed partial class Simulation
             throw new ArgumentException($"The map has {starts.Count} start positions, not enough for {setup.FactionCount} factions.");
 
         var order = starts.ToList();
-        if (setup.ShuffleStarts)
+        if (setup.StartOrder is { } positions)
+        {
+            if (positions.Count != setup.FactionCount || positions.Distinct().Count() != positions.Count ||
+                positions.Any(i => i < 0 || i >= starts.Count))
+                throw new ArgumentException("Invalid start positions.");
+            order = positions.Select(i => starts[i]).ToList();
+        }
+        else if (setup.ShuffleStarts)
         {
             var rng = new Random(setup.Seed);
             for (int i = order.Count - 1; i > 0; i--)
@@ -131,7 +149,15 @@ public sealed partial class Simulation
                 if (!Map.IsWalkable(cell) || DepositAt(cell) != null)
                     throw new ArgumentException($"A {capitalType.Name} does not fit at start position {anchor}.");
             }
-            var capital = AddBuilding(capitalType, factionId, anchor, constructionTicks: 0, invested: BuildCost(capitalType, factionId));
+            var typeAtStart = capitalType;
+            if (Options.Preset == MatchPreset.Siege)
+            {
+                if (setup.TeamOf(factionId) == DefendingTeam)
+                    typeAtStart = capitalType with { MaxHealth = capitalType.MaxHealth * 2 };
+                else
+                    GetFaction(factionId)!.Treasury.Add(400);
+            }
+            var capital = AddBuilding(typeAtStart, factionId, anchor, constructionTicks: 0, invested: BuildCost(capitalType, factionId));
             GetFaction(factionId)!.CapitalId = capital.Id;
 
             foreach (var group in Rules.StartingUnits)
@@ -147,7 +173,10 @@ public sealed partial class Simulation
     private Building AddBuilding(BuildingType type, int factionId, Cell anchor, int constructionTicks, int invested)
     {
         var deposit = type.IsMine ? DepositAt(anchor) : null;
-        var building = new Building(_nextEntityId++, type, factionId, anchor, constructionTicks, deposit) { Invested = invested };
+        var building = new Building(_nextEntityId++, type, factionId, anchor, constructionTicks, deposit) {
+            Invested = invested,
+            DemolitionLockTicks = Rules.DemolitionLockSeconds * TicksPerSecond,
+        };
         _buildings.Add(building);
         _entitiesById.Add(building.Id, building);
         if (deposit != null)
@@ -177,9 +206,12 @@ public sealed partial class Simulation
     }
 
     /// <summary>Lays out a construction site that has been paid for, and tells the views.</summary>
+    public float ConstructionSeconds(BuildingType type, int factionId) =>
+        BuildSeconds(type) * Options.BuildTimeScale / (Rules.FindDoctrine(GetFaction(factionId)?.Doctrine)?.ConstructionSpeed ?? 1f);
+
     private Building PlaceSite(BuildingType type, int factionId, Cell anchor, int paid)
     {
-        var building = AddBuilding(type, factionId, anchor, Ticks.AtLeastOne(BuildSeconds(type)), paid);
+        var building = AddBuilding(type, factionId, anchor, Ticks.AtLeastOne(ConstructionSeconds(type, factionId)), paid);
         if (type.IsCapital)
             GetFaction(factionId)!.CapitalId = building.Id; // a new outpost (Defense)
         _events.Add(new BuildingPlaced(factionId, building.Id));

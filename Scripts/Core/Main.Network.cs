@@ -70,9 +70,9 @@ public partial class Main
         if (_session == null || !_session.InMatch)
             return;
         var slots = start.Slots.Select(s => new SlotConfig(
-            s.Kind == NetSlotKind.Bot ? SlotKind.Bot : SlotKind.Human, s.Name, (BotDifficulty)s.Difficulty, s.Team)).ToList();
+            s.Kind == NetSlotKind.Bot ? SlotKind.Bot : SlotKind.Human, s.Name, (BotDifficulty)s.Difficulty, s.Team, s.Color, s.Position)).ToList();
         var driver = new NetMatchDriver(_session, start) { LogChecksums = _devNetLog };
-        var match = CreateMatch(new MatchConfig(slots, start.Seed, start.YourFaction, Mode: start.Mode), driver);
+        var match = CreateMatch(new MatchConfig(slots, start.Seed, start.YourFaction, Mode: start.Mode, Options: start.Options), driver);
         match.MenuRequested += ShowMenu;
         if (_devAutoplay)
             match.AddBot(match.LocalFactionId, BotDifficulty.Hard).CommandSink = match.Issue;
@@ -84,6 +84,8 @@ public partial class Main
         }
         if (_devDiplomacyTest)
             DevDiplomacyTest(match);
+        if (_session.LocalTest)
+            SocialMatchTest(match, start);
     }
 
     /// <summary>Only a dropped client in a live match should retry automatically.</summary>

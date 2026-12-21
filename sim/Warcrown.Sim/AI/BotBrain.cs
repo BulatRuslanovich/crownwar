@@ -37,7 +37,7 @@ public sealed partial class BotBrain
     private const int TowerDefenceValue = 250;
     private const int SoldiersPerRam = 5;
     /// <summary>No siege engines for a smaller army: they are useless in the field and only needed to break walls.</summary>
-    private const int SiegeFromArmy = 10;
+    private const int SiegeFromArmy = 9;
     private const int MonkEvery = 8;
     private const int TowersPerMine = 1;
     /// <summary>An army worth less than this share of the strongest enemy one counts as outmatched.</summary>
@@ -123,7 +123,7 @@ public sealed partial class BotBrain
             if (building.FactionId == FactionId)
                 _own.Add(building);
         }
-        var army = _sim.Units.Where(u => u.FactionId == FactionId).ToList();
+        var army = _sim.Units.Where(u => u.ControlledBy(FactionId)).ToList();
         int armyValue = army.Sum(u => u.Type.Cost);
         var threats = FindThreats();
         AddCitadelThreats(threats);

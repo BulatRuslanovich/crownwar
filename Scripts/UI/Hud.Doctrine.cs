@@ -71,6 +71,11 @@ public partial class Hud
                 + string.Format(Tr("DOCTRINE_SPEED"), (option.SpeedFactor - 1f) * 100f) + "\n"
                 + string.Format(Tr("DOCTRINE_HEALTH"), (option.HealthFactor - 1f) * 100f) + "\n"
                 + string.Format(Tr("DOCTRINE_COST"), (option.CostFactor - 1f) * 100f);
+            if (option.FortIncome > 0)
+                button.Text = string.Join("\n", Tr(HudText.DoctrineKey(option)),
+                    string.Format(Tr("DOCTRINE_BUILD"), (option.ConstructionSpeed - 1f) * 100f),
+                    string.Format(Tr("DOCTRINE_UPKEEP"), (option.UpkeepFactor - 1f) * 100f),
+                    string.Format(Tr("DOCTRINE_FORT"), option.FortIncome));
             MarkAvailable(button, error == DoctrineError.None);
             string about = HudText.DescribeDoctrine(sim, option);
             button.TooltipText = error == DoctrineError.None ? about : HudText.Describe(error, sim.Rules.DoctrineBarracks) + "\n" + about;

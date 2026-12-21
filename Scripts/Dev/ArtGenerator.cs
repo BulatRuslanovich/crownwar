@@ -94,6 +94,7 @@ public static partial class ArtGenerator
                 System.IO.Path.Combine(assets, "Sprites", name + "_team.png"), System.IO.Path.Combine(assets, "Sprites", name + "_lights.png"));
             SavePreview(canvas, System.IO.Path.Combine(previewDir, name + ".png"));
         }
+        SaveKingdomBuildings(System.IO.Path.Combine(assets, "Sprites"));
         var gold = Deposit();
         gold.Save(System.IO.Path.Combine(assets, "Sprites", "gold.png"));
 

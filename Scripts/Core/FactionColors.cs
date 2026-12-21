@@ -31,9 +31,19 @@ public static class FactionColors
         new("e07b2f"), // orange
     };
 
+    private static int[] _choices = System.Array.Empty<int>();
+    public static void SetPlayers(System.Collections.Generic.IReadOnlyList<SlotConfig> slots)
+    {
+        _choices = new int[slots.Count];
+        for (int i = 0; i < slots.Count; i++)
+            _choices[i] = (uint)slots[i].Color < Palette.Length ? slots[i].Color : i;
+    }
+
+    public static Color Swatch(int index) => Palette[index % Palette.Length];
+
     public static Color Get(int factionId) =>
         factionId < 0 ? Neutral
         : factionId == _garrison ? Garrison
         : factionId == _horde ? Horde
-        : Palette[factionId % Palette.Length];
+        : Swatch(factionId < _choices.Length ? _choices[factionId] : factionId);
 }

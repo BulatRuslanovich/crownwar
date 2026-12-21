@@ -22,6 +22,25 @@ public static class UiMotion
         Fit();
     }
 
+    /// <summary>Fit a top-anchored HUD panel without moving its anchor as its text or the UI scale changes.</summary>
+    public static void FitOverlay(Control panel, float anchor = 0.5f, float widthFraction = 1f)
+    {
+        var viewport = panel.GetViewport();
+        void Fit()
+        {
+            var size = viewport.GetVisibleRect().Size;
+            if (panel.Size.X <= 0 || panel.Size.Y <= 0 || size.X <= 16 || size.Y <= panel.Position.Y + 8)
+                return;
+            panel.PivotOffset = new Vector2(panel.Size.X * anchor, 0);
+            float scale = Mathf.Min((size.X - 16) * widthFraction / panel.Size.X, (size.Y - panel.Position.Y - 8) / panel.Size.Y);
+            panel.Scale = Vector2.One * Mathf.Min(1, scale);
+        }
+        panel.Resized += Fit;
+        viewport.SizeChanged += Fit;
+        panel.TreeExiting += () => viewport.SizeChanged -= Fit;
+        Fit();
+    }
+
     /// <summary>The panel appears out of nothing instead of popping into view.</summary>
     public static void FadeIn(CanvasItem item, double seconds = 0.18)
     {

@@ -87,6 +87,8 @@ public static class HudText
         lines.Add(type.IsHealer
             ? string.Format(T("INFO_UNIT_HEALER_STATS"), type.MaxHealth, type.Speed)
             : string.Format(T("INFO_UNIT_STATS"), type.MaxHealth, type.Damage, type.Speed));
+        if (type.BannerRadius > 0) lines.Add(string.Format(T("INFO_BANNER"), type.BannerRadius));
+        if (type.Repair > 0) lines.Add(string.Format(T("INFO_REPAIR"), type.Repair));
         if (type.Heal is { } heal)
             lines.Add(string.Format(T("INFO_HEALS"), heal.Amount, heal.Cooldown));
         if (type.IsRanged)
@@ -131,6 +133,8 @@ public static class HudText
         Factor("DOCTRINE_COST", doctrine.CostFactor);
         Factor("DOCTRINE_UPKEEP", doctrine.UpkeepFactor);
         Factor("DOCTRINE_TRAINING", doctrine.BuildTimeFactor);
+        Factor("DOCTRINE_BUILD", doctrine.ConstructionSpeed);
+        if (doctrine.FortIncome > 0) lines.Add(string.Format(T("DOCTRINE_FORT"), doctrine.FortIncome));
         var kinds = new List<string>();
         foreach (var type in sim.Rules.Units.All)
             if (type.Doctrine == doctrine.Id)

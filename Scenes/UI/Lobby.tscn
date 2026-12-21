@@ -52,12 +52,6 @@ layout_mode = 2
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="Slots" type="GridContainer" parent="Center/Panel/Rows"]
-layout_mode = 2
-theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 8
-columns = 3
-
 [node name="Hint" type="Label" parent="Center/Panel/Rows"]
 modulate = Color(1, 1, 1, 0.7)
 layout_mode = 2

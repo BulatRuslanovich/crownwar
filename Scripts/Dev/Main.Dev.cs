@@ -23,6 +23,13 @@ public partial class Main
     /// <summary>--export-art / --export-sounds: writes the generated assets and quits; true if it did.</summary>
     private bool RunDevExport(string[] args)
     {
+        if (DevTools.Arg(args, "--export-kingdoms") is { } spriteDirectory)
+        {
+            ArtGenerator.ExportKingdoms(spriteDirectory);
+            GD.Print("Kingdom art exported");
+            GetTree().Quit();
+            return true;
+        }
         if (DevTools.Arg(args, "--export-art") is { } previewDirectory)
         {
             ArtGenerator.ExportAll(ProjectSettings.GlobalizePath("res://"), previewDirectory);
@@ -105,6 +112,8 @@ public partial class Main
         _devDiplomacyTest = DevTools.Has(args, "--net-diplo-test");
         string name = DevTools.Arg(args, "--net-name") ?? GameSettings.Instance?.PlayerName ?? PlayerNames.Fallback;
         ShowNetMenu(null);
+        if (DevTools.Has(args, "--net-social-test"))
+            StartSocialTest(Session());
         if (DevTools.Arg(args, "--net-lag") is { } lag)
         {
             var parts = lag.Split(',').Select(p => int.Parse(p, CultureInfo.InvariantCulture)).ToArray();
@@ -125,7 +134,7 @@ public partial class Main
             Session().Join(address, name);
             return;
         }
-        _devAutoStartPlayers = int.Parse(DevTools.Arg(args, "--net-players") ?? "2", CultureInfo.InvariantCulture);
+        _devAutoStartPlayers = Session().LocalTest ? 0 : int.Parse(DevTools.Arg(args, "--net-players") ?? "2", CultureInfo.InvariantCulture);
         _devTeams = DevTools.Arg(args, "--net-teams")?.Split(',').Select(t => int.Parse(t, CultureInfo.InvariantCulture)).ToArray();
         var error = Session().Host(name);
         if (error != Error.Ok)
@@ -146,7 +155,7 @@ public partial class Main
             if (_devTeams != null && i < _devTeams.Length)
                 session.SetTeam(i, _devTeams[i]);
         }
-        session.StartMatch();
+        session.StartDevMatch();
     }
 
     /// <summary>

@@ -51,7 +51,8 @@ public partial class NetSession
         while (_peer != null && _delayed.TryPeek(out var next) && next.DueMs <= Time.GetTicksMsec())
         {
             _delayed.Dequeue();
-            Put(next.PeerId, next.Channel, next.Data);
+            if (next.PeerId <= 1 || _greeted.Contains(next.PeerId))
+                Put(next.PeerId, next.Channel, next.Data);
         }
     }
 

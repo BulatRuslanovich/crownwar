@@ -32,6 +32,19 @@ public sealed class Faction
     /// <summary>Income minus upkeep, in gold per minute. When negative, gold drains down to zero.</summary>
     public int NetPerMinute => IncomePerSecond * 60 - UpkeepPerMinute;
 
+    /// <summary>Unpaid time grows only with an empty treasury and a deficit. Pay recovers it twice as fast.</summary>
+    public int UnpaidTicks { get; private set; }
+    public int MoralePenalty { get; private set; }
+
+    internal void UpdateMorale(int grace)
+    {
+        if (grace == 0 || !IsContender) return;
+        UnpaidTicks = NetPerMinute < 0 && Treasury.Gold == 0
+            ? Math.Min(UnpaidTicks + 1, grace * 4)
+            : Math.Max(0, UnpaidTicks - 2);
+        MoralePenalty = UnpaidTicks >= 4 * grace ? 15 : UnpaidTicks >= 2 * grace ? 10 : UnpaidTicks >= grace ? 5 : 0;
+    }
+
     /// <summary>Maximum army size (living units plus units in training); recomputed every tick.</summary>
     public int ArmyCap { get; internal set; }
 
@@ -41,11 +54,13 @@ public sealed class Faction
     /// <summary>Id of the faction's capital building, or 0 if it never had one.</summary>
     public int CapitalId { get; internal set; }
 
+    public int NextRequestTick { get; internal set; }
+    public int NextShipmentTick { get; internal set; }
     public bool IsEliminated { get; internal set; }
 
     /// <summary>The doctrine the faction committed to (see <see cref="Units.Doctrine"/>), or null while it has none.</summary>
     public string? Doctrine { get; internal set; }
 
     /// <summary>Started with a capital, so it competes for victory and is eliminated without one.</summary>
-    internal bool IsContender => CapitalId != 0;
+    public bool IsContender => CapitalId != 0;
 }

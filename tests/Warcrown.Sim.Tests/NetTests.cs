@@ -22,11 +22,24 @@ public class NetCodecTests
             new AnswerPeaceCommand(1, 0, Accept: false),
             new DeclareWarCommand(3, 1),
             new ChooseDoctrineCommand(2, "fortress"),
+            new AidCommand(1, 0, AidKind.Caravan, 350, []),
+            new AidCommand(3, 1, AidKind.Lend, 0, [23, 8, 99]),
         };
         yield return new HelloMessage("1.0+abc", "Игрок");
         yield return new HelloMessage("1.0+abc", "Игрок", "a1b2c3");
         yield return new RejectMessage("NET_REJECT_VERSION");
         yield return new LobbyMessage(slots);
+        var ready = new[] { slots[0] with { Ready = true, Position = 1, Color = 5, Reroll = true },
+            slots[1] with { Ready = true, Position = 0, Color = 3 } };
+        yield return new LobbyMessage(ready, Seed: 412, Options: new MatchOptions(MatchPreset.Sandbox, false, 1200, 60, true),
+            Countdown: 3, Revision: 12);
+        yield return new LobbyChoiceMessage(LobbyChoice.Ready, 1, 12);
+        yield return new LobbyChoiceMessage(LobbyChoice.Reroll, 1, 13);
+        yield return new LobbyChoiceMessage(LobbyChoice.Color, 5, 14);
+        yield return new ChatMessage(1, "[b]Привет![/b] 🏰", true);
+        yield return new LinkMessage(2, 175, 42, 6, 2500, true);
+        yield return new StartMessage(13, ready, 0, "back", true, Options: new MatchOptions(MatchPreset.Siege));
+        yield return new StartMessage(13, slots, 0, Options: new MatchOptions(MatchPreset.Royale, HideStarts: true));
         yield return new SetTeamMessage(2);
         yield return new StartMessage(12345, slots, 1);
         yield return new StartMessage(12345, slots, 1, "a1b2c3", Rejoin: true);
@@ -68,6 +81,24 @@ public class NetCodecTests
     }
 
     [Test]
+    public void InvalidAssignmentsAndUnsupportedPresetsFailBeforeStarting()
+    {
+        var host = new NetSlot(NetSlotKind.Human, "Host", 0, 0, 1, Color: 3, Position: 1);
+        var guest = new NetSlot(NetSlotKind.Human, "Guest", 0, 1, 2, Color: 1, Position: 0);
+        static void Invalid(NetMessage message) =>
+            Assert.Throws<FormatException>(() => NetCodec.Decode(NetCodec.Encode(message)));
+        Invalid(new LobbyMessage([host, guest], Countdown: 4));
+        Invalid(new LobbyMessage([host, guest with { Color = 3 }]));
+        Invalid(new LobbyMessage([host, guest with { Position = 1 }]));
+        Invalid(new StartMessage(1, [host, guest with { Position = 2 }], 0));
+        Invalid(new StartMessage(1, [host, guest with { Position = byte.MaxValue }], 0));
+        Invalid(new StartMessage(1, [host, guest], 0, Mode: MatchMode.Defense, Options: new MatchOptions(MatchPreset.Royale)));
+        Invalid(new StartMessage(1, [host, guest with { Team = 0 }], 0, Options: new MatchOptions(MatchPreset.Siege)));
+        Invalid(new StartMessage(1, [host, guest], 0, Options: new MatchOptions(MatchPreset.Sandbox, SandboxGold: -1)));
+        Invalid(new StartMessage(1, [host, guest], 0, Options: new MatchOptions(MatchPreset.Sandbox, ExtraCap: 101)));
+    }
+
+    [Test]
     public void MalformedDataIsRejected()
     {
         var good = NetCodec.Encode(new InputMessage(5, new Command[] { new RecruitCommand(0, 1, "infantry") }));
@@ -94,6 +125,28 @@ public class LockstepHostTests
 
         Assert.That(frames.Select(f => f.Tick), Is.EqualTo(Enumerable.Range(1, LockstepHost.InputDelay)));
         Assert.That(frames.All(f => f.Commands.Count == 0), Is.True);
+    }
+
+    [Test]
+    public void WaitStatusIdentifiesOnlyAPlayerActuallyBlockingTheNextFrame()
+    {
+        var host = new LockstepHost([0, 1, 2]);
+        Assert.That(host.NeedsInput(1), Is.False);
+        host.CollectReadyFrames();
+        int tick = host.NextFrameTick;
+        host.SubmitInput(0, new InputMessage(tick, []));
+        host.SubmitInput(1, new InputMessage(tick + 1, []));
+        host.DropFaction(2);
+        host.RestoreFaction(2, tick + 10);
+        Assert.That(host.NeedsInput(0), Is.False);
+        Assert.That(host.NeedsInput(1), Is.True, "future input does not resolve a gap");
+        Assert.That(host.NeedsInput(2), Is.False, "a player catching up is not awaited yet");
+        Assert.That(host.NeedsInput(3), Is.False);
+        host.SubmitInput(1, new InputMessage(tick, []));
+        Assert.That(host.NeedsInput(1), Is.False);
+        Assert.That(host.CollectReadyFrames().Count, Is.EqualTo(1));
+        Assert.That(host.NeedsInput(0), Is.True);
+        Assert.That(host.NeedsInput(1), Is.False);
     }
 
     [Test]

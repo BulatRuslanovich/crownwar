@@ -68,6 +68,30 @@ public partial class Hud
         int player = _match.LocalFactionId;
         switch (e)
         {
+            case OrderRejected rejected when rejected.FactionId == player:
+                ShowMessage(Tr("ERR_ORDER_" + rejected.Reason.ToString().ToUpperInvariant()));
+                break;
+            case AidSent sent when sent.FactionId == player || sent.AllyId == player:
+                Diplomacy.OnAid(sent);
+                ShowMessage(string.Format(Tr("MSG_AID_" + sent.Kind.ToString().ToUpperInvariant()),
+                    Names.Player(_match, sent.FactionId), Names.Player(_match, sent.AllyId), sent.Amount));
+                break;
+            case LoanEnded returned when returned.FactionId == player || returned.AllyId == player:
+                ShowMessage(string.Format(Tr("MSG_LOAN_END"), Names.Player(_match, returned.FactionId), returned.Count));
+                break;
+            case AidRejected failed when failed.FactionId == player:
+                ShowMessage(Tr("ERR_AID_" + failed.Reason.ToString().ToUpperInvariant()));
+                break;
+            case CaravanEnded cart when cart.FactionId == player || cart.AllyId == player:
+                ShowMessage(cart.RaiderId >= 0 ? Tr("MSG_CARAVAN_LOST") :
+                    string.Format(Tr("MSG_CARAVAN_END"), cart.Delivered, cart.Refund));
+                break;
+            case CaravanEnded cart when cart.RaiderId == player:
+                ShowMessage(string.Format(Tr("MSG_LOOTED"), cart.Loot));
+                break;
+            case DemolishRejected rejected when rejected.FactionId == player && rejected.Reason == DemolishError.UnderAttack:
+                ShowMessage(Tr("ERR_DEMOLISH_ATTACK"));
+                break;
             case AttackLanded hit when hit.FactionId != player && hit.TargetFactionId == player && _match.Sim.GetBuilding(hit.TargetId) is { } target
                 && (target.Type.IsCapital || target.Type.IsMine):
                 Warn(target.Id, Names.Of(target.Type), target.Position, false, target.Type.IsCapital);
@@ -150,7 +174,7 @@ public partial class Hud
                 ShowMessage(string.Format(Tr("MSG_FACTION_FELL"), Names.Faction(eliminated.FactionId)));
                 break;
             case FortCaptured taken when taken.FactionId == player:
-                ShowMessage(string.Format(Tr("MSG_FORT_TAKEN"), _match.Sim.Rules.Fort?.Income ?? 0));
+                ShowMessage(string.Format(Tr("MSG_FORT_TAKEN"), (_match.Sim.Rules.Fort?.Income ?? 0) + (_match.Sim.Rules.FindDoctrine(_match.Sim.GetFaction(player)?.Doctrine)?.FortIncome ?? 0)));
                 break;
             case FortCaptured lost when lost.FromFactionId == player && lost.FactionId >= 0:
                 ShowMessage(Tr("MSG_FORT_LOST"));

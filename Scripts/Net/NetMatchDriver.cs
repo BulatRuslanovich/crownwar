@@ -58,6 +58,7 @@ public sealed partial class NetMatchDriver : IDisposable
                 _host = new LockstepHost(humans);
                 _save = MatchSaveStore.Create(start, session.MatchPlayers);
             }
+            session.NeedsInput = _host.NeedsInput;
             session.PlayerLeftMatch += OnPlayerLeft;
             session.PlayerRejoining += SendMatchSoFar;
         }
@@ -73,6 +74,7 @@ public sealed partial class NetMatchDriver : IDisposable
     public void Dispose()
     {
         CloseSave();
+        _session.NeedsInput = null;
         _session.MessageReceived -= OnMessage;
         _session.PlayerLeftMatch -= OnPlayerLeft;
         _session.PlayerRejoining -= SendMatchSoFar;
@@ -80,6 +82,7 @@ public sealed partial class NetMatchDriver : IDisposable
 
     private void OnPlayerLeft(int faction) => _host?.DropFaction(faction);
 
+    public NetSession Session => _session;
     public bool IsHost => _host != null;
 
     /// <summary>
@@ -128,7 +131,6 @@ public sealed partial class NetMatchDriver : IDisposable
     /// <summary>Dev: print every checksum, to compare two instances' logs.</summary>
     public bool LogChecksums { get; set; }
 
-    public void QueueLocal(Command command) => _peer.QueueLocal(command);
 
     /// <summary>
     /// Before the match steps: take in what has arrived; the host turns complete inputs into frames, sends them
@@ -149,6 +151,7 @@ public sealed partial class NetMatchDriver : IDisposable
         {
             _sinceLinkCheck = 0;
             CheckLink();
+            _session.LocalDelay = InputDelay;
         }
         EmitFrames();
     }
@@ -183,8 +186,10 @@ public sealed partial class NetMatchDriver : IDisposable
     /// <summary>After simulating <paramref name="tick"/>: send our input for a later tick and, now and then, a checksum.</summary>
     public void AfterStep(int tick, Simulation sim, bool sendInput = true)
     {
+        RetireOrders(tick);
         foreach (var input in _peer.TakeInputs(tick))
         {
+            if (input.Commands.Count > 0) AssignOrders(input.Tick);
             if (!sendInput)
                 continue; // replaying the past: those ticks are long decided, the host would ignore the input anyway
             if (_host != null)

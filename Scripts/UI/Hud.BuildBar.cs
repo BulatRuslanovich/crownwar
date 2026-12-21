@@ -39,8 +39,10 @@ public partial class Hud
         {
             var (button, type, price, details) = _buildButtons[i];
             int standing = type.MaxCount > 0 ? _match.Sim.CountBuildings(_match.LocalFactionId, type.Id) : 0;
-            int cost = _match.Sim.BuildCost(type, _match.LocalFactionId);
-            bool available = faction.Treasury.CanAfford(cost) && (type.MaxCount == 0 || standing < type.MaxCount);
+            int pending = _match.Net?.PendingBuilds(type.Id) ?? 0;
+            int cost = _match.Sim.BuildCost(type, _match.LocalFactionId, pending);
+            bool available = faction.Treasury.Gold - (_match.Net?.ReservedGold ?? 0) >= cost
+                && (type.MaxCount == 0 || standing + pending < type.MaxCount);
             bool pressed = _placement.ActiveType == type;
             bool shown = type.IsBuildable || _match.Sim.MayBuildOutpost(_match.LocalFactionId, type);
             if (!Changed(ref _buildShown[i], (standing, cost, available, pressed, shown, _textVersion)))

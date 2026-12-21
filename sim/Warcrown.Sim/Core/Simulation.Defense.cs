@@ -47,15 +47,18 @@ public sealed partial class Simulation
     /// mode's price; a kind with <see cref="BuildingType.CostGrowthPercent"/> dearer for each one standing or ordered,
     /// rounded to tens. Integer arithmetic only, so every lockstep peer charges the same.
     /// </summary>
-    public int BuildCost(BuildingType type, int factionId)
+    public int BuildCost(BuildingType type, int factionId, int pending = 0)
     {
         if (Defense != null && type.IsCapital)
             return Rules.Defense.OutpostCost;
         if (type.CostGrowthPercent == 100)
             return type.Cost;
         long cost = type.Cost;
-        for (int owned = CountBuildings(factionId, type.Id) + PlannedCount(factionId, type.Id); owned > 0; owned--)
+        for (int owned = CountBuildings(factionId, type.Id) + PlannedCount(factionId, type.Id) + pending; owned > 0; owned--)
+        {
             cost = cost * type.CostGrowthPercent / 100;
+            if (cost >= int.MaxValue) return int.MaxValue;
+        }
         return (int)Math.Min(int.MaxValue, (cost + 5) / 10 * 10);
     }
 

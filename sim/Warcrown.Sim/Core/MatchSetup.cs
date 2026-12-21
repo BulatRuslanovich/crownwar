@@ -17,7 +17,8 @@ public enum MatchMode
 /// and two more factions join: the garrison holding the citadel (their ally) and the horde.
 /// </summary>
 public sealed record MatchSetup(int FactionCount, int Seed = 0, bool ShuffleStarts = true, IReadOnlyList<int>? Teams = null,
-    MatchMode Mode = MatchMode.Versus)
+    MatchMode Mode = MatchMode.Versus, IReadOnlyList<int>? StartOrder = null,
+    MatchOptions Options = default)
 {
     /// <summary>The players' team in Defense (the garrison is on it too); the horde is on <see cref="HordeTeam"/>.</summary>
     public const int DefendersTeam = 0, HordeTeam = 1;
@@ -35,6 +36,7 @@ public sealed record MatchSetup(int FactionCount, int Seed = 0, bool ShuffleStar
     {
         if (Mode == MatchMode.Defense)
             return factionId == HordeFactionId ? HordeTeam : DefendersTeam;
+        if (Options.Preset == MatchPreset.Royale) return factionId;
         return Teams != null && factionId >= 0 && factionId < Teams.Count ? Teams[factionId] : factionId;
     }
 }

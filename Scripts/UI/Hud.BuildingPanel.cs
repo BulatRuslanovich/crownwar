@@ -138,6 +138,9 @@ public partial class Hud
             // Buttons stay clickable: the simulation is the judge and explains a refusal with a message.
             var error = _match.Sim.CanRecruit(_match.LocalFactionId, building.Id, typeId);
             var type = _match.Sim.UnitTypeFor(_match.LocalFactionId, typeId); // as the player's doctrine trains it
+            if (error == RecruitError.None && _match.Net is { ReservedGold: > 0 } net
+                && _match.Sim.GetFaction(_match.LocalFactionId)!.Treasury.Gold - net.ReservedGold < type.Cost)
+                error = RecruitError.NotEnoughGold;
             var shown = _recruitShown[i];
             if (!Changed(ref shown, (error, type.Cost, _textVersion)))
                 continue;
@@ -151,22 +154,24 @@ public partial class Hud
         }
     }
 
-    private (int Count, int Active, int Text) _queueShown;
+    private (int Count, int Active, int Pending, int Text) _queueShown;
 
     /// <summary>How many are training (several side by side, a place per barracks) and how many wait: just the counts, one short line.</summary>
     private void UpdateQueue(Building building, bool own)
     {
         bool training = own && building.Queue.Count > 0;
-        _queue.Visible = training;
+        int pending = own ? _match.Net?.PendingRecruits(building.Id) ?? 0 : 0;
+        _queue.Visible = training || pending > 0;
         _progress.Visible = training;
-        if (!training)
-            return;
-        _progress.Value = building.Queue[0].Progress * 100f;
+        if (!_queue.Visible) return;
+        if (training) _progress.Value = building.Queue[0].Progress * 100f;
         int active = Mathf.Min(_match.Sim.TrainingSlots(building), building.Queue.Count);
-        if (!Changed(ref _queueShown, (building.Queue.Count, active, _textVersion)))
+        if (!Changed(ref _queueShown, (building.Queue.Count, active, pending, _textVersion)))
             return;
         int waiting = building.Queue.Count - active;
-        _queue.Text = string.Format(Tr("HUD_TRAINING"), active) + (waiting > 0 ? string.Format(Tr("HUD_QUEUED"), waiting) : "");
+        _queue.Text = (training ? string.Format(Tr("HUD_TRAINING"), active) : "")
+            + (waiting > 0 ? string.Format(Tr("HUD_QUEUED"), waiting) : "")
+            + (pending > 0 ? (training ? "\n" : "") + string.Format(Tr("HUD_PENDING_TROOPS"), pending) : "");
     }
 
     /// <summary>
@@ -205,17 +210,27 @@ public partial class Hud
     }
 
     /// <summary>The demolish button: what pulling the building down gives back; a second press within seconds does it.</summary>
-    private (int Id, bool Armed, int Refund, int Text) _demolishShown;
+    private (int Id, bool Armed, int Refund, int Lock, int Text) _demolishShown;
 
     private void UpdateDemolish(Building building, bool own)
     {
         var error = _match.Sim.CanDemolish(_match.LocalFactionId, building.Id, out int refund);
-        _demolishButton.Visible = own && error == DemolishError.None;
+        _demolishButton.Visible = own && error is DemolishError.None or DemolishError.UnderAttack;
+        _demolishButton.Disabled = error == DemolishError.UnderAttack;
         if (!_demolishButton.Visible)
             return;
         bool armed = _demolishArmed is { } a && a.BuildingId == building.Id && Time.GetTicksMsec() < a.UntilMs;
-        if (!Changed(ref _demolishShown, (building.Id, armed, refund, _textVersion)))
+        int left = Mathf.CeilToInt(building.DemolitionTicksLeft / (float)Simulation.TicksPerSecond);
+        if (!Changed(ref _demolishShown, (building.Id, armed, refund, left, _textVersion)))
             return;
+        if (left > 0)
+        {
+            _demolishArmed = null;
+            _demolishButton.Text = string.Format(Tr("HUD_DEMOLISH_WAIT"), left);
+            _demolishButton.TooltipText = Tr("ERR_DEMOLISH_ATTACK");
+            _demolishButton.Modulate = ProblemColor;
+            return;
+        }
         _demolishButton.Text = string.Format(Tr(armed ? "HUD_DEMOLISH_CONFIRM" : "HUD_DEMOLISH"), refund);
         _demolishButton.Modulate = armed ? ProblemColor : Colors.White;
         _demolishButton.TooltipText = string.Format(Tr("HUD_DEMOLISH_TOOLTIP"), _match.Sim.Rules.DemolishRefundPercent);

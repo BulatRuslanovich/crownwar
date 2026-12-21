@@ -177,6 +177,7 @@ public partial class Main : Node
     {
         _music?.StopAll();
         _uiSounds?.StopAll();
+        if (_screen is MatchController match) match.StopSounds();
         UI.Cursors.Uninstall();
         await ToSignal(GetTree().CreateTimer(0.15, processAlways: true), SceneTreeTimer.SignalName.Timeout);
         GetTree().Quit();

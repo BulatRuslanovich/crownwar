@@ -212,7 +212,12 @@ public partial class UnitView : Node2D
         var offset = Vector2.Zero;
         Frame = PickFrame(dt, ref offset);
         if (_lungeTime > 0f && _lungeTime <= LungeDuration)
-            offset += _lungeDirection * LungeDistance * Mathf.Sin(Mathf.Pi * Mathf.Min(1f, 1.6f * (1f - _lungeTime / LungeDuration)));
+        {
+            float t = 1f - _lungeTime / LungeDuration;
+            float thrust = _unit.Type.Id == "ram" ? 7f * Mathf.Cos(t * Mathf.Tau) * (1f - t)
+                : LungeDistance * Mathf.Sin(Mathf.Pi * Mathf.Min(1f, 1.6f * t));
+            offset += _lungeDirection * thrust;
+        }
         if (_knockTime > 0f)
             offset += _knockDirection * KnockDistance * (_knockTime / KnockDuration);
         SpriteOffset = offset.Round();
@@ -238,6 +243,14 @@ public partial class UnitView : Node2D
         if (!batched && _lastOffset != spritePosition)
             _sprite.Position = _lastOffset = spritePosition;
 
+        if (_unit.Rank > 0 && !_compact && !_batched
+            && (_badgeOffset != SpriteOffset || _badgeLeft != _facingLeft || _badgeFrame != Frame))
+        {
+            _badgeOffset = SpriteOffset;
+            _badgeLeft = _facingLeft;
+            _badgeFrame = Frame;
+            _overlay.QueueRedraw();
+        }
         if (_unit.Health != _drawnHealth || _unit.Rank != _drawnRank)
         {
             _drawnHealth = _unit.Health;
@@ -259,7 +272,7 @@ public partial class UnitView : Node2D
         if (fighting)
         {
             float due = _unit.AttackCooldownTicks / (float)Simulation.TicksPerSecond;
-            float since = _unit.Type.AttackCooldown - due;
+            float since = Mathf.Max(0, _unit.LastSwingTicks - _unit.AttackCooldownTicks) / (float)Simulation.TicksPerSecond;
             if (_unit.Type.IsRanged)
             {
                 if (since < ReleaseSeconds + RecoverSeconds)
@@ -355,8 +368,25 @@ public partial class UnitView : Node2D
         }
     }
 
+    private Vector2 _badgeOffset;
+    private bool _badgeLeft;
+    private int _badgeFrame;
+
     private void DrawOverlay()
     {
+        if (!_compact && !_batched && _unit.Rank > 0 && !_art.Big && !_unit.Type.IsFlying)
+        {
+            // A brass shoulder guard, then gold trim. Mounted and siege crews wear it higher.
+            float side = _badgeLeft ? 1f : -1f;
+            float yBadge = _unit.Type.Id == "cavalry" ? -23f : _unit.Type.IsSiege ? -15f : -14f;
+            if (_badgeFrame >= ArtLayout.FrameWalk && _badgeFrame < ArtLayout.FrameAttack && _badgeFrame % 2 == 0)
+                yBadge -= 1f;
+            Vector2 point = _badgeOffset + new Vector2(side * 3, yBadge);
+            _overlay.DrawRect(new Rect2(point - new Vector2(2, 1), new Vector2(5, 3)), new Color("8d5327"));
+            _overlay.DrawRect(new Rect2(point - new Vector2(2, 1), new Vector2(4, 2)), StarColor);
+            if (_unit.Rank > 1)
+                _overlay.DrawLine(point + new Vector2(-1, 2), point + new Vector2(-side * 5, 6), new Color("ffe189"), 1.4f);
+        }
         float y = -Height - 4;
         DrawStars(y - 6);
         if (_unit.Health >= _unit.MaxHealth && !_selected)

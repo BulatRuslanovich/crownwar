@@ -24,6 +24,9 @@ namespace Warcrown.Dev;
 ///   --demo-camera=&lt;x&gt;,&lt;y&gt;    center the camera on tile (x, y)
 ///   --demo-army=&lt;n&gt;          stress test: n player units and n enemy units (every kind) clash on screen
 ///   --demo-march=&lt;n&gt;         send n friendly units across the screen without an opposing army
+///   --demo-kingdom=&lt;1-3&gt; build a settlement through ordinary commands before the first frame
+///   --demo-night             advance to the first night
+///   --demo-sunset            advance to dusk
 ///   --demo-lineup            line up troops in front of the castle for art comparisons
 ///   --demo-flyers            griffins and a dragon of the player's fly at enemy archers and soldiers near the camera
 ///   --pause                  open the pause menu right away
@@ -85,6 +88,22 @@ public static class DevTools
             DemoUpgrade(match);
         if (Arg(args, "--demo-gold") is { } gold)
             match.Sim.GetFaction(match.LocalFactionId)!.Treasury.Add(int.Parse(gold, CultureInfo.InvariantCulture));
+        if (Arg(args, "--demo-kingdom") is { } stage)
+            DemoKingdom(match, int.Parse(stage, CultureInfo.InvariantCulture));
+        if (args.Contains("--demo-night") || args.Contains("--demo-sunset"))
+        {
+            var sim = match.Sim;
+            int until = (int)((sim.Rules.DaySeconds + (args.Contains("--demo-night") ? 8f : -7f)) * Simulation.TicksPerSecond);
+            while (!sim.IsOver && sim.Tick < until)
+                sim.Step();
+            sim.TakeEvents();
+        }
+        if (Arg(args, "--demo-doctrine") is { } doctrine)
+        {
+            match.Sim.Issue(new ChooseDoctrineCommand(match.LocalFactionId, doctrine));
+            match.Sim.Step();
+            match.Sim.TakeEvents();
+        }
         if (args.Contains("--demo-build"))
             DemoBuild(match);
         if (args.Contains("--demo-far-build"))
@@ -105,10 +124,11 @@ public static class DevTools
         if (args.Contains("--demo-lineup") && match.Sim.GetFaction(match.LocalFactionId) is { } player
             && match.Sim.GetBuilding(player.CapitalId) is { } castle)
         {
-            string[] kinds = { "infantry", "archer", "heavy", "cavalry", "crossbowman", "monk", "ram", "trebuchet" };
+            string[] kinds = { "infantry", "archer", "heavy", "cavalry", "crossbowman", "monk", "ram", "trebuchet",
+                "spearman", "standard", "engineer", "guard", "caravan" };
             for (int i = 0; i < kinds.Length; i++)
-                match.Sim.SpawnUnit(kinds[i], player.Id, castle.Position + new SimVector2((i - 3.5f) * 1.4f, 3.8f));
-            match.Camera.CenterOn(SimConvert.ToWorld(castle.Position));
+                match.Sim.SpawnUnit(kinds[i], player.Id, castle.Position + new SimVector2((i - (kinds.Length - 1) / 2f) * 1.4f, 5.5f));
+            match.Camera.CenterOn(SimConvert.ToWorld(castle.Position + SimVector2.UnitY * 2));
         }
         if (args.Contains("--demo-flyers"))
             DemoFlyers(match);
@@ -157,6 +177,33 @@ public static class DevTools
 
     private static Building PlayerCapital(MatchController match) =>
         match.Sim.GetBuilding(match.Sim.GetFaction(match.LocalFactionId)!.CapitalId)!;
+
+    private static void DemoKingdom(MatchController match, int stage)
+    {
+        var sim = match.Sim;
+        var castle = PlayerCapital(match);
+        int id = castle.FactionId;
+        sim.GetFaction(id)!.Treasury.Add(3000);
+        int count = stage switch { 2 => 2, 3 => 5, _ => 0 };
+        var options = from y in Enumerable.Range(castle.Anchor.Y - 6, 12)
+                      from x in Enumerable.Range(castle.Anchor.X - 6, 12)
+                      let cell = new Cell(x, y)
+                      orderby y, Math.Abs(x - castle.Anchor.X) descending
+                      select cell;
+        for (int n = 0; n < count; n++)
+        {
+            var site = options.FirstOrDefault(c => sim.CanBuild(id, "barracks", c) == BuildError.None);
+            if (site == default)
+                break;
+            sim.Issue(new BuildCommand(id, "barracks", site));
+            sim.Step();
+        }
+        for (int t = 0; t < 25 * Simulation.TicksPerSecond; t++)
+            sim.Step();
+        sim.TakeEvents();
+        Godot.GD.Print($"Kingdom preview, {sim.CountBuildings(id, "barracks")} barracks");
+        match.Camera.CenterOn(SimConvert.ToWorld(castle.Position));
+    }
 
     private static void DemoRecruit(MatchController match, int count)
     {
@@ -231,8 +278,8 @@ public static class DevTools
     {
         var sim = match.Sim;
         var center = SimConvert.ToSim(match.Camera.Position); // where the camera is going, even before it has moved
-        // A mixed army: twice as many spearmen as anything else, and one of every other kind in turn.
-        var types = sim.Rules.Units.All.SelectMany(t => t.Id == "infantry" ? new[] { t.Id, t.Id } : new[] { t.Id }).ToArray();
+        // A mixed army: twice as many infantry as anything else, and one of every other kind in turn.
+        var types = sim.Rules.Units.All.Where(t => t.Id != "caravan").SelectMany(t => t.Id == "infantry" ? new[] { t.Id, t.Id } : new[] { t.Id }).ToArray();
         var west = sim.Map.FindNearestInComponent(Cell.FromPosition(center + new SimVector2(-8f, 0f)), TileGrid.AnyComponent, 12)!.Value.Center;
         var east = sim.Map.FindNearestInComponent(Cell.FromPosition(center + new SimVector2(8f, 0f)), TileGrid.AnyComponent, 12)!.Value.Center;
         var a = Sim.Units.Formation.ComputeSlots(sim.Map, west, perSide, 0.36f)

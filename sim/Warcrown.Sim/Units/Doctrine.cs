@@ -13,7 +13,9 @@ public sealed record Doctrine(
     float DamageFactor = 1f,
     float CostFactor = 1f,
     float UpkeepFactor = 1f,
-    float BuildTimeFactor = 1f)
+    float BuildTimeFactor = 1f,
+    float ConstructionSpeed = 1f,
+    int FortIncome = 0)
 {
     /// <summary>The unit as this doctrine trains it: the same kind (id, counters, looks) with its numbers changed.</summary>
     public UnitType Apply(UnitType type) => type with
@@ -32,7 +34,7 @@ public sealed record Doctrine(
     {
         if (string.IsNullOrWhiteSpace(Id))
             throw new ArgumentException("A doctrine needs an id.");
-        if (SpeedFactor <= 0f || HealthFactor <= 0f || DamageFactor < 0f || CostFactor <= 0f || UpkeepFactor < 0f || BuildTimeFactor <= 0f)
+        if (SpeedFactor <= 0f || HealthFactor <= 0f || DamageFactor < 0f || CostFactor <= 0f || UpkeepFactor < 0f || BuildTimeFactor <= 0f || ConstructionSpeed <= 0f || FortIncome < 0)
             throw new ArgumentException($"Doctrine '{Id}': speed, health, cost and training time factors must be positive, damage and upkeep not negative.");
     }
 }

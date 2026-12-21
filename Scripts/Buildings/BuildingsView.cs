@@ -24,6 +24,8 @@ public partial class BuildingsView : Node2D
     /// <summary>A site thumped into the ground; a building finished; a level raised.</summary>
     private static readonly Vector2 PlacedSquash = new(1.25f, 0.7f), CompletedSquash = new(0.86f, 1.16f), UpgradedSquash = new(1.12f, 0.88f);
 
+    public Texture2D Halo => _halo;
+
     public void Initialize(MatchController match)
     {
         _match = match;
@@ -37,6 +39,7 @@ public partial class BuildingsView : Node2D
             Gradient = gradient, Width = 64, Height = 64, Fill = GradientTexture2D.FillEnum.Radial,
             FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1f, 0.5f),
         };
+        InitializeVillage();
     }
 
     /// <summary>Visual reactions of buildings to what happened in the tick (the damage itself is already done).</summary>
@@ -46,6 +49,12 @@ public partial class BuildingsView : Node2D
         {
             case Sim.Core.AttackLanded hit when _views.TryGetValue(hit.TargetId, out var struck):
                 struck.Hit();
+                break;
+            case Sim.Core.BuildingDestroyed destroyed when _views.TryGetValue(destroyed.BuildingId, out var fallen)
+                && fallen.Visible && !fallen.Ghost && (fallen.Building.Type.IsCapital || fallen.Building.Type.IsCitadel):
+                var collapse = new FallingKeep { Position = fallen.Position };
+                collapse.Begin(fallen);
+                AddChild(collapse);
                 break;
             case Sim.Core.BuildingPlaced placed:
                 PopOrLater(placed.BuildingId, PlacedSquash);
@@ -107,6 +116,7 @@ public partial class BuildingsView : Node2D
                 _match.Selection.Clear();
         }
 
+        UpdateVillage((float)delta);
         _gone.Clear();
         foreach (var (id, view) in _views)
         {

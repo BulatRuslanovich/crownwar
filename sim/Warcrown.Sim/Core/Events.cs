@@ -11,6 +11,9 @@ public sealed record DepositExhausted(int FactionId, int DepositId) : SimEvent(F
 /// <summary>An exhausted deposit refilled; <see cref="SimEvent.FactionId"/> owns the mine on it, or -1.</summary>
 public sealed record DepositRestored(int FactionId, int DepositId) : SimEvent(FactionId);
 
+public enum OrderError { NoTroops, NoAttackers, NoTarget, NoRoute }
+public sealed record OrderRejected(int FactionId, OrderError Reason) : SimEvent(FactionId);
+
 public enum RecruitError
 {
     None,
@@ -56,6 +59,7 @@ public enum DemolishError
     Capital,
     /// <summary>A fort is held, not pulled down.</summary>
     Fort,
+    UnderAttack,
 }
 
 public enum BuildError
@@ -179,7 +183,7 @@ public sealed record MatchEnded(int WinningTeam) : SimEvent(-1);
 /// </summary>
 /// <param name="Splash">One of the units caught by a catapult's stone (the stone's own event is <see cref="SplashLanded"/>).</param>
 public sealed record AttackLanded(int FactionId, int AttackerId, int TargetId, int TargetFactionId, Vector2 Position, bool Ranged,
-    bool Splash = false) : SimEvent(FactionId);
+    bool Splash = false, bool Glanced = false) : SimEvent(FactionId);
 
 /// <summary>
 /// A catapult's stone came down at <paramref name="Position"/>, hurting enemies within <paramref name="Radius"/> tiles

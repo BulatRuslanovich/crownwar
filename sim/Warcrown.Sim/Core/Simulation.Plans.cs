@@ -31,7 +31,7 @@ public sealed partial class Simulation
         (bool Busy, float Distance) bestKey = (true, float.MaxValue);
         foreach (var unit in _units)
         {
-            if (unit.FactionId != factionId || !unit.IsAlive || unit.Type.IsSiege
+            if (unit.FactionId != factionId || !unit.ControlledBy(factionId) || !unit.IsAlive || unit.Type.IsSiege
                 || !unit.Type.IsFlying && Map.ComponentOf(Cell.FromPosition(unit.Position)) != component
                 || IsBuilder(unit.Id))
                 continue;

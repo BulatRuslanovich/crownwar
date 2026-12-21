@@ -130,7 +130,7 @@ public partial class SelectionController : Node2D
             members.UnionWith(_match.Selection.Ids);
             return;
         }
-        members.RemoveWhere(id => _match.Sim.GetUnit(id) is not { IsAlive: true } unit || unit.FactionId != _match.LocalFactionId);
+        members.RemoveWhere(id => _match.Sim.GetUnit(id) is not { IsAlive: true } unit || !unit.ControlledBy(_match.LocalFactionId));
         if (members.Count == 0)
             return;
         ulong now = Time.GetTicksMsec();
@@ -255,6 +255,7 @@ public partial class SelectionController : Node2D
 
     public override void _Process(double delta)
     {
+        RefreshOrder();
         UpdateCursor();
         if (_match.SelectedRallyBuilding() != null)
             QueueRedraw(); // the rally flag follows the selection
@@ -269,6 +270,7 @@ public partial class SelectionController : Node2D
 
     public override void _Draw()
     {
+        DrawOrder();
         // The selected castle's or barracks' rally point: a dashed line from the door and a small flag.
         if (_match.SelectedRallyBuilding() is { RallyPoint: { } rally } producer)
         {
@@ -298,7 +300,7 @@ public partial class SelectionController : Node2D
     }
 
     private IEnumerable<Unit> OwnUnits() =>
-        _match.Sim.Units.Where(u => u.FactionId == _match.LocalFactionId);
+        _match.Sim.Units.Where(u => u.ControlledBy(_match.LocalFactionId));
 
     private IEnumerable<Unit> EnemyUnits() =>
         _match.Sim.Units.Where(u => _match.Sim.AreEnemies(_match.LocalFactionId, u.FactionId) && !_match.IsHidden(u));

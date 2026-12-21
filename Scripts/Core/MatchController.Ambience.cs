@@ -26,9 +26,10 @@ public partial class MatchController
     private const float BattleHeatMax = 15f;
 
     /// <summary>The world dims to this at night (the interface, on its own layers, stays as it is).</summary>
-    private static readonly Color NightTint = new("788fd0");
+    private static readonly Color NightTint = new("667ebb");
     private static readonly Color Dawn = new("ffe1b3");
     private static readonly Color Sunset = new("ffa18a");
+    public float EveningLight { get; private set; }
     public float MorningLight { get; private set; }
     /// <summary>How quickly dusk and dawn shade the world (per second).</summary>
     private const float DuskSpeed = 1.5f;
@@ -57,10 +58,14 @@ public partial class MatchController
         float dawn = 1f - Mathf.SmoothStep(0f, 0.21f, day);
         float dusk = Mathf.SmoothStep(0.78f, 1f, day);
         float fade = Smoothing.Factor(DuskSpeed, delta);
-        NightAmount = Mathf.Lerp(NightAmount, Sim.IsNight ? 1f : 0f, fade);
+        // The last seconds of twilight and the first light of dawn straddle the gameplay transition.
+        float edge = 1f - Mathf.SmoothStep(0f, 16f, Sim.SecondsToDayNightChange);
+        float night = Sim.Rules.NightSeconds <= 0 ? 0f : Sim.IsNight ? 1f - 0.4f * edge : 0.42f * edge;
+        NightAmount = Mathf.Lerp(NightAmount, night, fade);
         MorningLight = Mathf.Lerp(MorningLight, dawn, fade);
-        var daylight = Colors.White.Lerp(Dawn, dawn).Lerp(Sunset, dusk);
-        _night.Color = _night.Color.Lerp(Sim.IsNight ? NightTint : daylight, fade);
+        EveningLight = Mathf.Lerp(EveningLight, Sim.IsNight ? 0 : dusk, fade);
+        Color daylight = Sim.IsNight ? Dawn : Colors.White.Lerp(Dawn, dawn).Lerp(Sunset, dusk);
+        _night.Color = _night.Color.Lerp(daylight.Lerp(NightTint, night), fade);
         LightBoost = new Color(1f / _night.Color.R, 1f / _night.Color.G, 1f / _night.Color.B);
         _windTime += delta;
         Wind = new Vector2(14f + 6f * MathF.Sin(_windTime / 41f), 3f + 4f * MathF.Sin(_windTime / 27f + 1f));

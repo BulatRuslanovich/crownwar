@@ -11,11 +11,15 @@
   "upkeepAllowance": 60,
   "upkeepSurchargeFrom": 25,
   "upkeepSurchargePercent": 2,
-  "mineRaidPercent": 15,
+  "mineRaidPercent": 8,
+  "mineRaidCap": 25,
+  "demolitionLockSeconds": 12,
+  "arrearsGraceSeconds": 30,
   "doctrineBarracks": 2,
   "doctrines": [
     { "id": "raid", "name": "Raid", "speed": 1.2, "health": 0.85, "damage": 0.85, "cost": 0.8, "upkeep": 0.8, "buildTime": 0.8 },
-    { "id": "fortress", "name": "Fortress", "speed": 0.85, "health": 1.3, "damage": 1.2, "cost": 1.25, "upkeep": 1.25 }
+    { "id": "fortress", "name": "Fortress", "speed": 0.85, "health": 1.3, "damage": 1.2, "cost": 1.25, "upkeep": 1.25 },
+    { "id": "crown", "name": "Crown", "upkeep": 0.9, "constructionSpeed": 1.15, "fortIncome": 1 }
   ],
   "veterancy": {
     "ranks": [
@@ -35,17 +39,17 @@
     {
       "id": "infantry", "name": "Infantry", "speed": 3.5, "radius": 0.3, "cost": 50, "buildTime": 4,
       "health": 70, "damage": 8, "attackRange": 0.25, "attackCooldown": 1.0, "sightRange": 6,
-      "upkeep": 12, "bonusAgainst": { "cavalry": 3.0 }
+      "upkeep": 12, "bonusAgainst": { "cavalry": 2.4 }
     },
     {
       "id": "archer", "name": "Archer", "speed": 3.4, "radius": 0.3, "cost": 60, "buildTime": 5,
       "health": 60, "damage": 11, "attackRange": 5, "attackCooldown": 1.4, "sightRange": 7, "projectileSpeed": 12,
-      "bonusAgainst": { "infantry": 2.5, "griffin": 1.3, "dragon": 1.3 }, "antiAir": true, "upkeep": 15, "barracksRequired": 1
+      "bonusAgainst": { "infantry": 2.0, "griffin": 1.3, "dragon": 1.3 }, "antiAir": true, "upkeep": 15, "barracksRequired": 1
     },
     {
       "id": "heavy", "name": "Heavy", "speed": 2.6, "radius": 0.36, "cost": 130, "buildTime": 7,
       "health": 280, "damage": 14, "attackRange": 0.3, "attackCooldown": 1.6, "sightRange": 6, "rangedArmor": 0.45,
-      "upkeep": 24, "bonusAgainst": { "infantry": 1.8 }, "barracksRequired": 4, "doctrine": "fortress"
+      "upkeep": 24, "bonusAgainst": { "infantry": 1.6 }, "barracksRequired": 4, "doctrine": "fortress"
     },
     {
       "id": "ram", "name": "Ram", "speed": 2.2, "radius": 0.4, "cost": 250, "buildTime": 12,
@@ -55,12 +59,12 @@
     {
       "id": "cavalry", "name": "Cavalry", "speed": 5.5, "radius": 0.38, "cost": 120, "buildTime": 7,
       "health": 150, "damage": 16, "attackRange": 0.3, "attackCooldown": 1.2, "sightRange": 8, "rangedArmor": 0.2,
-      "bonusAgainst": { "archer": 2.5, "crossbowman": 2.5 }, "upkeep": 22, "barracksRequired": 2, "doctrine": "raid"
+      "bonusAgainst": { "archer": 2.0, "crossbowman": 2.0 }, "upkeep": 22, "barracksRequired": 2, "doctrine": "raid"
     },
     {
       "id": "crossbowman", "name": "Crossbowman", "speed": 3.0, "radius": 0.3, "cost": 80, "buildTime": 6,
       "health": 75, "damage": 26, "attackRange": 6, "attackCooldown": 2.2, "sightRange": 7, "projectileSpeed": 16,
-      "armorPiercing": 0.6, "bonusAgainst": { "heavy": 3.0 }, "antiAir": true, "upkeep": 18, "barracksRequired": 2, "doctrine": "fortress"
+      "armorPiercing": 0.6, "bonusAgainst": { "heavy": 2.4 }, "antiAir": true, "upkeep": 18, "barracksRequired": 2, "doctrine": "fortress"
     },
     {
       "id": "monk", "name": "Monk", "speed": 3.2, "radius": 0.3, "cost": 80, "buildTime": 8,
@@ -71,6 +75,30 @@
       "id": "trebuchet", "name": "Trebuchet", "speed": 1.4, "radius": 0.45, "cost": 350, "buildTime": 18,
       "health": 220, "damage": 60, "attackRange": 10, "attackCooldown": 6, "sightRange": 10, "projectileSpeed": 9,
       "rangedArmor": 0.6, "armorPiercing": 1.0, "upkeep": 35, "siege": true, "buildingMultiplier": 3, "barracksRequired": 6, "doctrine": "fortress"
+    },
+    {
+      "id": "spearman", "name": "Spearman", "speed": 3.2, "radius": 0.31, "cost": 70, "buildTime": 5,
+      "health": 90, "damage": 10, "attackRange": 0.85, "attackCooldown": 1.25, "sightRange": 6,
+      "upkeep": 15, "bonusAgainst": { "cavalry": 2.7 }, "barracksRequired": 2, "doctrine": "crown"
+    },
+    {
+      "id": "standard", "name": "Standard Bearer", "speed": 3.4, "radius": 0.3, "cost": 110, "buildTime": 8,
+      "health": 95, "damage": 7, "attackRange": 0.35, "attackCooldown": 1.2, "sightRange": 7,
+      "upkeep": 18, "bannerRadius": 4.5, "barracksRequired": 3, "doctrine": "crown"
+    },
+    {
+      "id": "engineer", "name": "Engineer", "speed": 3.1, "radius": 0.3, "cost": 100, "buildTime": 8,
+      "health": 70, "damage": 0, "attackRange": 0.25, "attackCooldown": 1, "sightRange": 6,
+      "upkeep": 16, "repair": 12, "barracksRequired": 3, "doctrine": "crown"
+    },
+    {
+      "id": "guard", "name": "Royal Guard", "speed": 3.1, "radius": 0.35, "cost": 145, "buildTime": 9,
+      "health": 225, "damage": 18, "attackRange": 0.45, "attackCooldown": 1.35, "sightRange": 7, "rangedArmor": 0.35,
+      "upkeep": 26, "bonusAgainst": { "heavy": 1.4 }, "barracksRequired": 5, "doctrine": "crown"
+    },
+    {
+      "id": "caravan", "name": "Gold Caravan", "speed": 3.6, "radius": 0.38, "cost": 0, "buildTime": 0,
+      "health": 160, "damage": 0, "attackRange": 0, "attackCooldown": 1, "sightRange": 3
     },
     {
       "id": "warlord", "name": "Warlord", "speed": 2.4, "radius": 0.45, "cost": 600, "buildTime": 1,
@@ -91,7 +119,7 @@
   "buildings": [
     {
       "id": "castle", "name": "Castle", "size": 3, "cost": 0, "buildTime": 0, "health": 8000, "rangedArmor": 0.8,
-      "income": 3, "armyCap": 10, "recruits": ["infantry", "archer", "cavalry", "crossbowman", "monk", "heavy", "griffin", "ram", "trebuchet", "dragon"], "capital": true, "sight": 10,
+      "income": 3, "armyCap": 10, "recruits": ["infantry", "archer", "cavalry", "crossbowman", "monk", "heavy", "griffin", "ram", "trebuchet", "dragon", "spearman", "standard", "engineer", "guard"], "capital": true, "sight": 10,
       "attack": { "damage": 20, "range": 7, "cooldown": 1.0, "projectileSpeed": 14, "antiAir": true }
     },
     {

@@ -43,6 +43,11 @@ public sealed class LockstepHost
 
     public int NextFrameTick => _nextFrameTick;
 
+    /// <summary>Is this particular human holding up the next frame? Ignore initial ticks and bot control during rejoin.</summary>
+    public bool NeedsInput(int faction) => _nextFrameTick > _freeUntil && _humans.Contains(faction)
+        && (!_returnAt.TryGetValue(faction, out int from) || _nextFrameTick >= from)
+        && (!_inputs.TryGetValue(_nextFrameTick, out var input) || !input.ContainsKey(faction));
+
     /// <summary>
     /// Records a faction's commands for a tick. Each command is re-stamped with the sender's faction:
     /// a peer cannot order someone else's units, whatever it puts in the message.

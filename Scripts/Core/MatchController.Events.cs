@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 using Warcrown.Sim.Core;
 
@@ -42,13 +43,15 @@ public partial class MatchController
             if (e is AttackLanded hit)
                 HeatUp(hit);
             Stats.OnSimEvent(e, Sim);
-            if (Net is { LogChecksums: true } && e is PeaceOffered or PeaceRefused or PeaceMade or WarDeclared or WarBegan or DiplomacyRejected)
+            if (Net is { LogChecksums: true } && e is PeaceOffered or PeaceRefused or PeaceMade or WarDeclared or WarBegan or DiplomacyRejected or AidSent or AidRejected or CaravanEnded)
                 GD.Print($"[net] tick {Sim.Tick}: {e}"); // both copies' logs must agree on these
             _hud.OnSimEvent(e);
             _alerts.OnSimEvent(e, Sim.Tick);
             _endScreen.OnSimEvent(e);
-            if (e is FactionEliminated { FactionId: var fallen } && fallen == LocalFactionId || e is MatchEnded)
-                Fog.RevealAll(); // spectating: the rest of the match in full view
+            // While an ally can still fight, an eliminated teammate retains only the team's sight.
+            if (e is MatchEnded || e is FactionEliminated && Sim.GetFaction(LocalFactionId) is { IsEliminated: true }
+                && (Net == null || !Sim.Factions.Any(f => f.IsContender && f.Team == LocalTeam && !f.IsEliminated)))
+                Fog.RevealAll();
             if (e is MatchEnded)
                 Net?.DiscardSave(); // a finished match is not one to bring back
             if (!CanSee(e))
@@ -70,6 +73,9 @@ public partial class MatchController
         SplashLanded splash => Fog.IsVisible(splash.Position),
         ProjectileFired shot => Fog.IsVisible(shot.Position),
         UnitDied died => IsFriendly(died.FactionId) || Fog.IsVisible(died.Position),
+        UnitHealed healed => IsFriendly(healed.FactionId) || Fog.IsVisible(healed.Position),
+        BuildingPlaced placed => Sim.GetBuilding(placed.BuildingId) is { } site && !IsHidden(site),
+        BuildingUpgraded upgrade => Sim.GetBuilding(upgrade.BuildingId) is { } built && !IsHidden(built),
         UnitPromoted promoted => IsFriendly(promoted.FactionId) || Fog.IsVisible(promoted.Position),
         BuildingDestroyed destroyed => IsFriendly(destroyed.FactionId) || Fog.IsVisible(destroyed.Position),
         BuildingDemolished demolished => IsFriendly(demolished.FactionId) || Fog.IsVisible(demolished.Position),

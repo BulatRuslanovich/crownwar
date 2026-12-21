@@ -138,6 +138,13 @@ public sealed class Building : Entity
     /// <summary>Gold its owner has put into it: the price, plus every upgrade paid for (the base of loot and refunds).</summary>
     public int Invested { get; internal set; }
 
+    internal int DemolitionLockTicks { get; init; }
+    public int DemolitionTicksLeft { get; internal set; }
+
+    // An undamaged work site has only grown this much health. Do not penalise cancelling it for missing walls.
+    internal int UndamagedHealth => IsComplete ? MaxHealth : Math.Max(1, MaxHealth * StartingHealthPercent / 100
+        + (MaxHealth - MaxHealth * StartingHealthPercent / 100) * (_constructionTicks - ConstructionTicksLeft) / _constructionTicks);
+
     /// <summary>Ticks until the upgrade under way completes; 0 when none.</summary>
     public int UpgradeTicksLeft { get; private set; }
     private int _upgradeTicks;

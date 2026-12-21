@@ -45,14 +45,14 @@ public sealed record BotProfile(
 {
     public static BotProfile For(BotDifficulty difficulty) => difficulty switch
     {
-        BotDifficulty.Easy => new(ThinkInterval: 2f, AttackArmyValue: 900, CapitalAssaultValue: 2000,
-            RetreatFraction: 0.2f, BuildsTowers: false, MaxBarracks: 2, CountersComposition: false,
+        BotDifficulty.Easy => new(ThinkInterval: 3f, AttackArmyValue: 750, CapitalAssaultValue: 1600,
+            RetreatFraction: 0.2f, BuildsTowers: false, MaxBarracks: 3, CountersComposition: false,
             AttackAdvantage: 1f, MaxMines: 2, FirstMineDelay: 60f, MineInterval: 60f),
         BotDifficulty.Hard => new(ThinkInterval: 0.5f, AttackArmyValue: 700, CapitalAssaultValue: 1500,
             RetreatFraction: 0.45f, BuildsTowers: true, MaxBarracks: 7, CountersComposition: true,
             AttackAdvantage: 1.6f, MaxMines: int.MaxValue, MaxUpgrades: int.MaxValue, UpgradeAfter: 90f, ReadsDoctrine: true),
-        _ => new(ThinkInterval: 1f, AttackArmyValue: 800, CapitalAssaultValue: 1700,
-            RetreatFraction: 0.35f, BuildsTowers: true, MaxBarracks: 5, CountersComposition: false,
-            AttackAdvantage: 1.3f, MaxMines: 3, FirstMineDelay: 20f, MineInterval: 30f, MaxUpgrades: 3, UpgradeAfter: 150f, ReadsDoctrine: true),
+        _ => new(ThinkInterval: 0.75f, AttackArmyValue: 900, CapitalAssaultValue: 1500,
+            RetreatFraction: 0.35f, BuildsTowers: false, MaxBarracks: 5, CountersComposition: false,
+            AttackAdvantage: 1.4f, MaxMines: 4, FirstMineDelay: 15f, MineInterval: 25f, MaxUpgrades: 6, UpgradeAfter: 120f, ReadsDoctrine: true),
     };
 }

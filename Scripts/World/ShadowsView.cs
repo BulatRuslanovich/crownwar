@@ -52,13 +52,17 @@ public partial class ShadowsView : CanvasGroup
         // Morning: the sun in the east throws shadows west (left); evening the other way. Long when the sun is low.
         float lean = (day - 0.5f) * 1.8f;
         float length = 0.35f + 0.4f * Mathf.Abs(2f * day - 1f);
-        float alpha = sim.IsNight ? NightAlpha : DayAlpha;
+        float alpha = Mathf.Lerp(DayAlpha, NightAlpha, _match.NightAmount);
         float k = Smoothing.Factor(Follow, delta);
-        if (!sim.IsNight)
+        // Moon shadows shorten and turn towards sunrise before the day begins.
+        if (sim.IsNight)
         {
-            _lean = Mathf.Lerp(_lean, lean, k);
-            _length = Mathf.Lerp(_length, length, k);
+            float advance = 1f - Mathf.Clamp(sim.SecondsToDayNightChange / sim.Rules.NightSeconds, 0f, 1f);
+            lean = Mathf.Lerp(0.9f, -0.9f, advance);
+            length = 0.75f - 0.43f * Mathf.Sin(advance * Mathf.Pi);
         }
+        _lean = Mathf.Lerp(_lean, lean, k);
+        _length = Mathf.Lerp(_length, length, k);
         _alpha = Mathf.Lerp(_alpha, alpha, k);
     }
 

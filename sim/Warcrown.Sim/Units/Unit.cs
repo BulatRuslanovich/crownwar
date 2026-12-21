@@ -54,6 +54,14 @@ public sealed class Unit : Entity
 
     /// <summary>What kind of unit this is (its stats come from the rules).</summary>
     public UnitType Type { get; }
+    public int Cargo { get; internal set; }
+    public bool IsCaravan => Cargo > 0;
+    public int Recipient { get; internal set; } = -1;
+    internal int ShipmentEnds { get; set; }
+    public int Borrower { get; internal set; } = -1;
+    public int LoanEnds { get; internal set; }
+    public bool ControlledBy(int factionId) => !IsCaravan && (Borrower >= 0 ? Borrower : FactionId) == factionId;
+    internal int CooldownPercent { get; set; } = 100;
     public override int MaxHealth => _rank == null ? Type.MaxHealth : (int)MathF.Round(Type.MaxHealth * _rank.HealthFactor);
     public override float RangedArmor => Type.RangedArmor;
 
@@ -120,6 +128,8 @@ public sealed class Unit : Entity
 
     /// <summary>Ticks until the unit may strike again (views time the wind-up of a blow by it).</summary>
     public int AttackCooldownTicks { get; internal set; }
+    /// <summary>For animating the release, even if the banner aura or morale changes mid-swing. No gameplay effect.</summary>
+    public int LastSwingTicks { get; internal set; }
     internal int ChaseRepathTicks { get; set; }
 
     /// <summary>The target cell of the group order the unit marches under, whose route field it may reuse; null alone.</summary>

@@ -63,7 +63,7 @@ public sealed partial class BotBrain
                          && _sim.Tick - _lastBarracksTick >= BarracksIntervalSeconds * Simulation.TicksPerSecond;
         if (barracksType != null && barracks < _profile.MaxBarracks && (capped || unlockDue))
         {
-            if (gold - reserve >= barracksCost && TryPlaceNear(barracksType, capital.Position, 3, 7))
+            if (gold - reserve >= barracksCost && TryPlaceNear(barracksType, capital.Position, 3, 7, sendBuilder: barracks < 3 && !behind))
             {
                 gold -= barracksCost;
                 _lastBarracksTick = _sim.Tick;
@@ -164,12 +164,14 @@ public sealed partial class BotBrain
             return producer.Type.Recruits.Select(id => _sim.UnitTypeFor(FactionId, id)).OrderBy(t => t.BarracksRequired).First();
         // Siege engines come once there is an army to escort them: about one per five soldiers (towers do not fall
         // to swords); a monk per eight.
-        var army = _sim.Units.Where(u => u.FactionId == FactionId).ToList();
+        var army = _sim.Units.Where(u => u.ControlledBy(FactionId)).ToList();
         bool wantRam = army.Count >= SiegeFromArmy && army.Count(u => u.Type.IsSiege) * SoldiersPerRam < army.Count;
         bool wantMonk = army.Count >= MonkEvery && army.Count(u => u.Type.IsHealer) * MonkEvery < army.Count;
         int siegeKinds = Math.Max(1, options.Count(t => t.IsSiege));
         var weights = options.Select(t => t.IsSiege ? (wantRam ? 0.35f / siegeKinds : 0f)
             : t.IsHealer ? (wantMonk ? 0.15f : 0f)
+            : t.BannerRadius > 0 ? (army.Count(u => u.Type.BannerRadius > 0) * 10 < army.Count ? 0.18f : 0f)
+            : t.Repair > 0 ? (army.Any(u => u.Type.IsSiege) && army.All(u => u.Type.Repair == 0) ? 0.12f : 0f)
             : BaseWeight(t)).ToArray();
 
         if (_profile.CountersComposition)
@@ -233,9 +235,14 @@ public sealed partial class BotBrain
         var pick = open[_rng.Next(open.Count)];
         var enemies = _sim.Units.Where(u => u.FactionId >= 0 && _sim.AreEnemies(FactionId, u.FactionId)).ToList();
         if (_profile.ReadsDoctrine && enemies.Count > 0)
+        {
+            // Prefer a natural counter, but leave room for a different strategy against mixed armies.
+            var preference = pick;
             pick = open.OrderByDescending(d => _sim.Rules.Units.All.Where(t => t.Doctrine == d.Id)
-                    .Sum(t => enemies.Average(e => Bonus(t, e.Type) - 1f)))
+                    .Select(t => enemies.Average(e => Bonus(t, e.Type) - 1f)).DefaultIfEmpty().Max()
+                    + (d == preference ? 0.45f : 0f))
                 .First();
+        }
         Issue(new ChooseDoctrineCommand(FactionId, pick.Id));
     }
 

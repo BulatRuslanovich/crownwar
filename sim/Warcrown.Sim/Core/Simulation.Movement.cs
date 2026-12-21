@@ -29,7 +29,7 @@ public sealed partial class Simulation
     {
         foreach (int id in unitIds.Distinct())
         {
-            if (GetUnit(id) is { IsAlive: true } unit && unit.FactionId == factionId)
+            if (GetUnit(id) is { IsAlive: true } unit && unit.ControlledBy(factionId))
                 yield return unit;
         }
     }
@@ -57,21 +57,35 @@ public sealed partial class Simulation
             OrderGroupMove(group, component, move.Target, order);
         if (flyers.Count > 0)
             OrderAirMove(flyers, move.Target, order);
+        else if (groups.Count == 0)
+            _events.Add(new OrderRejected(move.FactionId, OrderError.NoTroops));
+        else if (groups.Values.All(group => group.TrueForAll(u => u.LastOrder == MoveOrderResult.Unreachable)))
+            _events.Add(new OrderRejected(move.FactionId, OrderError.NoRoute));
     }
 
     private void ApplyAttack(AttackCommand attack)
     {
-        // Monks do not fight: an order to attack leaves them mending.
-        attack = attack with { UnitIds = attack.UnitIds.Where(id => GetUnit(id) is not { Type.IsHealer: true }).ToArray() };
         if (GetEntity(attack.TargetId) is not { IsAlive: true } target || !AreEnemies(attack.FactionId, target.FactionId))
+        {
+            _events.Add(new OrderRejected(attack.FactionId, OrderError.NoTarget));
             return;
+        }
+        // Support units keep mending when a mixed group is ordered to strike.
+        var attackers = OwnLivingUnits(attack.FactionId, attack.UnitIds)
+            .Where(unit => !unit.Type.IsHealer && unit.Type.Repair == 0).ToList();
+        if (attackers.Count == 0)
+        {
+            _events.Add(new OrderRejected(attack.FactionId, OwnLivingUnits(attack.FactionId, attack.UnitIds).Any()
+                ? OrderError.NoAttackers : OrderError.NoTroops));
+            return;
+        }
         // A ram cannot fight soldiers, nor a swordsman a griffin: sent at one, they advance with the army and fight what
         // they can on the way.
         bool CannotStrike(Unit u) => u.Type.IsSiege && target is not Building || !Combat.CombatSystem.CanHit(u, target);
-        var escorts = OwnLivingUnits(attack.FactionId, attack.UnitIds).Where(CannotStrike).Select(u => u.Id).ToList();
+        var escorts = attackers.Where(CannotStrike).Select(u => u.Id).ToList();
         if (escorts.Count > 0)
             ApplyMove(new MoveCommand(attack.FactionId, escorts, target.Position, MoveMode.AttackMove));
-        foreach (var unit in OwnLivingUnits(attack.FactionId, attack.UnitIds))
+        foreach (var unit in attackers)
         {
             if (CannotStrike(unit))
                 continue;

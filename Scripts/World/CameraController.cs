@@ -129,7 +129,7 @@ public partial class CameraController : Camera2D
     public override void _Process(double delta)
     {
         UpdateShake(delta);
-        if (!UserControl)
+        if (!UserControl || GetViewport().GuiGetFocusOwner() is LineEdit)
         {
             ClampToBounds();
             return;

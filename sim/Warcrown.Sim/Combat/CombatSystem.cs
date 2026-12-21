@@ -60,8 +60,13 @@ internal sealed class CombatSystem
         if (unit.AttackCooldownTicks > 0)
             unit.AttackCooldownTicks--;
         unit.IsAttacking = false;
-        if (unit.Order == UnitOrder.Move)
+        if (unit.Order == UnitOrder.Move || unit.IsCaravan)
             return;
+        if (unit.Type.Repair > 0)
+        {
+            WhenIdle(unit); // repairs are automatic in a small radius, never chase a moving siege engine
+            return;
+        }
         if (unit.Type.Heal is { } heal)
         {
             UpdateHealer(unit, heal, units, tick);
@@ -253,7 +258,8 @@ internal sealed class CombatSystem
                 else
                 {
                     ApplyDamage(p.Target, p.Damage, ranged: true, p.FactionId, p.ArmorPiercing, p.SourceId);
-                    _emit(new AttackLanded(p.FactionId, p.SourceId, p.Target.Id, p.Target.FactionId, p.Position, Ranged: true));
+                    _emit(new AttackLanded(p.FactionId, p.SourceId, p.Target.Id, p.Target.FactionId, p.Position, Ranged: true,
+                        Glanced: p.Target is Unit && p.Target.RangedArmor * (1f - p.ArmorPiercing) >= 0.25f));
                 }
                 _projectiles.RemoveAt(i);
                 continue;
@@ -298,6 +304,8 @@ internal sealed class CombatSystem
         float armor = target.RangedArmor * (1f - armorPiercing);
         int dealt = ranged ? Math.Max(1, (int)MathF.Round(damage * (1f - armor))) : damage;
         target.Health -= dealt;
+        if (dealt > 0 && target is Building building && attackerFactionId != building.FactionId)
+            building.DemolitionTicksLeft = building.DemolitionLockTicks;
         if (!target.IsAlive)
         {
             target.KilledByFactionId = attackerFactionId;
@@ -357,7 +365,9 @@ internal sealed class CombatSystem
 
     private void Attack(Unit attacker, Entity target)
     {
-        attacker.AttackCooldownTicks = Ticks.AtLeastOne(attacker.Type.AttackCooldown);
+        int baseTicks = Ticks.AtLeastOne(attacker.Type.AttackCooldown);
+        attacker.AttackCooldownTicks = Math.Max(1, (baseTicks * attacker.CooldownPercent + 50) / 100);
+        attacker.LastSwingTicks = attacker.AttackCooldownTicks;
         int damage = attacker.DamageAgainst(target);
         if (attacker.Type.IsRanged)
         {

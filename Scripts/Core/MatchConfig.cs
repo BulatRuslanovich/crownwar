@@ -12,7 +12,7 @@ public enum SlotKind
 }
 
 /// <summary>One faction of the match: who controls it and which team it plays for.</summary>
-public sealed record SlotConfig(SlotKind Kind, string Name, BotDifficulty Difficulty, int Team);
+public sealed record SlotConfig(SlotKind Kind, string Name, BotDifficulty Difficulty, int Team, int Color = -1, int Position = -1);
 
 /// <summary>
 /// How a match is set up: slot i becomes faction i. <paramref name="LocalFactionId"/> is the slot this
@@ -21,7 +21,7 @@ public sealed record SlotConfig(SlotKind Kind, string Name, BotDifficulty Diffic
 /// In <see cref="MatchMode.Defense"/> all slots defend one citadel together against waves; teams are ignored.
 /// </summary>
 public sealed record MatchConfig(IReadOnlyList<SlotConfig> Slots, int? Seed, int LocalFactionId = 0, bool Showcase = false,
-    MatchMode Mode = MatchMode.Versus)
+    MatchMode Mode = MatchMode.Versus, MatchOptions Options = default)
 {
     /// <summary>Four bots fighting it out behind the main menu.</summary>
     public static MatchConfig ShowcaseMatch(int seed) => new(new[]

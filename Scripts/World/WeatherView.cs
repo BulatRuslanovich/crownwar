@@ -43,7 +43,12 @@ public partial class WeatherView : Node2D
     private float _time;
     private float _spawnDebt;
 
-    public void Initialize(MatchController match) => _match = match;
+    public void Initialize(MatchController match)
+    {
+        _match = match;
+        _units = match.GetNode<Units.UnitsView>("Actors/UnitsView");
+        _haze = match.GetNode<Buildings.BuildingsView>("Actors/BuildingsView").Halo;
+    }
 
     public override void _Process(double delta)
     {
@@ -151,6 +156,8 @@ public partial class WeatherView : Node2D
     public override void _Draw()
     {
         DrawWildlife();
+        if (_match.Camera.ZoomLevel >= 0.75f && _match.NightAmount > 0.02f)
+            DrawTorches();
         foreach (var p in _particles)
         {
             // Fade in and out at the ends of a particle's life.
@@ -175,7 +182,9 @@ public partial class WeatherView : Node2D
                     break;
                 case Kind.Firefly:
                     // Blinks on and off, glowing through the dark.
-                    float blink = Mathf.Max(0f, Mathf.Sin(p.Age * 2.4f + p.Phase));
+                    if (!_match.Fog.IsVisible(new Cell(Mathf.FloorToInt(at.X / SimConvert.TileSize), Mathf.FloorToInt(at.Y / SimConvert.TileSize))))
+                        continue;
+                    float blink = Mathf.Max(0f, Mathf.Sin(p.Age * 2.4f + p.Phase)) * _match.NightAmount;
                     var glow = _match.Lit(p.Color) with { A = blink * alpha };
                     DrawRect(new Rect2(at - new Vector2(2, 2), new Vector2(6, 6)), glow with { A = glow.A * 0.2f });
                     DrawRect(new Rect2(at - Vector2.One, new Vector2(4, 4)), glow with { A = glow.A * 0.35f });

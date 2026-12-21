@@ -70,7 +70,7 @@ public sealed partial class Simulation
         var faction = GetFaction(recruit.FactionId)!;
         faction.Treasury.TrySpend(type.Cost);
         faction.Population++;
-        int ticks = Ticks.AtLeastOne(type.BuildTime);
+        int ticks = Ticks.AtLeastOne(type.BuildTime * Options.BuildTimeScale);
         GetBuilding(recruit.BuildingId)!.Enqueue(new ProductionItem(type, ticks));
     }
 
@@ -89,7 +89,12 @@ public sealed partial class Simulation
         {
             if (!building.IsComplete)
             {
-                if (building.AdvanceConstruction())
+                bool completed = building.AdvanceConstruction();
+                if (!completed && Tick % 4 == 0 && (building.Type.Attack != null && !building.Type.IsCapital || building.Type.LightRadius > 0)
+                    && AlliedBuildersNear(building.FactionId, building.Position)
+                    && HasUnitNear(building.FactionId, building.Position, Rules.BuildRadius))
+                    completed = building.AdvanceConstruction();
+                if (completed)
                     _events.Add(new BuildingCompleted(building.FactionId, building.Id));
                 continue;
             }

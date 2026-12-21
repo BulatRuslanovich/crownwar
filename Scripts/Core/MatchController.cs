@@ -35,7 +35,14 @@ public partial class MatchController : Node2D
     public void Issue(Command command)
     {
         if (Net != null)
-            Net.QueueLocal(command);
+        {
+            if (CatchingUp || Net.IsDesynced || Sim.IsOver || IsBotControlled(LocalFactionId) && Net.IsRejoin)
+            {
+                _hud.ShowNotice(Tr("HUD_DECLINED"));
+                return;
+            }
+            Net.QueueLocal(command, Sim);
+        }
         else
             Sim.Issue(command);
     }
@@ -108,10 +115,13 @@ public partial class MatchController : Node2D
         ActualSeed = Config.Seed ?? (int)(GD.Randi() & int.MaxValue);
         // Every match is on a new map, sized and laid out for the sides at the start; the seed (the "map number" in the
         // menu) and their number reproduce it exactly, which is also how network players all get the same map.
-        var map = MapGenerator.Generate(ActualSeed, Config.Slots.Count, Config.Mode);
+        var map = MapGenerator.Generate(ActualSeed, Config.Slots.Count, Config.Mode, Config.Options.Preset);
         MapBiomes = map.Biomes;
         LocalFactionId = Config.LocalFactionId;
-        Sim = new Simulation(map, rules, new MatchSetup(Config.Slots.Count, ActualSeed, Teams: Config.Teams, Mode: Config.Mode));
+        Sim = new Simulation(map, rules, new MatchSetup(Config.Slots.Count, ActualSeed, Teams: Config.Teams, Mode: Config.Mode,
+            StartOrder: Config.Slots.All(s => s.Position >= 0 && s.Position < Config.Slots.Count)
+                ? Config.Slots.Select(s => s.Position).ToArray() : null, Options: Config.Options));
+        FactionColors.SetPlayers(Config.Slots);
         FactionColors.UseDefense(Sim.Defense?.GarrisonFactionId ?? -1, Sim.Defense?.HordeFactionId ?? -1);
         Stats = new MatchStats();
         Fog = new Visibility(Sim.Map.Width, Sim.Map.Height);
@@ -301,6 +311,8 @@ public partial class MatchController : Node2D
 
     /// <summary>A soft acknowledgement of a move order.</summary>
     public void AcknowledgeMove() => _sounds.PlayOrder();
+
+    internal void StopSounds() => _sounds.StopAll();
 
     /// <summary>The selected building, if it is ours and trains troops (so a right click sets its rally point).</summary>
     public Sim.Buildings.Building? SelectedRallyBuilding() =>

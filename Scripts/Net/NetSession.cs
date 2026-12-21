@@ -44,6 +44,7 @@ public partial class NetSession : Node
     /// <summary>Client: lockstep messages that arrived before the match (and its driver) was set up.</summary>
     private readonly List<NetMessage> _early = new();
 
+    internal bool LocalTest { get; set; }
     public bool IsHost { get; private set; }
     public bool InMatch { get; private set; }
     public int LocalPeerId => _peer?.GetUniqueId() ?? 0;
@@ -87,6 +88,7 @@ public partial class NetSession : Node
     {
         Close();
         _peer = new ENetMultiplayerPeer();
+        if (LocalTest) _peer.SetBindIP("127.0.0.1");
         var error = _peer.CreateServer(GamePort, MaxSlots - 1, ChannelCount);
         if (error != Error.Ok)
         {
@@ -96,10 +98,16 @@ public partial class NetSession : Node
         Wire();
         IsHost = true;
         _localName = Trim(playerName);
-        Slots = new List<NetSlot> { new(NetSlotKind.Human, _localName, (byte)BotDifficulty.Normal, 0, 1) };
+        MapSeed = (int)(GD.Randi() & int.MaxValue);
+        Slots = new List<NetSlot> { new(NetSlotKind.Human, _localName, (byte)BotDifficulty.Normal, 0, 1, Color: 0, Position: 0) };
         for (int i = 1; i < MaxSlots; i++)
-            Slots.Add(new NetSlot(NetSlotKind.Empty, "", (byte)BotDifficulty.Normal, (byte)i, 0));
+            Slots.Add(new NetSlot(NetSlotKind.Empty, "", (byte)BotDifficulty.Normal, (byte)i, 0, Color: (byte)i));
 
+        if (LocalTest)
+        {
+            LobbyUpdated?.Invoke();
+            return Error.Ok;
+        }
         _discovery = new LanDiscovery();
         AddChild(_discovery);
         // Announced in the lobby (free slots) and during the match (places of players who dropped out).
@@ -143,6 +151,10 @@ public partial class NetSession : Node
         _discovery?.Stop();
         _discovery?.QueueFree();
         _discovery = null;
+        ResetSocial();
+        Countdown = 0;
+        Options = default;
+        Revision = 0;
         _greeted.Clear();
         _factionOfPeer.Clear();
         _players.Clear();
@@ -200,6 +212,8 @@ public partial class NetSession : Node
             }
         }
         ReadPackets();
+        UpdateCountdown(delta);
+        UpdateLinks(delta);
     }
 
     private void ReadPackets()
@@ -219,9 +233,12 @@ public partial class NetSession : Node
                     _peer.DisconnectPeer(from); // garbage from a client: drop it
                 continue;
             }
+            // Chat and diagnostic packets can arrive while the channel carrying live inputs is stalled.
+            if (!InMatch || message is InputMessage or FrameMessage or StartMessage or CaughtUpMessage)
+                _lastPacket[from] = Time.GetTicksMsec();
             if (IsHost)
                 HandleAsHost(from, message);
-            else
+            else if (from == 1)
                 HandleAsClient(message);
         }
     }
@@ -237,7 +254,17 @@ public partial class NetSession : Node
                 AcceptHost();
                 Slots = lobby.Slots.ToList();
                 Mode = lobby.Mode;
+                MapSeed = lobby.Seed;
+                Countdown = lobby.Countdown;
+                Options = lobby.Options;
+                Revision = lobby.Revision;
                 LobbyUpdated?.Invoke();
+                break;
+            case ChatMessage chat:
+                ShowChat(chat);
+                break;
+            case LinkMessage link:
+                ReceiveLink(1, link);
                 break;
             case RejectMessage reject:
                 Fail(reject.Reason);
@@ -284,6 +311,7 @@ public partial class NetSession : Node
         // A player whose game crashed sends no goodbye: notice the silence after seconds, not ENet's default 30 s,
         // since everyone else's match stands still meanwhile.
         _peer!.GetPeer((int)id)?.SetTimeout(PeerTimeoutLimit, PeerTimeoutMinMs, PeerTimeoutMaxMs);
+        _lastPacket[(int)id] = Time.GetTicksMsec();
         if (!IsHost && id == 1 && !_helloSent)
         {
             _helloSent = true;
@@ -303,11 +331,15 @@ public partial class NetSession : Node
         }
 
         _greeted.Remove(peer);
+        _lastChat.Remove(peer);
+        _lastPacket.Remove(peer);
         if (InMatch)
         {
             if (_factionOfPeer.Remove(peer, out int faction))
             {
                 _departed.Add(faction);
+                _reportedDelay.Remove(faction);
+                _returning.Remove(faction);
                 PlayerLeftMatch?.Invoke(faction);
             }
             return;
@@ -316,7 +348,7 @@ public partial class NetSession : Node
         if (slot > 0)
         {
             Slots[slot] = new NetSlot(NetSlotKind.Empty, "", (byte)BotDifficulty.Normal, Slots[slot].Team, 0);
-            BroadcastLobby();
+            LobbyChanged();
         }
     }
 

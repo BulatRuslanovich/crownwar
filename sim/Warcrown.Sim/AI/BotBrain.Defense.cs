@@ -42,7 +42,7 @@ public sealed partial class BotBrain
         foreach (var building in _sim.Buildings)
             if (building.FactionId == FactionId)
                 _own.Add(building);
-        var army = _sim.Units.Where(u => u.FactionId == FactionId).ToList();
+        var army = _sim.Units.Where(u => u.ControlledBy(FactionId)).ToList();
         var threats = FindThreats();
         if (army.Count > 0)
         {

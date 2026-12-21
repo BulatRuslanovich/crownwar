@@ -64,6 +64,7 @@ public partial class Hud : CanvasLayer
     private Button _upgradeButton = null!;
     private ProgressBar _upgradeProgress = null!;
     private MessageFeed _messages = null!;
+    private Scoreboard _scoreboard = null!;
     private AlertIndicator _alert = null!;
     private int? _panelBuildingId;
     private Button _diplomacyButton = null!;
@@ -123,9 +124,9 @@ public partial class Hud : CanvasLayer
         AddResourceIcons();
         AddWaveCounter();
         GetNode<Minimap>("MinimapPanel/Minimap").Initialize(match);
-        var scoreboard = new Scoreboard { Name = "Scoreboard" };
-        AddChild(scoreboard);
-        scoreboard.Initialize(match);
+        _scoreboard = new Scoreboard { Name = "Scoreboard" };
+        AddChild(_scoreboard);
+        _scoreboard.Initialize(match);
         Diplomacy = new DiplomacyPanel { Name = "Diplomacy" };
         AddChild(Diplomacy);
         Diplomacy.Initialize(match, this);
@@ -134,32 +135,51 @@ public partial class Hud : CanvasLayer
         _diplomacyButton.AddThemeFontSizeOverride("font_size", 14);
         _diplomacyButton.Pressed += Diplomacy.Toggle;
         GetNode("ResourceBar/Row").AddChild(_diplomacyButton);
+        CreateNetworkHud();
         _selectionPanel = GetNode<Control>("SelectionPanel");
         _selectionTitle = GetNode<Label>("SelectionPanel/Rows/Title");
         _selectionTypes = GetNode<Container>("SelectionPanel/Rows/Types");
         _selectionHealth = GetNode<ProgressBar>("SelectionPanel/Rows/Health");
         CreateTroopStats();
         _selectionPanel.Visible = false;
-        FitBottomPanel(_buildingPanel, 0);
-        FitBottomPanel(_selectionPanel, 0);
-        FitBottomPanel(GetNode<Control>("BuildBar"), 0.5f);
-        FitBottomPanel(GetNode<Control>("MinimapPanel"), 1);
+        FitBottomPanels();
+        UiMotion.FitOverlay(GetNode<Control>("ResourceBar"), 1);
+        UiMotion.FitOverlay(_messages);
         UpdateResourceBar(0f); // filled from the start, even if the match opens paused
     }
 
-    // The three bottom panels share one row. At large UI scales keep all their buttons clickable.
-    private void FitBottomPanel(Control panel, float anchor)
+    // The doctrine chooser is wider than the ordinary castle panel. Keep all five building
+    // buttons clickable between the current selection and the minimap, even at large UI scales.
+    private void FitBottomPanels()
     {
+        var bar = GetNode<Control>("BuildBar");
+        var map = GetNode<Control>("MinimapPanel");
         void Fit()
         {
-            panel.PivotOffset = new Vector2(panel.Size.X * anchor, panel.Size.Y);
+            const float gap = 8f;
             float width = GetViewport().GetVisibleRect().Size.X;
-            panel.Scale = Vector2.One * Mathf.Min(1f, (width - 16f) / (1280f - 16f));
+            float left = _buildingPanel.Visible ? _buildingPanel.Size.X : _selectionPanel.Visible ? _selectionPanel.Size.X : 0f;
+            float scale = Mathf.Min(1f, (width - 4 * gap) / Mathf.Max(1248f, left + bar.Size.X + map.Size.X));
+            void ScalePanel(Control panel, float anchor)
+            {
+                panel.PivotOffset = new Vector2(panel.Size.X * anchor, panel.Size.Y);
+                panel.Scale = Vector2.One * scale;
+            }
+            ScalePanel(_buildingPanel, 0);
+            ScalePanel(_selectionPanel, 0);
+            ScalePanel(map, 1);
+            ScalePanel(bar, 0.5f);
+            float min = 2 * gap + (left + bar.Size.X / 2) * scale;
+            float max = width - 2 * gap - (map.Size.X + bar.Size.X / 2) * scale;
+            float centre = Mathf.Clamp(width / 2, min, Mathf.Max(min, max));
+            bar.Position = new Vector2(Mathf.Round(centre - bar.Size.X / 2), bar.Position.Y);
         }
-
-        panel.Resized += Fit;
+        foreach (var panel in new[] { _buildingPanel, _selectionPanel, bar, map })
+            panel.Resized += Fit;
+        _buildingPanel.VisibilityChanged += Fit;
+        _selectionPanel.VisibilityChanged += Fit;
         GetViewport().SizeChanged += Fit;
-        panel.TreeExiting += () => GetViewport().SizeChanged -= Fit;
+        TreeExiting += () => GetViewport().SizeChanged -= Fit;
         Fit();
     }
 
@@ -223,13 +243,7 @@ public partial class Hud : CanvasLayer
         UpdateBuildingPanel();
         _diplomacyButton.Visible = Diplomacy.HasCounterparts;
 
-        // Lockstep stall: keep the notice up for as long as we wait.
-        if (_match.CatchingUp)
-            ShowMessage(string.Format(Tr("NET_REJOINING"), _match.CatchUpProgress * 100f));
-        else if (_match.WaitingForPlayers)
-            ShowMessage(Tr("NET_WAITING"));
-
-
+        UpdateNetworkHud(delta);
     }
 
     public override void _UnhandledInput(InputEvent @event)

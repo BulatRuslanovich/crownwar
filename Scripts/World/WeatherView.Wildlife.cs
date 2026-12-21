@@ -28,6 +28,8 @@ public partial class WeatherView
             switch (map.GetTerrain(cell))
             {
                 case Terrain.Water:
+                    if (_match.NightAmount > 0.03f)
+                        DrawMoonlight(at, time, hash);
                     float t = time % 6f / 2f;
                     if (t < 1)
                     {
@@ -36,7 +38,11 @@ public partial class WeatherView
                         DrawSetTransform(Vector2.Zero);
                     }
                     break;
-                case Terrain.Forest when !_match.Sim.IsNight:
+                case Terrain.Forest when _match.Sim.IsNight:
+                    if (_match.BiomeAt(cell) != Biome.Winter && hash % 3 != 0)
+                        DrawFireflies(at, time);
+                    break;
+                case Terrain.Forest:
                     if (_match.MorningLight > 0.02f && hash % 4 == 0)
                     {
                         var end = at + new Vector2(-54 + Mathf.Sin(time * 0.45f) * 5, 88);
@@ -47,10 +53,10 @@ public partial class WeatherView
                         DrawPolygon(new[] { at + Vector2.Right * 12, at + Vector2.Right * 15, end + Vector2.Right * 42, end + Vector2.Right * 34 },
                             new[] { sun, sun, clear, clear });
                     }
-                    if (hash % 5 == 0 && time % 34f < 6)
+                    if ((hash % 5 == 0 || _match.EveningLight > 0.4f && hash % 2 == 0) && time % 34f < 6)
                     {
                         float flight = time % 34f;
-                        for (int i = 0; i < 3; i++)
+                        for (int i = 0; i < (_match.EveningLight > 0.4f ? 5 : 3); i++)
                         {
                             var bird = at + new Vector2(flight * 40 - 120 - i * 12, -flight * 9 + (i == 1 ? 7 : -i * 4));
                             float wing = Mathf.Round(3 * Mathf.Sin(time * 10 + i));

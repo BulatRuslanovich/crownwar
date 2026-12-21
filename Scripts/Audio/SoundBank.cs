@@ -6,6 +6,8 @@ namespace Warcrown.Audio;
 
 public enum Sound
 {
+    Hooves,
+    Deflection,
     SwordHit,
     ArrowShot,
     ArrowHit,
@@ -39,7 +41,7 @@ public enum Sound
 }
 
 /// <summary>Recorded effects and instrumental cues owned by one match.</summary>
-public sealed class SoundBank : IDisposable
+public sealed partial class SoundBank : IDisposable
 {
     public const string Bus = "Sounds";
 
@@ -60,7 +62,7 @@ public sealed class SoundBank : IDisposable
             };
             var takes = new AudioStreamWav[count];
             for (int i = 0; i < count; i++)
-                takes[i] = Load(Name(sound, i));
+                takes[i] = sound is Sound.Hooves or Sound.Deflection ? Percussion(sound) : Load(Name(sound, i));
             _takes.Add(sound, takes);
         }
     }

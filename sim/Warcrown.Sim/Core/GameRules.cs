@@ -25,7 +25,8 @@ public sealed class GameRules
         DefenseRules? defense = null, VeterancyRules? veterancy = null,
         int upkeepSurchargeFrom = 0, int upkeepSurchargePercent = 0, int mineRaidPercent = 0,
         IReadOnlyList<Doctrine>? doctrines = null, int doctrineBarracks = 0,
-        float nightTowerRangeFactor = 1f, FortRules? forts = null)
+        float nightTowerRangeFactor = 1f, FortRules? forts = null, int mineRaidCap = 0,
+        int demolitionLockSeconds = 0, int arrearsGraceSeconds = 0)
     {
         if (startingGold < 0)
             throw new ArgumentOutOfRangeException(nameof(startingGold));
@@ -57,6 +58,11 @@ public sealed class GameRules
         GoldCap = goldCap;
         LootPercent = lootPercent;
         MineRaidPercent = mineRaidPercent;
+        if (mineRaidCap < 0 || demolitionLockSeconds is < 0 or > 3600 || arrearsGraceSeconds is < 0 or > 3600)
+            throw new ArgumentOutOfRangeException(nameof(mineRaidCap), "Invalid raid cap or economic timer.");
+        MineRaidCap = mineRaidCap;
+        DemolitionLockSeconds = demolitionLockSeconds;
+        ArrearsGraceSeconds = arrearsGraceSeconds;
         UpkeepSurchargeFrom = upkeepSurchargeFrom;
         UpkeepSurchargePercent = upkeepSurchargePercent;
         Doctrines = doctrines ?? Array.Empty<Doctrine>();
@@ -127,7 +133,7 @@ public sealed class GameRules
         Fort = _buildingTypeOrder.SingleOrDefault(t => t.IsCapturable);
     }
 
-    public int StartingGold { get; }
+    public int StartingGold { get; private set; }
 
     /// <summary>
     /// Seconds of mining a deposit holds (its reserve is yield × this); 0 means deposits never run out.
@@ -151,6 +157,9 @@ public sealed class GameRules
 
     /// <summary>Share (percent) of what is left in a deposit that whoever destroys the enemy mine on it carries off.</summary>
     public int MineRaidPercent { get; }
+    public int MineRaidCap { get; }
+    public int DemolitionLockSeconds { get; }
+    public int ArrearsGraceSeconds { get; }
 
     /// <summary>
     /// A big army costs more to keep: past <see cref="UpkeepSurchargeFrom"/> living units, the upkeep of the whole army
@@ -171,8 +180,8 @@ public sealed class GameRules
     public int DemolishRefundPercent { get; }
 
     /// <summary>Seconds of day, then of night, repeating from the start of the match; no night if 0.</summary>
-    public float DaySeconds { get; }
-    public float NightSeconds { get; }
+    public float DaySeconds { get; private set; }
+    public float NightSeconds { get; private set; }
 
     /// <summary>At night units see this share of their sight range (buildings see as far as by day).</summary>
     public float NightSightFactor { get; }
@@ -222,6 +231,21 @@ public sealed class GameRules
             ? type
             : throw new KeyNotFoundException($"Unknown building type '{id}'.");
 
+    /// <summary>Immutable catalogs may be shared across matches. Only the match-specific scalars change.</summary>
+    internal GameRules ForMatch(MatchOptions options)
+    {
+        if (options.Preset is not (MatchPreset.Blitz or MatchPreset.Sandbox or MatchPreset.DarkAges))
+            return this;
+        var copy = (GameRules)MemberwiseClone();
+        copy.StartingGold = options.InitialGold(StartingGold);
+        if (options.Preset == MatchPreset.DarkAges)
+        {
+            copy.DaySeconds = 120f;
+            copy.NightSeconds = 300f;
+        }
+        return copy;
+    }
+
     /// <summary>
     /// Parses the rules file. Read through JsonDocument rather than reflection-based deserialization:
     /// Godot reloads game assemblies in the editor, and the reflection serializer's type caches can block
@@ -269,7 +293,10 @@ public sealed class GameRules
             root.TryGetProperty("doctrines", out var doctrines) ? doctrines.EnumerateArray().Select(ParseDoctrine).ToList() : null,
             OptionalInt(root, "doctrineBarracks"),
             OptionalSingle(dayNight, "towerRangeFactor", 1f),
-            root.TryGetProperty("forts", out var forts) ? ParseForts(forts) : null);
+            root.TryGetProperty("forts", out var forts) ? ParseForts(forts) : null,
+            OptionalInt(root, "mineRaidCap"),
+            OptionalInt(root, "demolitionLockSeconds"),
+            OptionalInt(root, "arrearsGraceSeconds"));
     }
 
     private static FortRules ParseForts(JsonElement f) => new(
@@ -286,7 +313,9 @@ public sealed class GameRules
         OptionalSingle(d, "damage", 1f),
         OptionalSingle(d, "cost", 1f),
         OptionalSingle(d, "upkeep", 1f),
-        OptionalSingle(d, "buildTime", 1f));
+        OptionalSingle(d, "buildTime", 1f),
+        OptionalSingle(d, "constructionSpeed", 1f),
+        OptionalInt(d, "fortIncome"));
 
     private static VeterancyRules ParseVeterancy(JsonElement v) => new(v.GetProperty("ranks").EnumerateArray()
         .Select(r => new VeteranRank(
@@ -344,7 +373,9 @@ public sealed class GameRules
         IsFlying: OptionalBool(u, "flying"),
         HitsAir: OptionalBool(u, "antiAir"),
         SplashRadius: OptionalSingle(u, "splash"),
-        Doctrine: u.TryGetProperty("doctrine", out var doctrine) ? doctrine.GetString() : null);
+        Doctrine: u.TryGetProperty("doctrine", out var doctrine) ? doctrine.GetString() : null,
+        BannerRadius: OptionalSingle(u, "bannerRadius"),
+        Repair: OptionalInt(u, "repair"));
 
     private static BuildingType ParseBuilding(JsonElement b)
     {

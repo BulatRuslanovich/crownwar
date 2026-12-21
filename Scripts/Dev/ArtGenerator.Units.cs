@@ -86,7 +86,7 @@ public static partial class ArtGenerator
         sheet.Clip = null;
     }
 
-    private static bool IsMachine(string kind) => kind is "ram" or "trebuchet";
+    private static bool IsMachine(string kind) => kind is "ram" or "trebuchet" or "caravan";
 
     /// <summary>
     /// How big each kind is drawn, the man-at-arms a bit over three quarters of a tile tall: crossbowmen short, archers
@@ -94,7 +94,11 @@ public static partial class ArtGenerator
     /// </summary>
     private static float SizeOf(string kind) => kind switch
     {
-        "infantry" => 0.78f,
+        "spearman" or "infantry" => 0.78f,
+        "standard" => 0.84f,
+        "engineer" => 0.82f,
+        "guard" => 0.92f,
+        "caravan" => 0.93f,
         "archer" => 0.8f,
         "crossbowman" => 0.76f,
         "monk" => 0.8f,
@@ -112,6 +116,8 @@ public static partial class ArtGenerator
         switch (kind)
         {
             case "infantry": Infantry(f, pose); break;
+            case "spearman" or "standard" or "guard" or "engineer": CrownSoldier(f, pose, kind); break;
+            case "caravan": Caravan(f, pose); break;
             case "archer": Archer(f, pose); break;
             case "heavy": Heavy(f, pose); break;
             case "ram": Ram(f, pose); break;

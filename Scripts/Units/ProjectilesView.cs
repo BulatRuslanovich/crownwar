@@ -71,8 +71,17 @@ public partial class ProjectilesView : Node2D
                 DrawFireball(lifted, target - lifted);
                 continue;
             }
-            var direction = (target - lifted).Normalized();
+            // The tangent to a shallow arc turns the arrow down towards its target at the end of flight.
+            var flight = SimConvert.ToWorld(p.Target.Position - p.Origin);
+            float rise = Mathf.Min(26, flight.Length() * 0.1f);
+            lifted.Y -= rise * 4f * progress * (1f - progress);
+            var direction = (flight + new Vector2(0, from - to - 4f * rise * (1f - 2f * progress))).Normalized();
             var tail = lifted - direction * Length;
+            if (_match.Camera.ZoomLevel > 0.5f)
+            {
+                DrawLine(tail - direction * 10, tail, _match.Lit(Fletching) with { A = 0.38f }, 1f);
+                DrawLine(tail + Vector2.Down, lifted + Vector2.Down, Shadow, 2f);
+            }
             DrawLine(tail, lifted, Shaft, 1f);
             DrawLine(tail, tail + direction * 3f, Fletching, 2f);
             DrawRect(new Rect2((lifted - Vector2.One).Round(), new Vector2(2, 2)), Head);
@@ -104,7 +113,11 @@ public partial class ProjectilesView : Node2D
     private void DrawStone(Sim.Combat.Projectile p, Vector2 ground)
     {
         float progress = Progress(p);
-        float height = Mathf.Sin(progress * Mathf.Pi) * ArcHeight + 8f;
+        bool trebuchet = _match.Sim.GetUnit(p.SourceId)?.Type.Id == "trebuchet";
+        float arc = trebuchet ? ArcHeight * 2.2f : ArcHeight;
+        float start = trebuchet ? 28f : 8f;
+        float HeightAt(float t) => Mathf.Sin(t * Mathf.Pi) * arc + Mathf.Lerp(start, 8, t);
+        float height = HeightAt(progress);
         DrawSetTransform(ground, 0f, new Vector2(1f, 0.5f));
         _match.Disc.Draw(this, Vector2.Zero, 4f, Shadow);
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
@@ -113,6 +126,16 @@ public partial class ProjectilesView : Node2D
         DrawRect(new Rect2(at + new Vector2(-2, -2), new Vector2(2, 2)), StoneLight);
         DrawRect(new Rect2(at + new Vector2(1, 1), new Vector2(2, 2)), Stone.Darkened(0.3f));
 
+        if (trebuchet && _match.Camera.ZoomLevel >= 0.75f)
+        {
+            var flight = SimConvert.ToWorld(p.Target.Position - p.Origin);
+            for (int i = 1; i <= 4; i++)
+            {
+                float q = Mathf.Max(0f, progress - i * 0.017f);
+                var trail = ground - flight * (progress - q) - Vector2.Down * HeightAt(q);
+                DrawRect(new Rect2(trail.Round(), new Vector2(3, 3)), StoneLight with { A = 0.7f - i * 0.12f });
+            }
+        }
         float night = _match.NightAmount;
         if (night <= 0.01f)
             return;
@@ -122,7 +145,7 @@ public partial class ProjectilesView : Node2D
         for (int i = 1; i <= 4; i++)
         {
             float q = Mathf.Max(0f, progress - i * 0.025f);
-            var trail = ground - direction * (progress - q) + new Vector2(0, -(Mathf.Sin(q * Mathf.Pi) * ArcHeight + 8f));
+            var trail = ground - direction * (progress - q) + new Vector2(0, -HeightAt(q));
             DrawRect(new Rect2((trail - Vector2.One * 2).Round(), new Vector2(4, 4) * (i < 3 ? 1f : 0.5f)), Lit(FireOuter, 0.8f - i * 0.15f));
         }
         _match.Disc.Draw(this, at, 6f, Lit(FireOuter, 0.85f));

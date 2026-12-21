@@ -71,10 +71,14 @@ public static class MapGenerator
 
     /// <param name="players">Sides at the start of the match (players and bots): one castle each.</param>
     /// <param name="mode">Defense lays out a citadel in the middle with the players' outposts round it.</param>
-    public static MapDefinition Generate(int seed, int players = MaxPlayers, MatchMode mode = MatchMode.Versus)
+    public static MapDefinition Generate(int seed, int players = MaxPlayers, MatchMode mode = MatchMode.Versus,
+        MatchPreset preset = MatchPreset.Classic)
     {
         // One random stream for everything, drawn in a fixed order: the same seed gives the same map on every peer.
-        var build = new Builder(SizeFor(players, mode), new Random(seed));
+        int size = SizeFor(players, mode);
+        if (preset == MatchPreset.GrandWar) size += 32;
+        if (preset == MatchPreset.Blitz) size = Math.Max(mode == MatchMode.Defense ? 112 : 80, size - 16);
+        var build = new Builder(size, new Random(seed));
         int sides = Math.Clamp(players, MinPlayers, MaxPlayers);
         build.GrowLand();
         build.SeparateBiomes();
@@ -91,7 +95,7 @@ public static class MapGenerator
         var doors = build.LayRoads(starts);
         var grid = new TileGrid(build.Width, build.Height, build.Tiles);
         var deposits = build.PlaceGold(grid, starts, home: grid.ComponentOf(doors[0]));
-        var forts = build.PlaceForts(grid, starts, deposits, home: grid.ComponentOf(doors[0]));
+        var forts = build.PlaceForts(grid, starts, deposits, grid.ComponentOf(doors[0]), preset == MatchPreset.GrandWar);
         return new MapDefinition(grid, Array.Empty<UnitSpawn>(), starts, deposits, build.Biomes, Forts: forts);
     }
 
@@ -503,7 +507,7 @@ public static class MapGenerator
         /// little off their ideal places, so it is sought from where they really are), so every side has forts as close
         /// as anyone else's. Clear of the castles and the gold, with room round it for its guard.
         /// </summary>
-        public List<Cell> PlaceForts(TileGrid grid, List<Cell> starts, List<DepositSpawn> deposits, int home)
+        public List<Cell> PlaceForts(TileGrid grid, List<Cell> starts, List<DepositSpawn> deposits, int home, bool extra)
         {
             const int margin = 3; // room for the guard round the walls
             var taken = starts.Select(s => (Anchor: new Cell(s.X - margin, s.Y - margin), Size: CastleSize + 2 * margin)).ToList();
@@ -513,16 +517,16 @@ public static class MapGenerator
                 .OrderBy(c => MathF.Atan2(c.Y - Middle.Y, c.X - Middle.X)).ToList();
             var forts = new List<Cell>();
             int gaps = castles.Count == 2 ? 2 : castles.Count;
-            for (int i = 0; i < gaps; i++)
+            for (int i = 0; i < (extra ? gaps * 2 : gaps); i++)
             {
                 var a = castles[i % castles.Count];
                 var b = castles[(i + 1) % castles.Count];
                 // Out from the middle along the line of points as far from a as from b.
                 var midway = (a + b) / 2f;
                 var across = Vector2.Normalize(new Vector2(a.Y - b.Y, b.X - a.X));
-                if (castles.Count == 2 ? i == 1 : Vector2.Dot(across, midway - Middle) < 0f)
+                if (castles.Count == 2 ? i % 2 == 1 : Vector2.Dot(across, midway - Middle) < 0f)
                     across = -across;
-                var point = midway + across * (CastleRadius * 0.95f - Vector2.Dot(midway - Middle, across));
+                var point = midway + across * (CastleRadius * (i < gaps ? 0.95f : 0.36f) - Vector2.Dot(midway - Middle, across));
                 bool Fair(Cell c)
                 {
                     var at = new Vector2(c.X + FortSize / 2f, c.Y + FortSize / 2f);

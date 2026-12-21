@@ -72,12 +72,18 @@ public sealed class GoldDeposit
         return true;
     }
 
-    /// <summary>Carries off <paramref name="percent"/> of what is left (a raid on the mine); returns the gold taken.</summary>
-    internal int Plunder(int percent)
+    internal int RaidValue(int percent, int cap)
     {
-        if (IsEndless || IsExhausted)
-            return 0;
-        int taken = Reserve * percent / 100;
+        if (IsEndless || IsExhausted) return 0;
+        int share = (int)((long)Reserve * percent / 100);
+        return cap > 0 ? Math.Min(share, cap) : share;
+    }
+
+    /// <summary>Carries off the capped share of a mine's remaining gold.</summary>
+    internal int Plunder(int percent, int cap = 0)
+    {
+        int taken = RaidValue(percent, cap);
+        if (taken == 0) return 0;
         Reserve -= taken;
         if (Reserve <= 0)
         {

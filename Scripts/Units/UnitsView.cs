@@ -23,6 +23,7 @@ public partial class UnitsView : Node2D
     private MatchController _match = null!;
     private World.EffectsView _dust = null!;
     private float _hoofTime;
+    private Audio.MatchSounds _sounds = null!;
     private OverviewBatches? _batches;
 
     /// <summary>Where flyers are drawn: y-sorted among themselves, over everything on the ground.</summary>
@@ -31,6 +32,7 @@ public partial class UnitsView : Node2D
     public void Initialize(MatchController match)
     {
         _match = match;
+        _sounds = match.GetNode<Audio.MatchSounds>("Sounds");
         _dust = match.GetNode<World.EffectsView>("GroundEffects");
         var actors = GetParent();
         Air = new Node2D { Name = "AirUnits", YSortEnabled = true };
@@ -63,6 +65,9 @@ public partial class UnitsView : Node2D
         var viewport = _match.Camera.VisibleRect;
         // Include a dragon's altitude, a promotion bounce and shadows at sunset.
         var bounds = viewport.Grow(160);
+        int horses = 0;
+        var gallop = System.Numerics.Vector2.Zero;
+        float nearest = float.MaxValue;
         _visible.Clear();
         float alpha = _match.InterpolationAlpha;
         foreach (var unit in _match.Sim.Units)
@@ -92,8 +97,17 @@ public partial class UnitsView : Node2D
             view.Selected = _match.Selection.Contains(unit.Id);
             if (!distant)
             {
-                if (stride && unit.Type.Id == "cavalry" && unit.State == UnitState.Moving)
-                    _dust.HoofDust(view.Feet);
+                if (stride && unit.Type.Id == "cavalry" && unit.State == UnitState.Moving && viewport.HasPoint(view.Feet))
+                {
+                    if (horses++ < 36)
+                        _dust.HoofDust(view.Feet);
+                    float distance = viewport.GetCenter().DistanceSquaredTo(view.Feet);
+                    if (distance < nearest)
+                    {
+                        nearest = distance;
+                        gallop = unit.Position;
+                    }
+                }
                 var cell = (Vector2I)(view.Feet / 64f);
                 _density[cell] = _density.GetValueOrDefault(cell) + 1;
             }
@@ -101,6 +115,8 @@ public partial class UnitsView : Node2D
                 CountVisible(unit.FactionId, view.Feet);
         }
 
+        if (horses > 0 && !_match.IsShowcase)
+            _sounds.Gallop(gallop, horses);
         var light = Colors.White.Lerp(_match.LightBoost, 0.68f);
         foreach (var view in _visible)
         {
@@ -115,7 +131,7 @@ public partial class UnitsView : Node2D
         _gone.Clear();
         // Units selected via hotkeys can die before the camera has ever reached them.
         foreach (int id in _match.Selection.Ids)
-            if (!_views.ContainsKey(id) && _match.Sim.GetUnit(id) == null)
+            if (_match.Sim.GetUnit(id)?.ControlledBy(_match.LocalFactionId) != true)
                 _gone.Add(id);
         foreach (var (id, view) in _views)
         {
@@ -127,7 +143,7 @@ public partial class UnitsView : Node2D
         foreach (int id in _gone)
         {
             _match.Selection.Remove(id);
-            _views.Remove(id);
+            if (_match.Sim.GetUnit(id) == null) _views.Remove(id);
         }
 
         // The routes of selected marching units follow them every frame; once none marches, one more draw clears them.

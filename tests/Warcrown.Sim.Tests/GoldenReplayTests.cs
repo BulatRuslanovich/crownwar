@@ -19,19 +19,19 @@ public class GoldenReplayTests
     /// <summary>Fingerprints at ticks 1000, 2000, ... and one more where the match ends (or at 10 minutes).</summary>
     private static readonly ulong[] Expected =
     {
-        0xD872432987C1179BUL,
-        0x8275754467FD655AUL,
-        0xF0DFCA40B18094CDUL,
-        0x1F361855940915B9UL,
-        0xBB705D242E0CA9ABUL,
-        0x308A4ECAFFF9CECFUL,
-        0xA171C7DA399AAE95UL,
-        0x300BD55384BC1BDBUL,
-        0xE2327728A9C61501UL,
-        0x3F97AE6D6324F56AUL,
-        0xA0353316142B0620UL,
-        0x551809F0B6415A68UL,
-        0x05106A4D6FF17961UL,
+        0x656E43739F86E505UL,
+        0xD9B744CD1F0110C3UL,
+        0xE6A0D13BC37CE9D5UL,
+        0xA1FF193BFC071252UL,
+        0x1A48836EFDADD5C9UL,
+        0xB1C77DD17897BE87UL,
+        0x5C0E622E699282BEUL,
+        0x206FB13F358B558CUL,
+        0x18F671AA8AAC38C3UL,
+        0x41F315362A45AA13UL,
+        0x5AE79BDFDC5A9C33UL,
+        0xE141C4EF08270A75UL,
+        0xD047591318E9A8B6UL,
     };
 
     [Test]

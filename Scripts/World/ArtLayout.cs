@@ -7,6 +7,8 @@ namespace Warcrown.World;
 public static class ArtLayout
 {
     public const int Tile = 32;
+    public const int VillageSize = 40;
+    public enum Prop { Tent, Fire, Cart, Cottage, Market, Well, Lamp, Statue, Standard, Stores, Drill, Mason, Rubble }
     public const int TerrainVariants = 4;
     public const int GroundVariants = 16;
     public const int GrassRow = 0, ForestRow = 1, MountainRow = 3, RoadRow = 4, BridgeRow = 6;
@@ -81,7 +83,8 @@ public static class ArtLayout
     public const int UnitCellWidth = 32, UnitCellHeight = 40;
     public static readonly Vector2I UnitFeet = new(16, 39);
     /// <summary>Rows of the soldiers' sheet, in order.</summary>
-    public static readonly string[] UnitKinds = { "infantry", "archer", "heavy", "ram", "cavalry", "crossbowman", "monk", "trebuchet", "griffin" };
+    public static readonly string[] UnitKinds = { "infantry", "archer", "heavy", "ram", "cavalry", "crossbowman", "monk", "trebuchet", "griffin",
+        "spearman", "standard", "engineer", "guard", "caravan" };
 
     /// <summary>Cells of the sheet of big beasts (units_big.png): 64×64, feet at (32, 62).</summary>
     public const int BigCellSize = 64;

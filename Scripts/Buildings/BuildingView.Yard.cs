@@ -32,7 +32,7 @@ public partial class BuildingView
             return map.InBounds(cell) && map.GetTerrain(cell) == Terrain.Grass;
         }
 
-        int reach = Keep ? 76 : 28;
+        int reach = Keep ? 52 + CapitalStage * 12 : 28;
         for (int y = 0; y < reach; y += 4)
         {
             float bend = Mathf.Round(9 * Mathf.Sin(y * 0.08f) * y / reach);
@@ -47,7 +47,7 @@ public partial class BuildingView
                 float variation = Mathf.Sin(17 * x + 7 * y);
                 var p = new Vector2(x, y).Round();
                 DrawRect(new Rect2(p, new Vector2(7, 5)), Soil with { A = fade * 0.54f });
-                if (Keep && y < 28)
+                if (Keep && y < 8 + 14 * (CapitalStage - 1))
                 {
                     p.X += y % 8 == 0 ? 2 : 0;
                     DrawRect(new Rect2(p, new Vector2(6, 4)), Soot with { A = fade * 0.55f });

@@ -54,6 +54,8 @@ public partial class MusicPlayer : Node
         ProcessMode = ProcessModeEnum.Always; // keeps fading while the game is paused
         _current = MakePlayer();
         _previous = MakePlayer();
+        if (DisplayServer.GetName() == "headless")
+            SetProcess(false); // no audio thread to release synchronized playback on a headless match
     }
 
     public override void _Process(double delta)

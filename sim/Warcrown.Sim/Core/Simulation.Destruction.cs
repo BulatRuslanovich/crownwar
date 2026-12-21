@@ -29,8 +29,8 @@ public sealed partial class Simulation
             || GetFaction(building.KilledByFactionId) is not { IsEliminated: false } looter)
             return;
         int amount = building.Invested * Rules.LootPercent / 100;
-        if (building.Type.IsMine && building.Deposit is { } deposit)
-            amount += deposit.Plunder(Rules.MineRaidPercent);
+        if (building.IsComplete && building.Type.IsMine && building.Deposit is { } deposit)
+            amount += deposit.Plunder(Rules.MineRaidPercent, Rules.MineRaidCap);
         if (amount <= 0)
             return;
         looter.Treasury.Add(amount);
@@ -52,7 +52,11 @@ public sealed partial class Simulation
             return DemolishError.Capital;
         if (building.Type.IsCapturable)
             return DemolishError.Fort;
-        refund = building.Invested * Rules.DemolishRefundPercent / 100 + building.Queue.Sum(item => item.Type.Cost);
+        if (building.DemolitionTicksLeft > 0)
+            return DemolishError.UnderAttack;
+        int share = building.IsComplete ? Rules.DemolishRefundPercent : 75;
+        refund = (int)((long)building.Invested * share * building.Health / (100L * building.UndamagedHealth))
+                 + building.Queue.Sum(item => item.Type.Cost);
         return DemolishError.None;
     }
 
@@ -96,6 +100,15 @@ public sealed partial class Simulation
         {
             if (faction.IsContender && !faction.IsEliminated && GetBuilding(faction.CapitalId) == null)
                 Eliminate(faction);
+        }
+
+        if (Options.Preset == MatchPreset.Siege && SiegeSecondsLeft == 0 &&
+            _factions.Any(f => f.Team == DefendingTeam && f.IsContender && !f.IsEliminated))
+        {
+            IsOver = true;
+            WinningTeam = DefendingTeam;
+            _events.Add(new MatchEnded(WinningTeam));
+            return;
         }
 
         // Counted without allocating, every tick: are there two teams at all, and how many still stand?

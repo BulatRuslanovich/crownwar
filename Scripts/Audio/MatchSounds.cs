@@ -21,6 +21,12 @@ public partial class MatchSounds : Node
     {
         [Sound.Alert] = 2.5,
         [Sound.SwordHit] = 0.09,
+        [Sound.Hooves] = 0.32,
+        [Sound.Deflection] = 0.17,
+        [Sound.StoneImpact] = 0.08,
+        [Sound.CatapultShot] = 0.09,
+        [Sound.DragonFire] = 0.15,
+        [Sound.FireBurst] = 0.1,
         [Sound.ArrowShot] = 0.14,
         [Sound.ArrowHit] = 0.1,
         [Sound.BuildingHit] = 0.12,
@@ -72,9 +78,14 @@ public partial class MatchSounds : Node
                 break;
             case AttackLanded { Splash: true }:
                 break; // the stone's own thud covers everyone it hit
+            case AttackLanded { Glanced: true } glanced:
+                PlayAt(Sound.Deflection, glanced.Position, -10f);
+                break;
             case AttackLanded hit:
                 bool building = _match.Sim.GetBuilding(hit.TargetId) != null;
-                PlayAt(building ? Sound.BuildingHit : hit.Ranged ? Sound.ArrowHit : Sound.SwordHit, hit.Position, -6f);
+                bool ram = !hit.Ranged && _match.Sim.GetUnit(hit.AttackerId)?.Type.Id == "ram";
+                PlayAt(ram || building ? Sound.BuildingHit : hit.Ranged ? Sound.ArrowHit : Sound.SwordHit, hit.Position,
+                    ram ? -2 : -6, pitch: ram ? 0.78f : 1f);
                 break;
             case ProjectileFired { Fire: true } breath:
                 PlayAt(Sound.DragonFire, breath.Position, -3f);
@@ -112,6 +123,8 @@ public partial class MatchSounds : Node
             case FortCaptured lost when lost.FromFactionId == player:
                 PlayAt(Sound.BuildingDestroyed, lost.Position, -2f, margin: 600f);
                 break;
+            case OrderRejected order when order.FactionId == player:
+            case AidRejected aid when aid.FactionId == player:
             case RecruitRejected rejected when rejected.FactionId == player:
             case BuildRejected built when built.FactionId == player:
             case UpgradeRejected upgrade when upgrade.FactionId == player:
@@ -160,7 +173,9 @@ public partial class MatchSounds : Node
     public void PlayOrder() => PlayUi(Sound.Order, -16f);
 
     /// <summary>Stops playback and releases the recordings when the match goes away.</summary>
-    public override void _ExitTree()
+    public override void _ExitTree() => StopAll();
+
+    public void StopAll()
     {
         foreach (var voice in _world)
         {
@@ -176,7 +191,10 @@ public partial class MatchSounds : Node
         _bank = null;
     }
 
-    private void PlayAt(Sound sound, SimVector2 simPosition, float volumeDb, float margin = AudibleMargin)
+    public void Gallop(SimVector2 position, int horses) =>
+        PlayAt(Sound.Hooves, position, Mathf.Min(-9f, -16f + horses), pitch: 0.97f + 0.04f * Mathf.Sin(_match.Sim.Tick));
+
+    private void PlayAt(Sound sound, SimVector2 simPosition, float volumeDb, float margin = AudibleMargin, float pitch = 1f)
     {
         var position = SimConvert.ToWorld(simPosition);
         if (_bank == null || !IsNearScreen(position, margin) || !Throttle(sound))
@@ -185,6 +203,7 @@ public partial class MatchSounds : Node
         _nextVoice = (_nextVoice + 1) % _world.Count;
         voice.Stream = _bank.Next(sound);
         voice.GlobalPosition = position;
+        voice.PitchScale = pitch;
         voice.VolumeDb = volumeDb;
         voice.Play();
     }

@@ -17,6 +17,10 @@ public partial class EffectsView : Node2D
 {
     private enum Kind
     {
+        Clash,
+        Ricochet,
+        Banner,
+        DragonFall,
         Spark,
         Slash,
         Arrow,
@@ -125,7 +129,14 @@ public partial class EffectsView : Node2D
                 var hero = SimConvert.ToWorld(promoted.Position) - new Vector2(0, Lift(promoted.UnitId));
                 Add(Kind.Sparkle, hero + new Vector2(0, -16), 0.8f, 16f, SparkleColor);
                 if (promoted.FactionId == _match.LocalFactionId && _match.Camera.ZoomLevel > 0.5f)
-                    AddText(hero + new Vector2(0, -44), Tr(HudText.RankKey(promoted.Rank)), UiPalette.Gold);
+                {
+                    var position = hero + new Vector2(0, -44);
+                    string rank = Tr(HudText.RankKey(promoted.Rank));
+                    // A volley can promote a whole line at once. Keep the flash on every soldier and one label nearby.
+                    if (!_effects.Exists(e => e.Kind == Kind.Text && e.Text == rank && e.Age < 0.8f &&
+                                              e.Position.DistanceSquaredTo(position) < 100f * 100f))
+                        AddText(position, rank, UiPalette.Gold);
+                }
                 break;
             case UnitHealed healed when !Ground && healed.Amount > 0:
                 Add(Kind.Heal, SimConvert.ToWorld(healed.Position) + new Vector2(0, -16 - Lift(healed.TargetId)), 0.9f, 1f, HealColor);
@@ -133,6 +144,10 @@ public partial class EffectsView : Node2D
             case SplashLanded splash when Ground:
                 Add(Kind.Crater, SimConvert.ToWorld(splash.Position), CraterSeconds, splash.Radius * SimConvert.TileSize * 0.55f,
                     splash.Fire ? ScorchColor : CraterColor);
+                break;
+            case FortCaptured fort when !Ground:
+                Add(Kind.Banner, SimConvert.ToWorld(fort.Position) + Vector2.Up * 76f, 1.35f,
+                    fort.FromFactionId, FactionColors.Get(fort.FactionId));
                 break;
             case AttackLanded { Ranged: true, Splash: false } shot when Ground && _effects.Count < 240:
                 var cell = Sim.World.Cell.FromPosition(shot.Position);
@@ -142,14 +157,30 @@ public partial class EffectsView : Node2D
             case AttackLanded hit when !Ground && !hit.Splash: // a stone's victims share its one impact cloud
                 bool building = _match.Sim.GetBuilding(hit.TargetId) != null;
                 var at = SimConvert.ToWorld(hit.Position) + new Vector2(0, (building ? -16 : -12) - Lift(hit.TargetId));
+                if (!_match.Camera.VisibleRect.Grow(100).HasPoint(at))
+                    break;
+                if (hit.Glanced)
+                    Add(Kind.Ricochet, at, 0.32f, 1, new Color("bde6ff"));
+                if (!hit.Ranged && !building)
+                    ClashAt(at);
+                if (!hit.Ranged && _match.Sim.GetUnit(hit.AttackerId) is { Type.Id: "ram" } ram)
+                {
+                    var from = SimConvert.ToWorld(ram.Position);
+                    var splinters = from + (at - from).Normalized() * 17f + Vector2.Up * 9f;
+                    Add(Kind.Chunks, splinters, 0.88f, 0.65f, WoodChip);
+                    Add(Kind.Impact, from, 0.35f, 14f, DustColor);
+                }
                 Add(building || hit.Ranged ? Kind.Dust : Kind.Spark, at, building ? 0.35f : 0.18f, building ? 12f : 6f, DustColor);
                 if (!hit.Ranged && _match.Camera.ZoomLevel >= 0.75f &&
-                    _match.Sim.GetUnit(hit.AttackerId) is { Type.Id: "infantry" or "heavy" or "warlord" } attacker)
+                    _match.Sim.GetUnit(hit.AttackerId) is { Type.Id: "infantry" or "heavy" or "guard" or "engineer" or "warlord" } attacker)
                 {
                     var origin = SimConvert.ToWorld(attacker.Position) + Vector2.Up * 14;
                     Add(Kind.Slash, origin, 0.18f, (at - origin).Angle(), new Color("d9edea"));
                 }
                 Add(Kind.Debris, at, 0.75f, building ? 1.2f : 1f, DebrisColor(hit.TargetId, building));
+                break;
+            case UnitDied { UnitTypeId: "dragon" } dragon when !Ground:
+                Add(Kind.DragonFall, SimConvert.ToWorld(dragon.Position), 1.32f, 34f, FireColor);
                 break;
             case UnitDied died when !Ground:
                 Add(Kind.Puff, SimConvert.ToWorld(died.Position) + new Vector2(0, -10 - ArtLayout.FlightAltitude(died.UnitTypeId)), 0.6f, 12f,
@@ -265,6 +296,10 @@ public partial class EffectsView : Node2D
             var rng = new EffectRandom(e.Seed);
             switch (e.Kind)
             {
+                case Kind.Clash:
+                case Kind.Ricochet: DrawMetal(e, t, rng); break;
+                case Kind.Banner: DrawBanner(e, t); break;
+                case Kind.DragonFall: DrawDragonFall(e, rng); break;
                 case Kind.Spark: DrawSpark(e, t, rng); break;
                 case Kind.Slash:
                     float angle = e.Size + t * 1.65f;
@@ -559,6 +594,10 @@ public partial class EffectsView : Node2D
 
     private void Add(Kind kind, Vector2 position, float duration, float size, Color color)
     {
+        // Preserve orders and major events even while a large volley fills the transient effects budget.
+        if (_effects.Count >= 360 && (kind is Kind.Hoof or Kind.Arrow or Kind.Debris or Kind.Dust or Kind.Slash
+            or Kind.Spark or Kind.Ricochet or Kind.Heal or Kind.Puff))
+            return;
         if (kind is Kind.Flames or Kind.Flash)
         {
             // Keep the separate impact rings. Only merge the bright centres of coincident hits.

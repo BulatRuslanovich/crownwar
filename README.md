@@ -35,11 +35,35 @@ If you have the Windows ZIP, extract the entire archive and run **Warcrown.exe**
 3. Build barracks with **B**. Send infantry against cavalry, keep archers behind them, and use crossbowmen against heavy infantry.
 4. Scout the route to an enemy castle before sending in siege engines. Keep a few archers at home to intercept flying units.
 
+### Growing your kingdom
+
+Finished barracks and money invested in buildings turn a wooden outpost into a stone keep and then a royal castle. Houses, market stalls, workers and lights follow that growth. The village is decorative. Soldiers can cross it, and you can build over it.
+
+After two barracks, choose a doctrine in the castle. **Raid** favours speed and cheap recruits, **Fortress** favours heavy troops and siege warfare, and **Crown** builds 15% faster, cuts new recruits’ upkeep by 10% and adds one gold per second per fort. Crown unlocks spearmen, standard bearers, engineers and royal guards.
+
+- An enemy hit blocks demolition for 12 seconds. An undamaged site refunds 75% when cancelled, a completed building 30%. Damage reduces the refund.
+- Razing an enemy building pays 30% of its investment. A finished mine also gives up 8% of its remaining deposit, capped at 25 gold.
+- With an empty treasury and a deficit, the time between attacks grows by 5%, 10% and 15% after 30, 60 and 120 seconds. Restore income or get gold from a teammate to recover morale at twice the rate.
+
 ## LAN multiplayer
 
 Open **Network game → Host a game**. Other players on the same network can select the lobby or enter the host's IP address and click **Join**.
 
-In **Battle**, assign teams and fill empty seats with bots. **Defense** is cooperative and uses human players only.
+In **Battle**, assign teams and fill empty seats with bots. **Defense** is cooperative and uses human players only. Chat, pick a colour and check the map. The host can swap starts or hide them for a random draw. A majority of human players can vote for a new map. Everyone must mark themselves ready before the host starts a three-second countdown. Changing the setup clears ready checks.
+
+| Preset | Rules |
+| --- | --- |
+| Classic | Standard match settings |
+| Blitz | Smaller map, 300 extra gold and 30% less time to build and train |
+| Great War | Larger map, 20 extra army slots per player and more fort sites in Battle |
+| Dark Ages | Two minutes of daylight, five minutes of night |
+| Battle Royale | Every player for themselves, no treaties. Battle only |
+| Siege | Two teams. The host’s castles have double health and must hold for 15 minutes. Attackers start with 400 extra gold. Battle only |
+| Sandbox | Set starting gold, extra army slots and upkeep for everyone |
+
+**Team play.** Press **P** and choose a teammate. Send 50–1,000 gold instantly for a 10% fee, or ship the full amount by caravan. Enemies can intercept it and take half. You can also request gold, send selected troops to defend an ally or lend control for 90 seconds. Their owner still pays upkeep and can recall them early. Towers and catapults can be placed near allied soldiers. With both armies nearby these defences go up 25% faster.
+
+**On a slow connection**, a dashed route, translucent formations, target markers, construction sites and queued recruits show pending orders. Reserved gold is marked next to the treasury until the simulation resolves each order. Hold **Tab** to see ping, jitter, input delay and reconnection status.
 
 Use **Refresh** to query nearby hosts and the last eight successfully joined IPv4 addresses. **Recent** fills the address field for manual connections, including VPNs that block broadcast. The list shows mode, human seats, bots and approximate query latency. A missing ping means the query got no reply. Direct joining may still work.
 
@@ -62,6 +86,8 @@ After a disconnect during play, the client tries to return to the same match up 
 | Upgrade or demolish | **U** or **Delete** with a building selected |
 | Pan and zoom | **WASD**, arrow keys or middle-mouse drag · Scroll to zoom |
 | Jump to an attack | **Space** |
+| Chat | **Enter** for everyone · **Shift + Enter** for teammates · **Esc** to close |
+| Diplomacy and allied support | **P** |
 | Show standings or pause | Hold **Tab** for standings · **Esc** to pause |
 
 ## Build from source

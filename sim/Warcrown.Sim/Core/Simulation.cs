@@ -36,6 +36,13 @@ public sealed partial class Simulation
 
     public Simulation(MapDefinition map, GameRules rules, MatchSetup setup)
     {
+        Options = setup.Options;
+        if (!Options.AllowedIn(setup.Mode)) throw new ArgumentException("Invalid match options.");
+        if (Options.Preset == MatchPreset.Siege &&
+            Enumerable.Range(0, setup.FactionCount).Select(setup.TeamOf).Distinct().Count() != 2)
+            throw new ArgumentException("Siege requires two teams.");
+        rules = rules.ForMatch(Options);
+        DefendingTeam = setup.TeamOf(0);
         Map = map.Grid;
         Rules = rules;
         _pathfinder = new Pathfinder(Map);
@@ -76,6 +83,9 @@ public sealed partial class Simulation
         UpdateEconomy(payIncome: false);
     }
 
+    public MatchOptions Options { get; }
+    public int DefendingTeam { get; }
+    public int SiegeSecondsLeft => Math.Max(0, MatchOptions.SiegeSeconds - Tick / TicksPerSecond);
     public TileGrid Map { get; }
     public GameRules Rules { get; }
     public int Tick { get; private set; }
@@ -127,9 +137,13 @@ public sealed partial class Simulation
         if (IsOver)
             return;
         Tick++;
+        foreach (var building in _buildings)
+            if (building.DemolitionTicksLeft > 0)
+                building.DemolitionTicksLeft--;
         foreach (var unit in _units)
             unit.PreviousPosition = unit.Position;
 
+        UpdateLoans();
         while (_pending.TryDequeue(out var command))
             Apply(command);
         UpdateDiplomacy();
@@ -138,6 +152,7 @@ public sealed partial class Simulation
         UpdateEconomy(payIncome: true);
         AdvanceConstructionAndTraining();
         UpdateDefense();
+        UpdateArmySupport();
 
         foreach (var unit in _units)
             _combat.UpdateBehaviour(unit, _units, _buildings, Tick);
@@ -157,6 +172,7 @@ public sealed partial class Simulation
         }
         UpdatePlans();
 
+        UpdateShipments();
         RemoveDeadUnits();
         RemoveDestroyedBuildings();
         CheckEliminations();
@@ -179,7 +195,7 @@ public sealed partial class Simulation
     {
         if (GetFaction(command.FactionId) is { IsEliminated: true })
             return; // the eliminated no longer give orders
-        if (Defense != null && command is ProposePeaceCommand or AnswerPeaceCommand or DeclareWarCommand)
+        if ((Defense != null || !Options.Diplomacy) && command is ProposePeaceCommand or AnswerPeaceCommand or DeclareWarCommand)
         {
             // One team against the horde: there is nobody to make peace or war with.
             int other = command switch
@@ -195,6 +211,9 @@ public sealed partial class Simulation
         }
         switch (command)
         {
+            case AidCommand aid:
+                ApplyAid(aid);
+                break;
             case MoveCommand move:
                 ApplyMove(move);
                 break;
