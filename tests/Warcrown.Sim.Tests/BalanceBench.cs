@@ -93,6 +93,69 @@ public class BalanceBench
     }
 
     [Test]
+    public void MixedArmies()
+    {
+        var rules = Rules();
+        const int budget = 1500;
+        var rosters = new (string Doctrine, (string Type, int Count)[] Army)[]
+        {
+            ("crown", new[] { ("infantry", 18), ("archer", 10) }),
+            ("crown", new[] { ("spearman", 12), ("archer", 11) }),
+            ("crown", new[] { ("guard", 9), ("standard", 1), ("archer", 1) }),
+            ("fortress", new[] { ("heavy", 6), ("crossbowman", 5) }),
+            ("raid", new[] { ("cavalry", 10), ("griffin", 4) }),
+            ("crown", new[] { ("infantry", 16), ("archer", 9), ("monk", 2) })
+        };
+        foreach (var (doctrine, army) in rosters)
+        {
+            int cost = army.Sum(p => rules.FindDoctrine(doctrine)!.Apply(rules.Units.Get(p.Type)).Cost * p.Count);
+            Assert.That(cost, Is.InRange(1450, budget));
+            TestContext.Out.WriteLine($"ROSTER {doctrine} {cost} {string.Join(", ", army)}");
+        }
+        for (int i = 0; i < rosters.Length; i++)
+        for (int j = i + 1; j < rosters.Length; j++)
+        {
+            var a = rosters[i];
+            var b = rosters[j];
+            var left = Fight(rules, a.Army, b.Army, budget, a.Doctrine, b.Doctrine);
+            var right = Fight(rules, b.Army, a.Army, budget, b.Doctrine, a.Doctrine);
+            TestContext.Out.WriteLine($"MIX {i + 1}/{j + 1} {left.Score:F3}/{-right.Score:F3} seconds={left.Seconds}/{right.Seconds}");
+        }
+    }
+
+    [Test]
+    public void SiegeEscort()
+    {
+        var rules = Rules();
+        foreach (bool staged in new[] { false, true })
+        foreach (bool repair in new[] { false, true })
+        {
+            var map = TestMaps.Parse(TestMaps.Field(48, 24), "start 34 11") with
+            {
+                UnitSpawns = new[] { new UnitSpawn("ram", 1, default, 0) }
+            };
+            var sim = new Simulation(map, rules, new MatchSetup(1, ShuffleStarts: false));
+            sim.GetFaction(1)!.Doctrine = "crown";
+            var castle = TestSim.CapitalOf(sim, 0);
+            // Both contingents cost 850. Compare a long approach with deployment at the walls.
+            int x = staged ? 33 : 10;
+            int[] rams = Enumerable.Range(0, 3).Select(i =>
+                sim.SpawnUnit("ram", 1, new Vector2(x, 11 + i)).Id).ToArray();
+            int[] escort = Enumerable.Range(0, repair ? 1 : 2).Select(i =>
+                sim.SpawnUnit(repair ? "engineer" : "infantry", 1, new Vector2(x - 1, 12 + i)).Id).ToArray();
+            sim.Issue(new AttackCommand(1, rams, castle.Id));
+            sim.Issue(new MoveCommand(1, escort, new Vector2(33, 12), MoveMode.AttackMove));
+            int healed = 0;
+            while (sim.Tick < 180 * Simulation.TicksPerSecond && castle.IsAlive && sim.Units.Any(u => u.FactionId == 1))
+            {
+                sim.Step();
+                healed += sim.TakeEvents().OfType<UnitHealed>().Count(e => e.FactionId == 1);
+            }
+            TestContext.Out.WriteLine($"ESCORT staged={staged} repair={repair} heals={healed} damage={castle.MaxHealth - castle.Health}");
+        }
+    }
+
+    [Test]
     public void DragonApproach()
     {
         var rules = Rules();
