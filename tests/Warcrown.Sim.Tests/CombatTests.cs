@@ -118,6 +118,7 @@ public class CombatTests
 
         Assert.That(events.OfType<ProjectileFired>().First().FactionId, Is.EqualTo(0));
         var arrow = events.OfType<AttackLanded>().First(e => e.Ranged);
+        Assert.That(arrow, Is.Not.TypeOf<StoneLanded>());
         Assert.That((arrow.AttackerId, arrow.TargetId, arrow.TargetFactionId), Is.EqualTo((archer.Id, dummy.Id, 1)));
         var blow = events.OfType<AttackLanded>().First(e => !e.Ranged);
         Assert.That((blow.AttackerId, blow.TargetId), Is.EqualTo((soldier.Id, other.Id)));

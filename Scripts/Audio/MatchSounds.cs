@@ -78,6 +78,9 @@ public partial class MatchSounds : Node
                 break;
             case AttackLanded { Splash: true }:
                 break; // the stone's own thud covers everyone it hit
+            case StoneLanded stoneHit:
+                PlayAt(Sound.StoneImpact, stoneHit.Position, -3f);
+                break;
             case AttackLanded { Glanced: true } glanced:
                 PlayAt(Sound.Deflection, glanced.Position, -10f);
                 break;

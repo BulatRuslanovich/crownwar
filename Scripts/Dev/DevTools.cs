@@ -25,6 +25,7 @@ namespace Warcrown.Dev;
 ///   --demo-army=&lt;n&gt;          stress test: n player units and n enemy units (every kind) clash on screen
 ///   --demo-march=&lt;n&gt;         send n friendly units across the screen without an opposing army
 ///   --demo-kingdom=&lt;1-3&gt; build a settlement through ordinary commands before the first frame
+///   --demo-siege              enemy trebuchets fire a volley at the player's barracks
 ///   --demo-night             advance to the first night
 ///   --demo-sunset            advance to dusk
 ///   --demo-lineup            line up troops in front of the castle for art comparisons
@@ -90,6 +91,8 @@ public static class DevTools
             match.Sim.GetFaction(match.LocalFactionId)!.Treasury.Add(int.Parse(gold, CultureInfo.InvariantCulture));
         if (Arg(args, "--demo-kingdom") is { } stage)
             DemoKingdom(match, int.Parse(stage, CultureInfo.InvariantCulture));
+        else if (Has(args, "--demo-siege"))
+            DemoKingdom(match, 2);
         if (args.Contains("--demo-night") || args.Contains("--demo-sunset"))
         {
             var sim = match.Sim;
@@ -106,6 +109,8 @@ public static class DevTools
         }
         if (args.Contains("--demo-build"))
             DemoBuild(match);
+        if (Has(args, "--demo-siege"))
+            DemoSiege(match);
         if (args.Contains("--demo-far-build"))
             DemoFarBuild(match);
         if (Arg(args, "--demo-recruit") is { } recruit)
@@ -188,6 +193,22 @@ public static class DevTools
 
     private static Building PlayerCapital(MatchController match) =>
         match.Sim.GetBuilding(match.Sim.GetFaction(match.LocalFactionId)!.CapitalId)!;
+
+    private static void DemoSiege(MatchController match)
+    {
+        var sim = match.Sim;
+        var target = sim.Buildings.FirstOrDefault(b => b.FactionId == match.LocalFactionId && b.Type.Id == "barracks");
+        var enemy = sim.Factions.FirstOrDefault(f => sim.AreEnemies(match.LocalFactionId, f.Id));
+        if (target == null || enemy == null)
+            return;
+        var origin = Cell.FromPosition(target.Position - new SimVector2(6, 0));
+        if (sim.Map.FindNearestInComponent(origin, TileGrid.AnyComponent, 8) is not { } site)
+            return;
+        var guns = Sim.Units.Formation.ComputeSlots(sim.Map, site.Center, 4, 0.6f)
+            .Select(p => sim.SpawnUnit("trebuchet", enemy.Id, p).Id).ToArray();
+        match.Issue(new AttackCommand(enemy.Id, guns, target.Id));
+        match.Camera.CenterOn(SimConvert.ToWorld((target.Position + site.Center) / 2));
+    }
 
     private static void DemoKingdom(MatchController match, int stage)
     {

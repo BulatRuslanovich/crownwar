@@ -258,8 +258,11 @@ internal sealed class CombatSystem
                 else
                 {
                     ApplyDamage(p.Target, p.Damage, ranged: true, p.FactionId, p.ArmorPiercing, p.SourceId);
-                    _emit(new AttackLanded(p.FactionId, p.SourceId, p.Target.Id, p.Target.FactionId, p.Position, Ranged: true,
-                        Glanced: p.Target is Unit && p.Target.RangedArmor * (1f - p.ArmorPiercing) >= 0.25f));
+                    if (p.IsStone)
+                        _emit(new StoneLanded(p.FactionId, p.SourceId, p.Target.Id, p.Target.FactionId, p.Position));
+                    else
+                        _emit(new AttackLanded(p.FactionId, p.SourceId, p.Target.Id, p.Target.FactionId, p.Position, Ranged: true,
+                            Glanced: p.Target is Unit && p.Target.RangedArmor * (1f - p.ArmorPiercing) >= 0.25f));
                 }
                 _projectiles.RemoveAt(i);
                 continue;
@@ -281,7 +284,7 @@ internal sealed class CombatSystem
         if (p.IsFire && p.Target is Building building)
         {
             ApplyDamage(building, p.Damage, ranged: true, p.FactionId, p.ArmorPiercing, p.SourceId);
-            _emit(new AttackLanded(p.FactionId, p.SourceId, building.Id, building.FactionId, impact, Ranged: true));
+            _emit(new AttackLanded(p.FactionId, p.SourceId, building.Id, building.FactionId, impact, Ranged: true, Splash: true));
         }
         foreach (var unit in units)
         {

@@ -178,12 +178,16 @@ public sealed record WaveCleared(int Wave, int Reward) : SimEvent(-1);
 public sealed record MatchEnded(int WinningTeam) : SimEvent(-1);
 
 /// <summary>
-/// A hit was applied (melee blow or arrow impact). Purely informational, for sounds and effects:
+/// A hit was applied. Purely informational, for sounds and effects:
 /// the damage is already done. <see cref="SimEvent.FactionId"/> is the attacker's faction.
 /// </summary>
-/// <param name="Splash">One of the units caught by a catapult's stone (the stone's own event is <see cref="SplashLanded"/>).</param>
-public sealed record AttackLanded(int FactionId, int AttackerId, int TargetId, int TargetFactionId, Vector2 Position, bool Ranged,
+/// <param name="Splash">The impact already has a shared <see cref="SplashLanded"/> effect.</param>
+public record AttackLanded(int FactionId, int AttackerId, int TargetId, int TargetFactionId, Vector2 Position, bool Ranged,
     bool Splash = false, bool Glanced = false) : SimEvent(FactionId);
+
+/// <summary>A trebuchet stone hit a single target. The launcher can be gone by the time the stone lands.</summary>
+public sealed record StoneLanded(int FactionId, int AttackerId, int TargetId, int TargetFactionId, Vector2 Position)
+    : AttackLanded(FactionId, AttackerId, TargetId, TargetFactionId, Position, Ranged: true);
 
 /// <summary>
 /// A catapult's stone came down at <paramref name="Position"/>, hurting enemies within <paramref name="Radius"/> tiles

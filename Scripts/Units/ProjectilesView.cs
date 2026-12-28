@@ -52,16 +52,18 @@ public partial class ProjectilesView : Node2D
         {
             if (!_match.Fog.IsVisible(p.Position))
                 continue;
-            var position = SimConvert.ToWorld(System.Numerics.Vector2.Lerp(p.PreviousPosition, p.Position, alpha));
+            var interpolated = System.Numerics.Vector2.Lerp(p.PreviousPosition, p.Position, alpha);
+            var position = SimConvert.ToWorld(interpolated);
             if (!bounds.HasPoint(position))
                 continue;
+            // Sample height and pitch at the same instant as horizontal motion, including between ticks.
+            float progress = Progress(p, interpolated);
             if (p.IsStone)
             {
-                DrawStone(p, position);
+                DrawStone(p, position, progress);
                 continue;
             }
             // From the shooter's height to the target's: a flyer is hit up where it flies, a dragon breathes from on high.
-            float progress = Progress(p);
             float from = ChestHeight + ArtLayout.FlightAltitude(_match.Sim.GetUnit(p.SourceId)?.Type.Id);
             float to = ChestHeight + ArtLayout.FlightAltitude((p.Target as Sim.Units.Unit)?.Type.Id);
             var lifted = position + new Vector2(0, -Mathf.Lerp(from, to, progress));
@@ -79,7 +81,11 @@ public partial class ProjectilesView : Node2D
             var tail = lifted - direction * Length;
             if (_match.Camera.ZoomLevel > 0.5f)
             {
-                DrawLine(tail - direction * 10, tail, _match.Lit(Fletching) with { A = 0.38f }, 1f);
+                var trail = _match.Lit(Fletching);
+                float streak = Mathf.Min(18, progress * flight.Length());
+                var middle = tail - direction * (streak * 0.5f);
+                DrawLine(tail - direction * streak, middle, trail with { A = 0.18f }, 1f);
+                DrawLine(middle, tail, trail with { A = 0.52f }, 1f);
                 DrawLine(tail + Vector2.Down, lifted + Vector2.Down, Shadow, 2f);
             }
             DrawLine(tail, lifted, Shaft, 1f);
@@ -89,10 +95,10 @@ public partial class ProjectilesView : Node2D
     }
 
     /// <summary>How much of its way a missile has flown (0 at the shooter, 1 at the target).</summary>
-    private static float Progress(Sim.Combat.Projectile p)
+    private static float Progress(Sim.Combat.Projectile p, System.Numerics.Vector2 position)
     {
         float total = System.Numerics.Vector2.Distance(p.Origin, p.Target.Position);
-        float left = System.Numerics.Vector2.Distance(p.Position, p.Target.Position);
+        float left = System.Numerics.Vector2.Distance(position, p.Target.Position);
         return total > 0.01f ? Mathf.Clamp(1f - left / total, 0f, 1f) : 1f;
     }
 
@@ -110,9 +116,8 @@ public partial class ProjectilesView : Node2D
         _match.Disc.Draw(this, at.Round(), 1.5f, _match.Lit(FireCore));
     }
 
-    private void DrawStone(Sim.Combat.Projectile p, Vector2 ground)
+    private void DrawStone(Sim.Combat.Projectile p, Vector2 ground, float progress)
     {
-        float progress = Progress(p);
         bool trebuchet = _match.Sim.GetUnit(p.SourceId)?.Type.Id == "trebuchet";
         float arc = trebuchet ? ArcHeight * 2.2f : ArcHeight;
         float start = trebuchet ? 28f : 8f;

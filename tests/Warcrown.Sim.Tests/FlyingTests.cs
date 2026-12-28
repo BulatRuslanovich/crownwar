@@ -153,6 +153,8 @@ public class FlyingTests
         var events = sim.TakeEvents();
         Assert.That(events.OfType<ProjectileFired>().Any(e => e.Fire), Is.True);
         Assert.That(events.OfType<SplashLanded>().Any(e => e.Fire), Is.True);
+        Assert.That(events.OfType<AttackLanded>().First(e => e.TargetId == castle.Id).Splash, Is.True,
+            "the building shares the fireball impact instead of producing an extra arrow");
         Assert.That(castle.Health, Is.LessThan(castle.MaxHealth));
         Assert.That(walker.Health, Is.LessThan(walker.MaxHealth));
         Assert.That(kite.Health, Is.EqualTo(kite.MaxHealth));

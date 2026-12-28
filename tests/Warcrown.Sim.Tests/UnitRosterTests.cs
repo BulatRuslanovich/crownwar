@@ -142,6 +142,8 @@ public class UnitRosterTests
 
         RunSeconds(sim, trebuchetType.AttackCooldown * 2 + 3f);
 
+        var hit = sim.TakeEvents().OfType<AttackLanded>().First(e => e.AttackerId == trebuchet.Id);
+        Assert.That(hit, Is.TypeOf<StoneLanded>());
         int perStone = (int)MathF.Round(trebuchetType.Damage * trebuchetType.BuildingDamageMultiplier);
         Assert.That(enemyCastle.MaxHealth - enemyCastle.Health, Is.GreaterThanOrEqualTo(perStone), "its stones ignore the walls' armour");
         Assert.That(trebuchet.Health, Is.EqualTo(trebuchet.MaxHealth), "the castle cannot answer that far");

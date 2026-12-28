@@ -11,7 +11,7 @@ namespace Warcrown.Units;
 /// A unit drawn from Assets/Sprites/units.png: a body sprite plus a faction-colour mask sprite tinted
 /// with the owner's colour, animated and turned towards where it goes. Standing, it breathes; marching, it steps
 /// through a four-frame stride; fighting, it winds up as its next blow comes due (timed by the simulation's attack
-/// cooldown), strikes, and an archer's bow recoils after the shot. A hit unit flashes white and is knocked back a
+/// cooldown), strikes, and an archer's bow recoils after the shot. A hit unit briefly brightens and is knocked back a
 /// pixel. The selection ring is drawn below, the health bar above with a veteran's stars over it (the ground shadow is drawn by
 /// <see cref="World.ShadowsView"/>). The node origin is the unit's feet — for a flyer, the spot on the ground under it: its
 /// picture and bars hang <see cref="ArtLayout.FlightAltitude"/> above, bobbing on its wing beats, which never stop.
@@ -59,7 +59,7 @@ public partial class UnitView : Node2D
     /// <summary>Picked as the target of an attack order: a red pulse, for this long.</summary>
     private const float MarkSeconds = 0.5f;
     private static readonly Color MarkTint = new(1.8f, 0.5f, 0.45f);
-    private static readonly Color HitFlash = new(2.2f, 2.2f, 2.2f);
+    private static readonly Color HitFlash = new(1.9f, 1.7f, 1.55f);
     private float _markTime;
     /// <summary>Just promoted: a golden glow fading for this long.</summary>
     private const float PromoteSeconds = 0.8f;
@@ -136,7 +136,7 @@ public partial class UnitView : Node2D
         CreateTween().TweenProperty(_sprite, "scale", Vector2.One, 0.32).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
     }
 
-    /// <summary>Briefly flashes white and staggers away from the blow (visual only).</summary>
+    /// <summary>Briefly brightens and staggers away from the blow (visual only).</summary>
     public void Flash(Vector2 fromDirection)
     {
         _flashTime = FlashDuration;
@@ -196,7 +196,9 @@ public partial class UnitView : Node2D
         _knockTime = Mathf.Max(0f, _knockTime - dt);
         _markTime = Mathf.Max(0f, _markTime - dt);
         _promoteTime = Mathf.Max(0f, _promoteTime - dt);
-        var tint = _flashTime > 0f ? HitFlash : Colors.White.Lerp(PromoteTint, _promoteTime / PromoteSeconds);
+        var tint = Colors.White.Lerp(PromoteTint, _promoteTime / PromoteSeconds);
+        if (_flashTime > 0)
+            tint = tint.Lerp(HitFlash, _flashTime / FlashDuration * (_compact ? 0.65f : 1f));
         if (_markTime > 0f)
             tint *= Colors.White.Lerp(MarkTint, _markTime / MarkSeconds * (0.6f + 0.4f * Mathf.Sin(_markTime * 30f)));
         if (Tint != tint)

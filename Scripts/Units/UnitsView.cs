@@ -99,8 +99,9 @@ public partial class UnitsView : Node2D
             {
                 if (stride && unit.Type.Id == "cavalry" && unit.State == UnitState.Moving && viewport.HasPoint(view.Feet))
                 {
-                    if (horses++ < 36)
-                        _dust.HoofDust(view.Feet);
+                    var step = SimConvert.ToWorld(unit.Position - unit.PreviousPosition);
+                    if (horses++ < 36 && step.LengthSquared() >= 0.01f)
+                        _dust.HoofDust(view.Feet, step);
                     float distance = viewport.GetCenter().DistanceSquaredTo(view.Feet);
                     if (distance < nearest)
                     {
