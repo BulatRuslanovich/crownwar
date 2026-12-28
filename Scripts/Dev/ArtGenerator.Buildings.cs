@@ -942,7 +942,11 @@ public static partial class ArtGenerator
                 float light = CylinderShade(u) + (j == 0 ? 0.6f : j == 9 ? -1.1f : 0f);
                 bool loophole = j >= 3 && j <= 6 && (x - 15) % 8 == 4;
                 if (loophole)
+                {
                     c.Px(x, y, GlassR.Deep);
+                    if (tier >= 3)
+                        c.Lit(x, y, 1, 1, WindowGlow.Darkened(0.25f));
+                }
                 else if (tier == 1)
                     c.Shade(x, y, (x - 15) % 8 == 0 ? DarkWoodR : WoodR, light - ((x - 15) % 8 == 0 ? 0.2f : 0f) + ((x + j) % 3 == 0 ? -0.3f : 0f));
                 else
@@ -957,7 +961,11 @@ public static partial class ArtGenerator
         Ashlar(c, 6, 108, 52, 18, WallR, salt: 10);
         Battlement(c, 6, 108, 52, WallR, caps);
         if (tier >= 3)
+        {
             ArchDoor(c, 26, 112, 12, 14, gilded: true);
+            Torch(c, 22, 111, frame);
+            Torch(c, 42, 111, (frame + 2) % 4);
+        }
         else
             Gate(c, 26, 112, 12, 14);
         if (tier >= 2)
