@@ -51,7 +51,7 @@ public sealed partial class NetMatchDriver : IDisposable
                     _history.Add(frame);
                     _peer.ReceiveFrame(frame);
                 }
-                _save = MatchSaveStore.Append();
+                _save = MatchSaveStore.Resume(save);
             }
             else
             {
@@ -175,7 +175,8 @@ public sealed partial class NetMatchDriver : IDisposable
             _session.Broadcast(frame);
             _peer.ReceiveFrame(frame);
             _history.Add(frame);
-            _unsaved.Add(frame);
+            if (_save != null)
+                _unsaved.Add(frame);
         }
     }
 
