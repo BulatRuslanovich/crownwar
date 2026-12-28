@@ -67,6 +67,7 @@ public partial class MatchController : Node2D
     private BuildingsView _buildingsView = null!;
     private EffectsView _groundEffects = null!;
     private EffectsView _airEffects = null!;
+    private WeatherView _weather = null!;
     private MatchSounds _sounds = null!;
     private AttackAlerts _alerts = null!;
 
@@ -157,7 +158,8 @@ public partial class MatchController : Node2D
         _unitsView.Initialize(this);
         GetNode<ShadowsView>("Shadows").Initialize(this, _unitsView, _buildingsView);
         GetNode<CloudsView>("Clouds").Initialize(this);
-        GetNode<WeatherView>("Weather").Initialize(this);
+        _weather = GetNode<WeatherView>("Weather");
+        _weather.Initialize(this);
         GetNode<ProjectilesView>("ProjectilesView").Initialize(this);
         GetNode<FogView>("FogView").Initialize(this);
         _groundEffects = GetNode<EffectsView>("GroundEffects");

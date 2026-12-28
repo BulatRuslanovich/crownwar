@@ -1,16 +1,123 @@
 using Godot;
 using Warcrown.Core;
+using Warcrown.Sim.Core;
 using Warcrown.Sim.World;
 
 namespace Warcrown.World;
 
 public partial class WeatherView
 {
+    private float _nextFlock, _takeoff = -10;
+    private Vector2 _roost;
+    private int _flightSide;
+
+    /// <summary>Startle one flock from a visible wood near a visible fight, once per skirmish.</summary>
+    public void OnSimEvent(SimEvent e)
+    {
+        if (_time < _nextFlock || _match.Sim.IsNight || _match.Camera.ZoomLevel < 0.75f)
+            return;
+        var source = e switch
+        {
+            SplashLanded splash => splash.Position,
+            BuildingDestroyed building => building.Position,
+            StoneLanded stone => stone.Position,
+            AttackLanded { Ranged: false } hit => hit.Position,
+            _ => (System.Numerics.Vector2?)null,
+        };
+        if (source is not { } at || !_match.Camera.VisibleRect.HasPoint(SimConvert.ToWorld(at)) || !_match.Fog.IsVisible(at))
+            return;
+        _nextFlock = _time + 1; // bound the search even on open ground during a massed charge
+        var map = _match.Sim.Map;
+        var center = Cell.FromPosition(at);
+        int best = 7 * 7 + 1;
+        for (int dy = -7; dy <= 7; dy++)
+        for (int dx = -7; dx <= 7; dx++)
+        {
+            int distance = dx * dx + dy * dy;
+            var cell = new Cell(center.X + dx, center.Y + dy);
+            if (distance >= best || !map.InBounds(cell) || map.GetTerrain(cell) != Terrain.Forest || !_match.Fog.IsVisible(cell))
+                continue;
+            best = distance;
+            _roost = SimConvert.ToWorld(cell.Center);
+            _flightSide = dx < 0 ? -1 : 1;
+            _takeoff = _time;
+            _nextFlock = _time + 15;
+        }
+    }
+
+    private void DrawFlock()
+    {
+        float age = _time - _takeoff;
+        if (age >= 4)
+            return;
+        for (int i = 0; i < 6; i++)
+        {
+            float t = age - i * 0.085f;
+            if (t <= 0)
+                break;
+            var bird = _roost + new Vector2(_flightSide * (t * (46 + i * 3) - i * 3),
+                -38 * (1 - Mathf.Exp(-3 * t)) - t * (12 + i % 3 * 7) + Mathf.Sin(i * 5) * 9);
+            var cell = Cell.FromPosition(SimConvert.ToSim(bird));
+            if (!_match.Sim.Map.InBounds(cell) || !_match.Fog.IsVisible(cell))
+                continue;
+            DrawBird(bird, t * 13 + i, Mathf.Min(1, Mathf.Min(6 * t, 4 - age)));
+        }
+    }
+
+    private void DrawBird(Vector2 at, float phase, float alpha)
+    {
+        var ink = new Color(0.07f, 0.08f, 0.12f, alpha);
+        float wing = Mathf.Round(4 * Mathf.Sin(phase));
+        var p = at.Round();
+        for (int side = -1; side <= 1; side += 2)
+        {
+            var joint = p + new Vector2(3 * side, Mathf.Round(wing * 0.65f) - 1);
+            DrawLine(p, joint, ink, 2);
+            DrawLine(joint, p + new Vector2(6 * side, wing), ink, 1);
+        }
+    }
+
+    private static readonly Color BladeShade = new("445c30"), BladeTip = new("98b464"), SeedHead = new("edcf82");
+
+    private void DrawGrass()
+    {
+        var view = _match.Camera.VisibleRect.Grow(64);
+        var map = _match.Sim.Map;
+        const int tile = SimConvert.TileSize;
+        // Vary the distance between patches, keeping the roots fixed as the camera moves.
+        for (int y = Mathf.Max(0, (int)view.Position.Y / (2 * tile) * 2); y * tile < view.End.Y && y < map.Height; y += 2)
+        for (int x = Mathf.Max(0, (int)view.Position.X / (2 * tile) * 2); x * tile < view.End.X && x < map.Width; x += 2)
+        {
+            uint hash = unchecked((uint)(x * 19349663 ^ y * 73856093 ^ _match.ActualSeed) * 2654435761u);
+            if (hash % 5 > 1)
+                continue;
+            var cell = new Cell(x + (int)(hash >> 11 & 1), y + (int)(hash >> 24 & 1));
+            if (!map.InBounds(cell) || map.GetTerrain(cell) != Terrain.Grass || _match.BiomeAt(cell) != Biome.Meadow
+                || !_match.Fog.IsVisible(cell) || map.IsOccupied(cell))
+                continue;
+            var at = SimConvert.ToWorld(cell.Center) + new Vector2((int)(hash % 11) - 5, (int)(hash >> 8) % 13 - 6);
+            float gust = Mathf.Sin(at.X * 0.026f + at.Y * 0.041f - _windTravel * 0.11f + 1.5f);
+            var tipColor = BladeTip.Lerp(SeedHead, 0.18f * (1 + gust));
+            for (int i = -2; i <= 2; i++)
+            {
+                var root = at + new Vector2(i * 2, i & 1);
+                float height = 4 + (hash >> ((i + 2) * 3) & 3);
+                float lean = Mathf.Round(i + 1 + gust * height * 0.34f);
+                var tip = root + new Vector2(lean, -height);
+                _grass.DrawLine(root, tip, BladeShade, 1);
+                _grass.DrawLine(root.Lerp(tip, 0.48f).Round(), tip, tipColor, 1);
+                if (height == 7 && (hash & 2) == 0)
+                    _grass.DrawRect(new Rect2(tip + Vector2.Up, new Vector2(1, 2)), SeedHead);
+            }
+        }
+    }
+
     // One stable point per patch of ground. Only nearby patches need drawing.
     private void DrawWildlife()
     {
         if (_match.Camera.ZoomLevel < 0.75f)
             return;
+        DrawFlock();
         var view = _match.Camera.VisibleRect.Grow(160);
         var map = _match.Sim.Map;
         const int tile = SimConvert.TileSize;
@@ -59,20 +166,11 @@ public partial class WeatherView
                         for (int i = 0; i < (_match.EveningLight > 0.4f ? 5 : 3); i++)
                         {
                             var bird = at + new Vector2(flight * 40 - 120 - i * 12, -flight * 9 + (i == 1 ? 7 : -i * 4));
-                            float wing = Mathf.Round(3 * Mathf.Sin(time * 10 + i));
-                            var ink = new Color(0.07f, 0.08f, 0.12f, Mathf.Min(1, Mathf.Min(flight, 6 - flight) * 2));
-                            DrawLine(bird, bird + new Vector2(-5, wing), ink, 1.7f);
-                            DrawLine(bird, bird + new Vector2(5, wing), ink, 1.7f);
+                            DrawBird(bird, time * 10 + i, Mathf.Min(1, Mathf.Min(flight, 6 - flight) * 2));
                         }
                     }
                     break;
                 case Terrain.Grass when _match.BiomeAt(cell) == Biome.Meadow:
-                    if (hash % 3 == 0)
-                    {
-                        float bend = Mathf.Round(Mathf.Sin(time * 2) * 1.5f);
-                        for (int i = -1; i <= 1; i++)
-                            DrawLine(at + Vector2.Right * i, at + new Vector2(i * 3 + bend, -6 + Mathf.Abs(i) * 2), new Color("789651"), 1);
-                    }
                     if (_match.Sim.IsNight)
                         break;
                     if (hash % 13 == 0)
@@ -82,7 +180,7 @@ public partial class WeatherView
                         DrawRect(new Rect2(p - Vector2.Right * span, new Vector2(span * 2 + 1, 2)), new Color("f6c971"));
                         DrawRect(new Rect2(p, new Vector2(1, 3)), new Color("514032"));
                     }
-                    if (hash % 9 == 0 && time % 42 < 3 && ClearTrail(cell))
+                    if (hash % 9 == 0 && time % 42 < 3 && _match.BattleHeat < 1 && ClearTrail(cell))
                         DrawDeer(at, time % 42);
                     break;
             }

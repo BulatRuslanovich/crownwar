@@ -31,6 +31,13 @@ public partial class MapView : TileMapLayer
 
     private TileGrid _map = null!;
     private System.Collections.Generic.IReadOnlyList<Biome>? _biomes;
+    private ShaderMaterial _terrain = null!;
+    private static readonly StringName WeatherParameter = new("weather");
+
+    public void SetWeather(float windTravel, float daylight, float dusk, float zoom)
+    {
+        _terrain.SetShaderParameter(WeatherParameter, new Vector4(windTravel, daylight, dusk, Mathf.SmoothStep(0.25f, 1, zoom)));
+    }
 
     /// <param name="biomes">The biome of every cell, row by row; null for an all-meadow map.</param>
     public void Build(TileGrid map, System.Collections.Generic.IReadOnlyList<Biome>? biomes = null)
@@ -52,7 +59,7 @@ public partial class MapView : TileMapLayer
         AddChild(_decor);
         _bridges = new TileMapLayer { Name = "Bridges", TileSet = TileSet };
         AddChild(_bridges);
-        Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Scripts/World/Terrain.gdshader") };
+        Material = _terrain = new ShaderMaterial { Shader = GD.Load<Shader>("res://Scripts/World/Terrain.gdshader") };
         foreach (var layer in new[] { _edges, _edges2, _decor, _shore, _shore2, _bridges })
             layer.UseParentMaterial = true;
 
@@ -258,7 +265,8 @@ public partial class MapView : TileMapLayer
                     source.SetTileAnimationMode(tile, TileSetAtlasSource.TileAnimationMode.RandomStartTimes);
             }
         }
-        float[] wind = { 1.4f, 0.45f, 1.1f, 0.45f };
+        // Neighbouring groups of trees lean at slightly different times. Their trunks stay planted.
+        float[] wind = { 0.95f, 0.62f, 0.83f, 0.5f };
         for (int variant = 0; variant < ArtLayout.ForestVariants; variant++)
             for (int mask = 0; mask < 16; mask++)
             {
@@ -266,6 +274,7 @@ public partial class MapView : TileMapLayer
                 source.CreateTile(tile, new Vector2I(2, 2));
                 source.SetTileAnimationColumns(tile, 1);
                 source.SetTileAnimationFramesCount(tile, ArtLayout.TileFrames);
+                source.SetTileAnimationSpeed(tile, 0.87f + 0.09f * variant);
                 for (int frame = 0; frame < wind.Length; frame++)
                     source.SetTileAnimationFrameDuration(tile, frame, wind[frame]);
             }

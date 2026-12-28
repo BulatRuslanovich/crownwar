@@ -163,11 +163,16 @@ public partial class BuildingsView
         if (prop == Prop.Cottage || prop == Prop.Fire)
         {
             Vector2 start = prop == Prop.Cottage ? foot + new Vector2(6, -32) : foot + Vector2.Up * 14;
-            for (int i = 0; i < 4; i++)
+            BuildingView.DrawPlume(_village, _halo, start, _match.Wind, _villageTime + phase, 2.8f);
+            if (prop == Prop.Fire)
             {
-                float t = (_villageTime * 0.38f + phase * 0.07f + i / 4f) % 1;
-                Vector2 puff = (start + (_match.Wind * 0.75f + Vector2.Up * 30) * t).Round();
-                _village.DrawRect(new Rect2(puff, Vector2.One * Mathf.Round(3 + 5 * t)), new Color(0.84f, 0.82f, 0.77f, 0.4f * (1f - t)));
+                for (int i = 0; i < 5; i++)
+                {
+                    float t = (_villageTime * 0.82f + phase * 0.1f + i * 0.2f) % 1;
+                    var ember = start + new Vector2(4 * Mathf.Sin(i * 5 + t * 6), -t * 26) + _match.Wind * t * t;
+                    _village.DrawRect(new Rect2(ember.Round(), Vector2.One * (1 + i % 2)),
+                        _match.Lit(new Color(1, 0.74f - t * 0.42f, 0.12f, 1 - t)));
+                }
             }
         }
         float glow = prop switch

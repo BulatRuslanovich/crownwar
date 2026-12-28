@@ -33,6 +33,7 @@ public partial class MatchController
                 _buildingsView.OnSimEvent(e);
                 _groundEffects.OnSimEvent(e);
                 _airEffects.OnSimEvent(e);
+                _weather.OnSimEvent(e);
             }
             UpdateShowcase(delta);
             return;
@@ -61,6 +62,7 @@ public partial class MatchController
             _buildingsView.OnSimEvent(e);
             _groundEffects.OnSimEvent(e);
             _airEffects.OnSimEvent(e);
+            _weather.OnSimEvent(e);
             _sounds.OnSimEvent(e);
         }
         UpdateBattleMood();

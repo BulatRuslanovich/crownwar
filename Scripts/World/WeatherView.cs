@@ -38,14 +38,19 @@ public partial class WeatherView : Node2D
     private static readonly Color FireflyColor = new("d8ff7a");
 
     private readonly List<Particle> _particles = new();
+    private readonly Node2D _grass = new() { Name = "Grass" };
     private readonly Random _random = new();
     private MatchController _match = null!;
     private float _time;
+    private float _windTravel;
     private float _spawnDebt;
 
     public void Initialize(MatchController match)
     {
         _match = match;
+        // Blades and seed heads go behind village props, units and selection rings.
+        match.Map.AddChild(_grass);
+        _grass.Draw += DrawGrass;
         _units = match.GetNode<Units.UnitsView>("Actors/UnitsView");
         _haze = match.GetNode<Buildings.BuildingsView>("Actors/BuildingsView").Halo;
     }
@@ -57,6 +62,12 @@ public partial class WeatherView : Node2D
         var view = _match.Camera.VisibleRect;
         Spawn(view, dt);
         var wind = _match.Wind;
+        _windTravel += wind.X * dt;
+        _match.Map.SetWeather(_windTravel, 1 - _match.NightAmount, _match.EveningLight, _match.Camera.ZoomLevel);
+        bool showGrass = _match.Camera.ZoomLevel >= 0.75f;
+        if (showGrass && (!_grass.Visible || (int)(_time * 12) != (int)((_time - dt) * 12)))
+            _grass.QueueRedraw();
+        _grass.Visible = showGrass;
         for (int i = _particles.Count - 1; i >= 0; i--)
         {
             var p = _particles[i];

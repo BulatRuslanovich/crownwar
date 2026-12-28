@@ -28,7 +28,7 @@ public partial class BuildingView : Node2D
     private static readonly Color RegenFill = new("5fb4ff");
     private static readonly Color UpgradeFill = new("9fd8ff");
     private static readonly Color HaloColor = new(1f, 0.62f, 0.25f);
-    private static readonly Color SmokeColor = new(0.5f, 0.49f, 0.47f);
+    private static readonly Color SmokeColor = new("dbd4c6");
     /// <summary>A mine on an exhausted deposit stands idle: drawn dimmed.</summary>
     private static readonly Color IdleTint = new(0.42f, 0.42f, 0.5f);
     /// <summary>The reserve bar shows up by itself once a deposit is this close to running dry.</summary>
@@ -36,8 +36,6 @@ public partial class BuildingView : Node2D
     /// <summary>Waiting recruits drawn as dots above the training bar; a longer queue shows the rest as "+N".</summary>
     private const int MaxQueueDots = 5;
     private const float FramesPerSecond = 5f;
-    private const int SmokePuffs = 7;
-    private const float SmokeSeconds = 4.5f;
 
     /// <summary>Where smoke rises from, in the picture's pixels (from its top-left corner).</summary>
     private static readonly Dictionary<string, Vector2> Chimneys = new()
@@ -302,18 +300,24 @@ public partial class BuildingView : Node2D
     {
         if (Burning)
             DrawFire();
-        if (!Chimneys.TryGetValue(_building.Type.Id, out var chimney) || !_building.IsComplete)
+        if (_match.Camera.ZoomLevel < 0.5f || !Chimneys.TryGetValue(_building.Type.Id, out var chimney) || !_building.IsComplete)
             return;
         var start = new Vector2(-FrameWidth / 2f, -SpriteHeight) + chimney;
-        var wind = _match.Wind;
-        for (int i = 0; i < SmokePuffs; i++)
+        DrawPlume(_smoke, _haloTexture, start, _match.Wind, _time, 4.5f);
+    }
+
+    internal static void DrawPlume(Node2D layer, Texture2D haze, Vector2 start, Vector2 wind, float time, float duration)
+    {
+        const int puffs = 11;
+        for (int i = 0; i < puffs; i++)
         {
-            float phase = (_time / SmokeSeconds + i / (float)SmokePuffs) % 1f;
-            float age = phase * SmokeSeconds;
-            var p = start + new Vector2(wind.X * age * 0.7f + Mathf.Sin(age * 1.7f + i) * 3f, -age * 12f + wind.Y * age * 0.3f);
-            float size = Mathf.Round(4f + phase * 8f);
-            float alpha = 0.55f * (1f - phase) * Mathf.Min(1f, phase * 6f);
-            _smoke.DrawRect(new Rect2((p - new Vector2(size, size) / 2f).Round(), new Vector2(size, size)), SmokeColor with { A = alpha });
+            float t = (time / duration + i / (float)puffs) % 1;
+            float age = t * duration;
+            var p = start + Vector2.Up * age * 14 + wind * age * (0.15f + 0.61f * t);
+            p.X += Mathf.Sin(2 * age + time) * (1 + t * 5);
+            float opacity = 0.55f * (1 - t) * Mathf.Min(1, t * 12);
+            var size = new Vector2(9 + t * 29, 13 + t * 17);
+            layer.DrawTextureRect(haze, new Rect2((p - size / 2).Round(), size.Round()), false, SmokeColor with { A = opacity });
         }
     }
 
