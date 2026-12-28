@@ -26,21 +26,22 @@ public static class Formation
         if (!map.IsWalkable(goal))
             throw new ArgumentException($"Formation target {target} is not walkable.", nameof(target));
 
-        var cells = NearestCells(map, goal, cellsWanted: (int)MathF.Ceiling(count * Spacing * Spacing * 2f) + 9);
+        float spacing = MathF.Max(Spacing, 2 * clearance);
+        var cells = NearestCells(map, goal, cellsWanted: (int)MathF.Ceiling(count * spacing * spacing * 2f) + 9);
 
         var candidates = Scratch.Candidates;
         candidates.Clear();
         foreach (var (cell, walkDistance) in cells)
         {
-            int i0 = (int)MathF.Ceiling((cell.X - target.X) / Spacing);
-            int i1 = (int)MathF.Floor((cell.X + 1 - target.X) / Spacing - 1e-4f);
-            int j0 = (int)MathF.Ceiling((cell.Y - target.Y) / Spacing);
-            int j1 = (int)MathF.Floor((cell.Y + 1 - target.Y) / Spacing - 1e-4f);
+            int i0 = (int)MathF.Ceiling((cell.X - target.X) / spacing);
+            int i1 = (int)MathF.Floor((cell.X + 1 - target.X) / spacing - 1e-4f);
+            int j0 = (int)MathF.Ceiling((cell.Y - target.Y) / spacing);
+            int j1 = (int)MathF.Floor((cell.Y + 1 - target.Y) / spacing - 1e-4f);
             for (int j = j0; j <= j1; j++)
             {
                 for (int i = i0; i <= i1; i++)
                 {
-                    var p = new Vector2(target.X + i * Spacing, target.Y + j * Spacing);
+                    var p = new Vector2(target.X + i * spacing, target.Y + j * spacing);
                     if (Cell.FromPosition(p) != cell || !map.HasClearance(p, clearance))
                         continue;
                     // Walking distance decides the ring; straight distance orders points inside one cell.
@@ -49,9 +50,10 @@ public static class Formation
             }
         }
 
-        if (candidates.Count == 0)
+        if (candidates.Count < count && cells.Count > candidates.Count)
         {
-            // Every lattice point hugs a wall: fall back to cell centers, which are always walkable.
+            // A lattice can miss a whole narrow passage. Use a single grid so slots stay separated.
+            candidates.Clear();
             foreach (var (cell, walkDistance) in cells)
                 candidates.Add((cell.Center, walkDistance));
         }
@@ -64,25 +66,42 @@ public static class Formation
 
     /// <summary>
     /// Slots for flyers: the lattice around <paramref name="target"/>, closest first, regardless of the ground below
-    /// (kept inside the map, so a group at an edge bunches up rather than leaving it). <paramref name="spacing"/>
+    /// (at an edge, spread inward from the target). <paramref name="spacing"/>
     /// is at least <see cref="Spacing"/>, more for big bodies.
     /// </summary>
     public static List<Vector2> ComputeAirSlots(TileGrid map, Vector2 target, int count, float spacing)
     {
         spacing = MathF.Max(Spacing, spacing);
         var slots = new List<Vector2>(count);
-        int reach = (int)MathF.Ceiling(MathF.Sqrt(count)) + 1;
+        target = Flight.Clamp(map, target);
+        var min = Flight.Clamp(map, Vector2.Zero);
+        var max = Flight.Clamp(map, new Vector2(map.Width, map.Height));
+        int left = (int)((target.X - min.X) / spacing);
+        int right = (int)((max.X - target.X) / spacing);
+        int up = (int)((target.Y - min.Y) / spacing);
+        int down = (int)((max.Y - target.Y) / spacing);
         var candidates = Scratch.Candidates;
-        candidates.Clear();
-        for (int j = -reach; j <= reach; j++)
+        // Grow the disk on thin maps. Never clamp individual slots onto the same boundary point.
+        for (int reach = (int)MathF.Ceiling(MathF.Sqrt(count)) + 1; ; reach *= 2)
         {
-            for (int i = -reach; i <= reach; i++)
+            candidates.Clear();
+            for (int j = -Math.Min(up, reach); j <= Math.Min(down, reach); j++)
+            for (int i = -Math.Min(left, reach); i <= Math.Min(right, reach); i++)
             {
-                var p = Flight.Clamp(map, new Vector2(target.X + i * spacing, target.Y + j * spacing));
-                candidates.Add((p, Vector2.Distance(p, target) + 1e-4f * (j * (2 * reach + 1) + i)));
+                float distanceSquared = (float)i * i + (float)j * j;
+                if (distanceSquared <= (float)reach * reach)
+                    candidates.Add((target + new Vector2(i, j) * spacing, distanceSquared));
             }
+            if (candidates.Count >= count || candidates.Count == (left + right + 1) * (up + down + 1))
+                break;
         }
-        candidates.Sort((a, b) => a.Key.CompareTo(b.Key));
+        candidates.Sort((a, b) =>
+        {
+            int byDistance = a.Key.CompareTo(b.Key);
+            if (byDistance != 0) return byDistance;
+            int byRow = a.Point.Y.CompareTo(b.Point.Y);
+            return byRow != 0 ? byRow : a.Point.X.CompareTo(b.Point.X);
+        });
         for (int k = 0; k < count; k++)
             slots.Add(candidates[k % candidates.Count].Point);
         return slots;

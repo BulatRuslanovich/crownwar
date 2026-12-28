@@ -32,6 +32,40 @@ public class GroupMovementTests
 
     private static int[] AllIds(Simulation sim) => sim.Units.Select(u => u.Id).ToArray();
 
+    [TestCase(120, false, false)]
+    [TestCase(60, true, false)]
+    [TestCase(60, false, true)]
+    public void LargeGroupsFinishCrossingNarrowBridge(int size, bool twoWay, bool fight)
+    {
+        var rows = Enumerable.Range(0, 25).Select(y =>
+            new string('.', 20) + (y == 12 ? "===" : "~~~") + new string('.', 20)).ToArray();
+        var spawns = new List<string> { $"unit infantry 0 9 12 {size}" };
+        if (twoWay) spawns.Add($"unit infantry 0 33 12 {size}");
+        var sim = new Simulation(TestMaps.Parse(rows, spawns.ToArray()), TestMaps.Rules, MatchSetup.Sandbox);
+        var eastbound = sim.Units.Where(u => u.Position.X < 20).ToArray();
+        var westbound = sim.Units.Where(u => u.Position.X >= 23).ToArray();
+        Assert.That(eastbound.Length, Is.EqualTo(size));
+        Assert.That(westbound.Length, Is.EqualTo(twoWay ? size : 0));
+        var enemy = fight ? sim.SpawnUnit("dummy", 1, new Vector2(23.5f, 12.5f)) : null;
+        sim.Issue(new MoveCommand(0, eastbound.Select(u => u.Id).ToArray(), new Vector2(33.5f, 12.5f),
+            fight ? MoveMode.AttackMove : MoveMode.Move));
+        if (twoWay)
+            sim.Issue(new MoveCommand(0, westbound.Select(u => u.Id).ToArray(), new Vector2(9.5f, 12.5f)));
+
+        RunSeconds(sim, 60f, () =>
+        {
+            foreach (var unit in sim.Units)
+                if (!sim.Map.IsWalkable(Cell.FromPosition(unit.Position)))
+                    Assert.Fail($"Unit {unit.Id} left walkable ground at tick {sim.Tick}");
+        });
+
+        if (enemy != null) Assert.That(enemy.IsAlive, Is.False);
+        Assert.That(eastbound.Count(u => u.Position.X < 23) + westbound.Count(u => u.Position.X >= 20),
+            Is.Zero, "failed crossings");
+        Assert.That(sim.Units.Count(u => u.LastOrder == MoveOrderResult.Blocked), Is.Zero);
+        Assert.That(sim.Units.All(u => u.Order == UnitOrder.None), Is.True);
+    }
+
     [Test]
     public void MapSpawnPlacesGroupWithoutOverlap()
     {

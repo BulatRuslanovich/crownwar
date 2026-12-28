@@ -16,8 +16,8 @@ public static class GameVersion
 
     private static string? _current;
 
-    // Construction now relocates ground posts and leaves flyers in place. Older command logs diverge.
-    private const int SimulationRevision = 2;
+    // Formation spacing and edge placement affect movement, spawning and command replay.
+    private const int SimulationRevision = 3;
     public static string Current => _current ??= $"{Number}+{DataHash():x8}.sim{SimulationRevision}";
 
     private static uint DataHash()

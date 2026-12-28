@@ -8,6 +8,42 @@ public class FormationTests
 {
     private const float Radius = 0.3f;
 
+    [TestCase(24, 24, 60)]
+    [TestCase(2, 50, 40)]
+    public void AirFormationUsesFreeSpaceAlongMapEdges(int width, int height, int count)
+    {
+        var grid = TestMaps.Parse(TestMaps.Field(width, height)).Grid;
+        var corner = new Vector2(0.5f, 0.5f);
+        var slots = Formation.ComputeAirSlots(grid, corner, count, 0.9f);
+        Assert.That(slots[0], Is.EqualTo(corner));
+        Assert.That(slots.Distinct().Count(), Is.EqualTo(count));
+        for (int i = 0; i < count; i++)
+        {
+            Assert.That(Flight.Clamp(grid, slots[i]), Is.EqualTo(slots[i]));
+            for (int j = 0; j < i; j++)
+                Assert.That(Vector2.Distance(slots[i], slots[j]), Is.GreaterThanOrEqualTo(0.8999f));
+        }
+    }
+
+    [Test]
+    public void SiegeEnginesHaveRoomForTheirFullDiameter()
+    {
+        var grid = TestMaps.Parse(TestMaps.Field(20, 20)).Grid;
+        var slots = Formation.ComputeSlots(grid, new Vector2(10.5f, 10.5f), 24, 0.45f);
+        for (int i = 0; i < slots.Count; i++)
+            for (int j = 0; j < i; j++)
+                Assert.That(Vector2.Distance(slots[i], slots[j]), Is.GreaterThanOrEqualTo(0.8999f));
+    }
+
+    [Test]
+    public void NarrowPassUsesReachableCellsBeforeReusingSlots()
+    {
+        var grid = TestMaps.Parse(new[] { "....^^^^^^^^^^^^^^^^^^^^", "........................" }).Grid;
+        var slots = Formation.ComputeSlots(grid, new Vector2(2.5f, 1.1f), 16, 0.36f);
+        Assert.That(slots.Distinct().Count(), Is.EqualTo(16));
+        Assert.That(slots.All(p => grid.HasClearance(p, 0.36f)), Is.True);
+    }
+
     [Test]
     public void SingleSlotIsTheTargetItself()
     {
