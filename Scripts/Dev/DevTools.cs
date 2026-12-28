@@ -127,7 +127,18 @@ public static class DevTools
             string[] kinds = { "infantry", "archer", "heavy", "cavalry", "crossbowman", "monk", "ram", "trebuchet",
                 "spearman", "standard", "engineer", "guard", "caravan" };
             for (int i = 0; i < kinds.Length; i++)
-                match.Sim.SpawnUnit(kinds[i], player.Id, castle.Position + new SimVector2((i - (kinds.Length - 1) / 2f) * 1.4f, 5.5f));
+            {
+                var at = castle.Position + new SimVector2((i - (kinds.Length - 1) / 2f) * 1.4f, 5.5f);
+                var map = match.Sim.Map;
+                var cell = Cell.FromPosition(at);
+                if (!map.IsWalkable(cell))
+                {
+                    if (map.FindNearestInComponent(cell, TileGrid.AnyComponent, 8) is not { } nearby)
+                        continue;
+                    at = nearby.Center;
+                }
+                match.Sim.SpawnUnit(kinds[i], player.Id, at);
+            }
             match.Camera.CenterOn(SimConvert.ToWorld(castle.Position + SimVector2.UnitY * 2));
         }
         if (args.Contains("--demo-flyers"))

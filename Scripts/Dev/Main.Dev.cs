@@ -61,6 +61,19 @@ public partial class Main
     /// <summary>Options that run on their own once the first screen is up: the help screen, the smoke run, a screenshot.</summary>
     private void ScheduleDevRuns(string[] args)
     {
+        if (DevTools.Arg(args, "--screenshot") != null)
+        {
+            // Preview a layout without changing the saved display and language preferences.
+            if (DevTools.Arg(args, "--screenshot-size")?.Split('x') is [var w, var h]
+                && int.TryParse(w, out int width) && int.TryParse(h, out int height) && width > 0 && height > 0)
+            {
+                GetWindow().Mode = Window.ModeEnum.Windowed;
+                GetWindow().Size = new Vector2I(width, height);
+            }
+            var lang = DevTools.Arg(args, "--screenshot-lang");
+            if (lang is "en" or "ru")
+                TranslationServer.SetLocale(lang);
+        }
         if (DevTools.Has(args, "--show-help") && _screen is MainMenu shown)
             Callable.From(shown.ShowHelp).CallDeferred();
         if (DevTools.Has(args, "--smoke-flow"))
@@ -168,7 +181,27 @@ public partial class Main
             await ToSignal(GetTree().CreateTimer(seconds, processAlways: true), SceneTreeTimer.SignalName.Timeout);
 
         await Wait(0.5);
-        var match = StartMatch(MatchConfig.Single(2, Sim.AI.BotDifficulty.Hard, 11));
+        var menu = _ui.GetNode<Control>("MainMenu/Center/Panel/Rows");
+        var second = menu.GetNode("Grid/Bots").GetChild<Button>(1);
+        second.ButtonPressed = true;
+        second.EmitSignal(BaseButton.SignalName.Pressed);
+        menu.GetNode<Button>("Grid/Map/Roll").EmitSignal(BaseButton.SignalName.Pressed);
+        var seed = menu.GetNode<LineEdit>("Grid/Map/Seed");
+        if (!int.TryParse(seed.Text, out int rolled) || rolled <= 0)
+        {
+            GD.PushError("Smoke flow: the dice button did not supply a valid seed.");
+            GetTree().Quit(1);
+            return;
+        }
+        seed.Text = "11";
+        menu.GetNode<OptionButton>("Grid/Difficulty").Selected = System.Array.IndexOf(Difficulties.All, BotDifficulty.Hard);
+        menu.GetNode<Button>("Start").EmitSignal(BaseButton.SignalName.Pressed);
+        if (_screen is not MatchController match || match.Config.BotCount != 2 || match.ActualSeed != 11)
+        {
+            GD.PushError("Smoke flow: the battle did not use the selected setup.");
+            GetTree().Quit(1);
+            return;
+        }
         await Wait(1.0);
         match.Selection.SelectBuilding(match.Sim.GetFaction(match.LocalFactionId)!.CapitalId);
         var home = match.Camera.Position;
