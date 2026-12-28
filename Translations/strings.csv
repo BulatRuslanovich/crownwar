@@ -188,10 +188,10 @@ DOCTRINE_UPKEEP,Upkeep {0:+0;-0}%,Содержание {0:+0;-0}%
 DOCTRINE_TRAINING,Training time {0:+0;-0}%,Время найма {0:+0;-0}%
 DOCTRINE_OPENS,Opens: {0},Открывает: {0}
 DOCTRINE_ONCE,"Chosen once for the whole match; applies to troops trained from then on.","Выбирается один раз на весь матч; действует на войска, нанятые после выбора."
-HUD_DOCTRINE_CHOOSE,Choose once for all future recruits,Выбор один раз за матч для новых бойцов
+HUD_DOCTRINE_CHOOSE,Choose a doctrine for this match,Выберите доктрину на весь матч
 HUD_TRAIN_AT_CASTLE,Go to castle to recruit,Перейти в замок для найма
 HUD_NEXT_UNLOCK,Barracks ×{0}  ·  {1},Казармы ×{0}  ·  {1}
-HUD_DOCTRINE_LOCKED,One choice per match · Barracks ×{0},Выбор один раз за матч · Казармы ×{0}
+HUD_DOCTRINE_LOCKED,Doctrine unlock · Barracks {0}/{1},Для выбора доктрины · Казармы {0}/{1}
 INFO_MINE_TIME,Idle in about {0}:{1:00},До простоя около {0}:{1:00}
 HUD_DUSK_RANGE,Night range  ·  {0:0.#} tiles,Ночью дальность {0:0.#} кл.
 HUD_DOCTRINE_CHOSEN,Doctrine: {0},Доктрина: {0}

@@ -257,9 +257,18 @@ public partial class BuildingView : Node2D
         if (!_selected)
             return;
         DrawSetTransform(new Vector2(0, -6), 0f, new Vector2(1f, 0.35f));
+        DrawCircle(Vector2.Zero, half + 11f, SelectionColor with { A = 0.13f });
         DrawArc(Vector2.Zero, half + 12f, 0f, Mathf.Tau, 48, UiPalette.Outline, 6f);
         DrawArc(Vector2.Zero, half + 12f, 0f, Mathf.Tau, 48, SelectionColor, 3f);
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            var tip = new Vector2(side * (half + 16f), -6);
+            var tail = tip + new Vector2(side * 7f, 0);
+            var marker = new[] { tail + Vector2.Up * 5, tip, tail + Vector2.Down * 5 };
+            DrawPolyline(marker, UiPalette.Outline, 6f);
+            DrawPolyline(marker, SelectionColor, 3f);
+        }
     }
 
     /// <summary>A soft warm halo round the lit windows, added over the dark (only drawn at night).</summary>

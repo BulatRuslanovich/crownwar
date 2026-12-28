@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://Scripts/UI/Hud.cs" id="1_hud"]
+[ext_resource type="Script" path="res://Scripts/UI/MenuFrame.cs" id="frame"]
 [ext_resource type="Script" path="res://Scripts/UI/AlertIndicator.cs" id="2_alert"]
 [ext_resource type="Script" path="res://Scripts/UI/Minimap.cs" id="3_minimap"]
 [ext_resource type="Texture2D" path="res://Assets/UI/info.png" id="4_info"]
@@ -10,6 +11,7 @@
 script = ExtResource("1_hud")
 
 [node name="ResourceBar" type="PanelContainer" parent="."]
+script = ExtResource("frame")
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -37,6 +39,7 @@ layout_mode = 2
 text = ""
 
 [node name="BuildBar" type="PanelContainer" parent="."]
+script = ExtResource("frame")
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
@@ -64,6 +67,7 @@ theme_override_font_sizes/font_size = 12
 horizontal_alignment = 1
 
 [node name="BuildingPanel" type="PanelContainer" parent="."]
+script = ExtResource("frame")
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
@@ -76,6 +80,7 @@ grow_vertical = 0
 [node name="Rows" type="VBoxContainer" parent="BuildingPanel"]
 custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
+theme_override_constants/separation = 6
 
 [node name="TitleRow" type="HBoxContainer" parent="BuildingPanel/Rows"]
 layout_mode = 2
@@ -102,6 +107,12 @@ layout_mode = 2
 custom_minimum_size = Vector2(340, 0)
 autowrap_mode = 3
 text = "Income"
+
+[node name="Durability" type="ProgressBar" parent="BuildingPanel/Rows"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 6)
+mouse_filter = 2
+show_percentage = false
 
 [node name="RecruitButtons" type="GridContainer" parent="BuildingPanel/Rows"]
 layout_mode = 2
@@ -137,6 +148,7 @@ layout_mode = 2
 show_percentage = false
 
 [node name="SelectionPanel" type="PanelContainer" parent="."]
+script = ExtResource("frame")
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
@@ -163,6 +175,7 @@ layout_mode = 2
 show_percentage = false
 
 [node name="MinimapPanel" type="PanelContainer" parent="."]
+script = ExtResource("frame")
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0

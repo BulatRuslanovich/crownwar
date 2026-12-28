@@ -50,10 +50,10 @@ public partial class Hud
             button.Visible = shown;
             if (!shown && pressed)
                 _placement.Cancel();
-            price.Text = $"{cost}{Tr("HUD_GOLD_SHORT")}";
+            price.Text = cost.ToString();
             details.Text = BuildDetails(type, standing);
             price.AddThemeColorOverride("font_color", available ? new Color("f1cc82") : ProblemColor);
-            button.AccessibilityName = $"{Names.Of(type)} {price.Text} {details.Text}";
+            button.AccessibilityName = $"{Names.Of(type)} {price.Text} {Tr("HUD_GOLD_SHORT")} {details.Text}";
             MarkAvailable(button, available);
             button.ButtonPressed = pressed;
         }
@@ -62,13 +62,12 @@ public partial class Hud
     private void CreateBuildButtons(HBoxContainer row)
     {
         bool defense = _match.Sim.Defense != null;
-        var iron = (StyleBoxTexture)row.GetThemeStylebox("normal", "Button").Duplicate();
-        iron.ModulateColor = new Color("a3a6ac");
+        var coin = Icons.Coin(1);
         foreach (var type in _match.Sim.Rules.BuildingTypes.Where(t => t.IsBuildable || defense && t.IsCapital).OrderBy(t => _match.Sim.BuildCost(t, _match.LocalFactionId)))
         {
             var button = new Button
             {
-                CustomMinimumSize = new Vector2(96, 54),
+                CustomMinimumSize = new Vector2(101, 54),
                 Icon = Icons.BuildingCard(type.Id, FactionColors.Get(_match.LocalFactionId)),
                 IconAlignment = HorizontalAlignment.Left,
                 ToggleMode = true,
@@ -79,7 +78,6 @@ public partial class Hud
                       + (type.MaxCount > 0 ? "\n" + string.Format(Tr("INFO_LIMIT"), type.MaxCount) : ""),
                 Visible = type.IsBuildable,
             };
-            button.AddThemeStyleboxOverride("normal", iron);
             var column = new VBoxContainer
             {
                 Alignment = BoxContainer.AlignmentMode.Center,
@@ -87,15 +85,27 @@ public partial class Hud
             };
             button.AddChild(column);
             column.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            column.OffsetLeft = 44;
-            column.OffsetRight = -6;
+            column.OffsetLeft = 41;
+            column.OffsetRight = -3;
             column.AddThemeConstantOverride("separation", 0);
             var price = new Label { HorizontalAlignment = HorizontalAlignment.Center };
             var details = new Label { HorizontalAlignment = HorizontalAlignment.Center };
             price.AddThemeFontSizeOverride("font_size", 14);
-            details.AddThemeFontSizeOverride("font_size", 11);
-            details.AddThemeColorOverride("font_color", new Color("ccc6b9"));
-            column.AddChild(price);
+            details.AddThemeFontSizeOverride("font_size", 12);
+            details.AddThemeColorOverride("font_color", new Color("d4deed"));
+            var costRow = new HBoxContainer
+            {
+                Alignment = BoxContainer.AlignmentMode.Center,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            costRow.AddThemeConstantOverride("separation", 3);
+            costRow.AddChild(new TextureRect
+            {
+                Texture = coin, StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            });
+            costRow.AddChild(price);
+            column.AddChild(costRow);
             column.AddChild(details);
             string id = type.Id;
             button.Pressed += () =>

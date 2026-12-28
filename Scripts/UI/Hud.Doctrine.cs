@@ -14,7 +14,8 @@ public partial class Hud
 {
     private VBoxContainer _doctrineRow = null!;
     private Label _doctrineTitle = null!;
-    private readonly List<(Button Button, Doctrine Doctrine)> _doctrineButtons = new();
+    private sealed record DoctrineCard(Button Button, Doctrine Doctrine, VBoxContainer Content, Label Name, Label[] Stats);
+    private readonly List<DoctrineCard> _doctrineButtons = new();
     private (string? Chosen, int Level, int Text) _doctrineShown = ("?", -1, -1);
 
     private void CreateDoctrineRow(Node rows, Node after)
@@ -22,17 +23,48 @@ public partial class Hud
         _doctrineRow = new VBoxContainer();
         _doctrineTitle = new Label();
         _doctrineTitle.AddThemeFontSizeOverride("font_size", 14);
+        _doctrineTitle.AddThemeColorOverride("font_color", new Color("f3d9a8"));
         _doctrineRow.AddChild(_doctrineTitle);
         var buttons = new HBoxContainer();
         _doctrineRow.AddChild(buttons);
         foreach (var doctrine in _match.Sim.Rules.Doctrines)
         {
             var button = new Button { FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            button.AddThemeFontSizeOverride("font_size", 14);
             string id = doctrine.Id;
+            var content = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            button.AddChild(content);
+            content.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            content.OffsetTop = 6;
+            content.AddThemeConstantOverride("separation", 1);
+            var heading = new HBoxContainer
+            {
+                Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            content.AddChild(heading);
+            var (symbol, tint) = id switch
+            {
+                "raid" => (Icons.Symbol.Sword, new Color("ffbf8e")),
+                "fortress" => (Icons.Symbol.Shield, new Color("a3d8ff")),
+                _ => (Icons.Symbol.Medal, new Color("ffda78")),
+            };
+            heading.AddChild(new TextureRect
+            {
+                Texture = Icons.Glyph(symbol), StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            });
+            var name = new Label();
+            name.AddThemeColorOverride("font_color", tint);
+            heading.AddChild(name);
+            var stats = new Label[3];
+            for (int i = 0; i < stats.Length; i++)
+            {
+                stats[i] = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+                stats[i].AddThemeFontSizeOverride("font_size", 13);
+                content.AddChild(stats[i]);
+            }
             button.Pressed += () => _match.Issue(new ChooseDoctrineCommand(_match.LocalFactionId, id));
             buttons.AddChild(button);
-            _doctrineButtons.Add((button, doctrine));
+            _doctrineButtons.Add(new DoctrineCard(button, doctrine, content, name, stats));
         }
         rows.AddChild(_doctrineRow);
         rows.MoveChild(_doctrineRow, after.GetIndex() + 1);
@@ -55,30 +87,44 @@ public partial class Hud
             _doctrineTitle.Text = string.Format(Tr("HUD_DOCTRINE_CHOSEN"), Tr(HudText.DoctrineKey(doctrine)));
             _doctrineTitle.TooltipText = HudText.DescribeDoctrine(sim, doctrine);
             _doctrineTitle.MouseFilter = Control.MouseFilterEnum.Pass;
-            foreach (var (button, _) in _doctrineButtons)
-                button.Visible = false;
+            foreach (var card in _doctrineButtons)
+                card.Button.Visible = false;
             return;
         }
         _doctrineTitle.Text = level < sim.Rules.DoctrineBarracks
-            ? string.Format(Tr("HUD_DOCTRINE_LOCKED"), sim.Rules.DoctrineBarracks)
+            ? string.Format(Tr("HUD_DOCTRINE_LOCKED"), level, sim.Rules.DoctrineBarracks)
             : Tr("HUD_DOCTRINE_CHOOSE");
         _doctrineTitle.TooltipText = "";
-        foreach (var (button, option) in _doctrineButtons)
+        foreach (var (button, option, content, name, stats) in _doctrineButtons)
         {
             var error = sim.CanChooseDoctrine(_match.LocalFactionId, option.Id);
             button.Visible = true;
-            button.Text = Tr(HudText.DoctrineKey(option)) + "\n"
-                + string.Format(Tr("DOCTRINE_SPEED"), (option.SpeedFactor - 1f) * 100f) + "\n"
-                + string.Format(Tr("DOCTRINE_HEALTH"), (option.HealthFactor - 1f) * 100f) + "\n"
-                + string.Format(Tr("DOCTRINE_COST"), (option.CostFactor - 1f) * 100f);
+            name.Text = Tr(HudText.DoctrineKey(option));
+            bool open = error == DoctrineError.None;
+            content.Modulate = open ? Colors.White : new Color("b5bccc");
+            void Stat(int index, string key, float value, bool lowerIsBetter = false)
+            {
+                var label = stats[index];
+                label.Visible = open;
+                label.Text = string.Format(Tr(key), value);
+                label.AddThemeColorOverride("font_color", (value < 0) == lowerIsBetter ? UiPalette.Friendly : new Color("ffa795"));
+            }
             if (option.FortIncome > 0)
-                button.Text = string.Join("\n", Tr(HudText.DoctrineKey(option)),
-                    string.Format(Tr("DOCTRINE_BUILD"), (option.ConstructionSpeed - 1f) * 100f),
-                    string.Format(Tr("DOCTRINE_UPKEEP"), (option.UpkeepFactor - 1f) * 100f),
-                    string.Format(Tr("DOCTRINE_FORT"), option.FortIncome));
-            MarkAvailable(button, error == DoctrineError.None);
+            {
+                Stat(0, "DOCTRINE_BUILD", (option.ConstructionSpeed - 1f) * 100f);
+                Stat(1, "DOCTRINE_UPKEEP", (option.UpkeepFactor - 1f) * 100f, true);
+                Stat(2, "DOCTRINE_FORT", option.FortIncome);
+            }
+            else
+            {
+                Stat(0, "DOCTRINE_SPEED", (option.SpeedFactor - 1f) * 100f);
+                Stat(1, "DOCTRINE_HEALTH", (option.HealthFactor - 1f) * 100f);
+                Stat(2, "DOCTRINE_COST", (option.CostFactor - 1f) * 100f, true);
+            }
+            button.CustomMinimumSize = content.GetCombinedMinimumSize() + new Vector2(16, 12);
             string about = HudText.DescribeDoctrine(sim, option);
-            button.TooltipText = error == DoctrineError.None ? about : HudText.Describe(error, sim.Rules.DoctrineBarracks) + "\n" + about;
+            button.AccessibilityName = name.Text;
+            button.TooltipText = open ? about : HudText.Describe(error, sim.Rules.DoctrineBarracks) + "\n" + about;
         }
     }
 }

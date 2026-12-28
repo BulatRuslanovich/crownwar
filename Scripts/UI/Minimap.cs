@@ -18,11 +18,11 @@ public partial class Minimap : Control
 {
     private static readonly Color ViewFrame = new("ffe3a3");
     private static readonly Color Gold = UiPalette.Gold;
-    private static readonly Color Unexplored = new(0.075f, 0.064f, 0.072f, 0.82f);
-    private static readonly Color Remembered = new(0.12f, 0.10f, 0.09f, 0.48f);
+    private static readonly Color Unexplored = new(0.028f, 0.066f, 0.125f, 0.70f);
+    private static readonly Color Remembered = new(0.10f, 0.125f, 0.16f, 0.39f);
     private static readonly Color Parchment = new("dbbd82");
     private static readonly Color Ink = new("362b24");
-    private static readonly Color Sea = new("42697a");
+    private static readonly Color Sea = new("3b88a8");
     private static readonly Color AlertColor = UiPalette.Hostile;
     private static readonly Color NightShade = new(0.05f, 0.08f, 0.25f, 0.35f);
     private static readonly Color Moon = new("e8ecff");
@@ -153,8 +153,10 @@ public partial class Minimap : Control
 
         foreach (var deposit in _match.Sim.Deposits)
         {
-            var color = deposit.IsExhausted ? Gold.Darkened(0.5f) : Gold;
-            DrawRect(new Rect2(ToMinimap(new(deposit.Anchor.X, deposit.Anchor.Y)), Vector2.One * GoldDeposit.Size * s), color);
+            var color = deposit.IsExhausted ? Gold.Darkened(0.55f) : Gold;
+            var ore = new Rect2(ToMinimap(new(deposit.Anchor.X, deposit.Anchor.Y)), Vector2.One * GoldDeposit.Size * s);
+            DrawRect(ore.Grow(0.8f), Ink);
+            DrawRect(ore, color);
         }
         // Scouted enemy buildings now in the fog: dimmed, where they were last seen.
         foreach (var (id, seen) in _scouted)
@@ -173,6 +175,15 @@ public partial class Minimap : Control
             var rect = new Rect2(ToMinimap(new(building.Anchor.X, building.Anchor.Y)), Vector2.One * building.Type.Size * s);
             DrawRect(rect.Grow(0.5f), Colors.Black);
             DrawRect(rect, building.IsComplete ? color : color with { A = 0.5f });
+            if (building.Type.IsCapital && building.IsComplete)
+            {
+                // A crenellated marker remains distinct from towers even on the largest maps.
+                var at = rect.GetCenter().Round();
+                DrawRect(new Rect2(at.X - 4, at.Y - 4, 9, 8), UiPalette.Outline);
+                DrawRect(new Rect2(at.X - 3, at.Y - 1, 7, 4), color.Lightened(0.22f));
+                for (int x = -3; x <= 3; x += 3)
+                    DrawRect(new Rect2(at.X + x, at.Y - 3, 1, 2), ViewFrame);
+            }
         }
         foreach (var unit in _match.Sim.Units)
         {
@@ -216,8 +227,8 @@ public partial class Minimap : Control
         var view = new Rect2(Offset + shown.Position / SimConvert.TileSize * s, shown.Size / SimConvert.TileSize * s).Intersection(area);
         DrawRect(area.Grow(2), new Color("a88251"), filled: false, width: 1f);
         DrawRect(area, Ink, filled: false, width: 1f);
-        // A small north star in the binding, outside the playable map.
-        var north = area.Position - new Vector2(6, 4);
+        // Keep the north star inside the top-left corner of the frame.
+        var north = area.Position + new Vector2(8, 8);
         _match.Disc.Draw(this, north, 6, Ink);
         DrawLine(north + Vector2.Up * 6, north + Vector2.Down * 6, Parchment, 1);
         DrawLine(north + Vector2.Left * 5, north + Vector2.Right * 5, Parchment, 1);

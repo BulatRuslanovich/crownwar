@@ -55,6 +55,8 @@ public partial class Hud : CanvasLayer
     private Control _buildingPanel = null!;
     private Label _title = null!;
     private Label _info = null!;
+    private ProgressBar _durability = null!;
+    private readonly StyleBoxFlat _durabilityFill = new();
     /// <summary>The "i" by the title: what the building does, in its tooltip.</summary>
     private Control _about = null!;
     private Container _recruitRow = null!;
@@ -81,6 +83,19 @@ public partial class Hud : CanvasLayer
     {
         _match = match;
         _placement = placement;
+        var actions = new Theme();
+        var menu = GD.Load<Theme>("res://Assets/UI/menu_theme.tres");
+        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+        {
+            var style = (StyleBoxFlat)menu.GetStylebox(state, "Button").Duplicate();
+            style.ContentMarginLeft = style.ContentMarginRight = 6;
+            style.ContentMarginTop = style.ContentMarginBottom = 5;
+            if (state is "pressed" or "hover_pressed")
+                style.BorderColor = new Color("ffcd68");
+            actions.SetStylebox(state, "Button", style);
+        }
+        foreach (string name in new[] { "BuildingPanel", "BuildBar", "SelectionPanel", "ResourceBar" })
+            GetNode<Control>(name).Theme = actions;
         _gold = GetNode<Label>("ResourceBar/Row/Gold");
         _income = GetNode<Label>("ResourceBar/Row/Income");
         _income.MouseFilter = Control.MouseFilterEnum.Pass; // labels ignore the mouse by default: no tooltip
@@ -92,6 +107,9 @@ public partial class Hud : CanvasLayer
         _title.GetParent().MoveChild(_buildingArt, 0);
         _about = GetNode<Control>("BuildingPanel/Rows/TitleRow/About");
         _info = GetNode<Label>("BuildingPanel/Rows/Info");
+        _durability = GetNode<ProgressBar>("BuildingPanel/Rows/Durability");
+        _durability.AddThemeStyleboxOverride("fill", _durabilityFill);
+        _durability.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color("050b13") });
         _recruitRow = GetNode<Container>("BuildingPanel/Rows/RecruitButtons");
         CreateDoctrineRow(GetNode("BuildingPanel/Rows"), _recruitRow);
         _toCastle = new Button { FocusMode = Control.FocusModeEnum.None, Visible = false };

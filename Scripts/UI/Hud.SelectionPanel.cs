@@ -99,7 +99,8 @@ public partial class Hud
             child.QueueFree();
         foreach (var (id, ofType) in groups)
         {
-            var type = _match.Sim.Rules.Units.Get(id);
+            // The selected recruit may have been trained with doctrine modifiers.
+            var type = units.First(u => u.Type.Id == id).Type;
             var button = new Button
             {
                 Text = groups.Count == 1 ? Names.Of(type) + $"  ×{ofType}" : $"×{ofType}",

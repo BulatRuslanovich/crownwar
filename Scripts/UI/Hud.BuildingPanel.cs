@@ -109,6 +109,9 @@ public partial class Hud
         // Own buildings need no owner in the title (and the short title keeps the panel clear of the build bar).
         _title.Text = $"{Names.Of(building.Type)}{level}" + (own ? "" : $" ({Names.Faction(building.FactionId)})");
         string info = string.Format(Tr("HUD_HEALTH"), building.Health, building.MaxHealth);
+        float fraction = building.Health / (float)building.MaxHealth;
+        _durability.Value = 100.0 * fraction;
+        _durabilityFill.BgColor = UiPalette.Health(fraction);
         if (!building.IsComplete)
             info += "\n" + string.Format(Tr("HUD_UNDER_CONSTRUCTION"), building.ConstructionProgress * 100f);
         else if (building.Deposit is { } deposit)
@@ -147,7 +150,8 @@ public partial class Hud
             _recruitShown[i] = shown;
             // A kind not opened yet (too few barracks) is not shown at all.
             button.Visible = error != RecruitError.Locked;
-            button.Text = $"{type.Cost}{Tr("HUD_GOLD_SHORT")}";
+            button.Text = $"{type.Cost} {Tr("HUD_GOLD_SHORT")}";
+            button.AccessibilityName = $"{Names.Of(type)} {button.Text}";
             MarkAvailable(button, error == RecruitError.None);
             string about = HudText.DescribeUnitType(_match.Sim, type);
             button.TooltipText = error == RecruitError.None ? about : HudText.Describe(error) + "\n" + about;
@@ -279,6 +283,7 @@ public partial class Hud
                 Icon = Icons.Unit(typeId, FactionColors.Get(_match.LocalFactionId)),
                 // A quarter of the panel each, however many kinds are open: the grid never changes its look.
                 CustomMinimumSize = new Vector2(RecruitButtonWidth, 0),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             };
             // Compact like the build bar, so four fit in a row of the panel.
             button.AddThemeConstantOverride("icon_max_width", 22);
