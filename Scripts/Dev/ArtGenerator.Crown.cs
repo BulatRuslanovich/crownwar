@@ -91,17 +91,27 @@ public static partial class ArtGenerator
         {
             b.Hood(LeatherR);
             b.Scarf();
+            f.TeamStroke(b.Head.X - 4, b.Head.Y - 2, b.Head.X + 3, b.Head.Y - 2, 2.2f, 0.7f);
+            f.Dot(b.Head.X - 2, b.Head.Y - 3, BrassR.Glint, 2, 2);
             var pack = b.Hip - new Vector2(5, 6);
             f.Stroke(pack.X, pack.Y - 4, pack.X, pack.Y + 3, 5, DarkWoodR);
             f.Stroke(pack.X - 2, pack.Y - 4, pack.X + 1, pack.Y - 4, 3, ParchmentR);
             f.TeamStroke(pack.X - 2, pack.Y, pack.X + 1, pack.Y, 2);
+            f.Stroke(pack.X - 3, pack.Y + 1, pack.X - 5, pack.Y - 8, 1.8f, WoodR);
+            f.Stroke(pack.X - 7, pack.Y - 7, pack.X - 3, pack.Y - 9, 2.4f, SteelR, 0.6f);
+            f.Dot(pack.X - 5, pack.Y - 9, BrassR.Light, 2, 2);
         }
         else
             b.KettleHat(standard ? BrassR : BlackSteelR);
 
         var far = b.Arm(false, b.FarShoulder + new Vector2(2.5f, p.Windup ? 3f : 5f), cloth, metal);
         if (guard || kind == "spearman")
-            KiteShield(f, far + new Vector2(1f, 1f), guard ? 1f : 0.72f);
+            KiteShield(f, far + new Vector2(1f, 1f), guard ? 1.12f : 0.72f);
+        if (guard)
+        {
+            var boss = (Vector2I)f.P(far.X + 1, far.Y + 0.5f).Round();
+            CrownMark(f.C, boss.X, boss.Y);
+        }
 
         var hand = b.NearShoulder + new Vector2(1, 5);
         if (engineer)
@@ -112,18 +122,23 @@ public static partial class ArtGenerator
         }
         else if (standard)
         {
-            float x = hand.X - 1, y = hand.Y - 23 + (p.Windup ? -2 : p.Strike ? 2 : 0);
+            float x = hand.X - 1, y = Mathf.Max(3f, hand.Y - 23 + (p.Windup ? -2 : p.Strike ? 2 : 0));
             f.Stroke(x, 38, x, y, 2f, DarkWoodR, 0.5f);
             f.Ball(x, y - 1, 1.8f, 2, GoldR, 0.8f);
-            for (int i = 1; i <= 13; i++)
+            // Rasterise the forked standard at sheet resolution so a moving fold cannot open a gap.
+            var pole = (Vector2I)f.P(x, y + 1).Round();
+            for (int i = 1; i <= 14; i++)
             {
-                float wave = Mathf.Sin(i * 0.5f - p.Phase * Mathf.Tau);
-                float top = y + 1 + wave * i * 0.12f;
-                f.TeamStroke(x - i, top, x - i, top + 8, 1.4f, wave);
-                f.Dot(x - i, top + 8, GoldR.Light);
+                float phase = i * 0.45f - p.Phase * Mathf.Tau;
+                int top = pole.Y + Mathf.RoundToInt(Mathf.Sin(phase) * i * 0.12f);
+                float fold = Mathf.Cos(phase);
+                for (int j = 1; j < 10; j++)
+                    if (i <= 10 + Mathf.Abs(j - 5))
+                        f.C.TeamLit(pole.X - i, top + j, fold);
+                f.C.Px(pole.X - i, top, fold > 0 ? GoldR.Glint : BrassR.Base);
+                f.C.Px(pole.X - i, top + 10, BrassR.Light);
             }
-            f.Stroke(x - 6, y + 2, x - 6, y + 7, 1.7f, GoldR, 1f);
-            f.Stroke(x - 8, y + 4, x - 4, y + 4, 1.7f, GoldR, 1f);
+            CrownMark(f.C, pole.X - 6, pole.Y + 5);
         }
         else
         {
@@ -149,7 +164,7 @@ public static partial class ArtGenerator
         var axis = (end - hand).Normalized();
         var side = axis.Orthogonal() * 2.8f;
         f.Stroke(hand.X - axis.X * 2, hand.Y - axis.Y * 2, end.X, end.Y, 1.8f, WoodR);
-        f.Stroke(end.X - side.X, end.Y - side.Y, end.X + side.X, end.Y + side.Y, 3.8f, PlateR, 0.4f);
+        f.Stroke(end.X - side.X, end.Y - side.Y, end.X + side.X, end.Y + side.Y, 4.6f, PlateR, 0.7f);
         f.Ball(end.X, end.Y, 1f, 1f, BrassR);
     }
 
@@ -177,7 +192,10 @@ public static partial class ArtGenerator
             f.Ball(10 + i * 5, 20, 5, 6f, ParchmentR, 0.35f - 0.3f * i);
         f.Poly(null, (x, y) => 0.9f - (y - 15) * 0.28f,
             11, 14, 17, 14, 19, 23, 15, 27, 10, 23);
-        f.Stroke(13, 23, 17, 23, 2, GoldR, 0.8f);
+        f.Ball(14.5f, 20, 2.7f, 3, GoldR, 0.8f);
+        f.Dot(14, 18, Holy, 1, 3);
+        f.Stroke(11, 23, 15, 26, 1.3f, BrassR, 1);
+        f.Stroke(15, 26, 18, 23, 1.3f, BrassR, 0.5f);
         foreach (int i in new[] { 6, 23 })
             f.Stroke(i, 22, i, 31, 1.5f, IronR);
         f.Stroke(7, 17, 7, 6, 1.4f, DarkWoodR);
