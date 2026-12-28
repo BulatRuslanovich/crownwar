@@ -164,14 +164,18 @@ public sealed partial class BotBrain
             return producer.Type.Recruits.Select(id => _sim.UnitTypeFor(FactionId, id)).OrderBy(t => t.BarracksRequired).First();
         // Siege engines come once there is an army to escort them: about one per five soldiers (towers do not fall
         // to swords); a monk per eight.
-        var army = _sim.Units.Where(u => u.ControlledBy(FactionId)).ToList();
-        bool wantRam = army.Count >= SiegeFromArmy && army.Count(u => u.Type.IsSiege) * SoldiersPerRam < army.Count;
-        bool wantMonk = army.Count >= MonkEvery && army.Count(u => u.Type.IsHealer) * MonkEvery < army.Count;
+        var army = _sim.Units.Where(u => u.ControlledBy(FactionId) && !u.IsCaravan).Select(u => u.Type).ToList();
+        int escorts = army.Count(IsFrontLine);
+        bool wantRam = army.Count >= SiegeFromArmy && army.Count(u => u.IsSiege) * SoldiersPerRam < army.Count
+            && escorts >= 2;
+        bool wantMonk = army.Count >= MonkEvery && army.Count(u => u.IsHealer) * MonkEvery < army.Count;
+        // A pending specialist already fills its slot, but cannot escort a siege engine yet.
+        army.AddRange(OwnBuildings().SelectMany(b => b.Queue).Select(item => item.Type));
         int siegeKinds = Math.Max(1, options.Count(t => t.IsSiege));
         var weights = options.Select(t => t.IsSiege ? (wantRam ? 0.35f / siegeKinds : 0f)
             : t.IsHealer ? (wantMonk ? 0.15f : 0f)
-            : t.BannerRadius > 0 ? (army.Count(u => u.Type.BannerRadius > 0) * 10 < army.Count ? 0.18f : 0f)
-            : t.Repair > 0 ? (army.Any(u => u.Type.IsSiege) && army.All(u => u.Type.Repair == 0) ? 0.12f : 0f)
+            : t.BannerRadius > 0 ? (army.Count(u => u.BannerRadius > 0) * 10 < army.Count && escorts >= 3 ? 0.18f : 0f)
+            : t.Repair > 0 ? (army.Any(u => u.IsSiege) && army.All(u => u.Repair == 0) ? 0.12f : 0f)
             : BaseWeight(t)).ToArray();
 
         if (_profile.CountersComposition)
@@ -206,20 +210,47 @@ public sealed partial class BotBrain
             }
         }
 
+        // Crown has several support roles competing for the same training slots.
+        int spearIndex = options.FindIndex(t => t.Id == "spearman");
+        if (_profile.ReadsDoctrine && spearIndex >= 0)
+        {
+            var horse = _sim.Rules.Units.All.FirstOrDefault(t => t.Id == "cavalry");
+            bool possible = horse != null && _sim.Factions.Any(f => !f.IsEliminated && _sim.AreEnemies(FactionId, f.Id)
+                && (f.Doctrine == null || horse.Doctrine == null || horse.Doctrine == f.Doctrine));
+            int cavalry = _sim.Units.Count(u => u.Type.Id == "cavalry" && _sim.AreEnemies(FactionId, u.FactionId));
+            weights[spearIndex] *= SpearPriority(possible, cavalry, army.Count(u => u.Id == "spearman"));
+            bool lacksArchers = escorts >= 4 && army.All(u => !u.HitsAir);
+            for (int i = 0; i < options.Count; i++)
+            {
+                var type = options[i];
+                if (army.Count >= 4 && escorts * 3 < army.Count && IsFrontLine(type))
+                    weights[i] *= 2f;
+                if (lacksArchers && type.HitsAir)
+                    weights[i] *= 3f;
+            }
+        }
+
         float roll = (float)_rng.NextDouble() * weights.Sum();
         for (int i = 0; i < options.Count; i++)
         {
             roll -= weights[i];
-            if (roll <= 0f)
+            if (weights[i] > 0f && roll <= 0f)
                 return options[i];
         }
-        return options[^1];
+        int last = Array.FindLastIndex(weights, w => w > 0f);
+        return options[Math.Max(0, last)];
 
         // A fixed mix: mostly infantry, some archers and heavies.
         // Flyers are a seasoning: a griffin now and then, a dragon more rarely.
         static float BaseWeight(UnitType t) => t.IsFlying ? (t.IsRanged ? 0.08f : 0.12f)
             : t.IsRanged ? 0.25f : t.RangedArmor > 0f ? 0.25f : 0.5f;
     }
+
+    private static bool IsFrontLine(UnitType type) => !type.IsFlying && !type.IsRanged && !type.IsSiege
+        && !type.IsHealer && type.Repair == 0 && type.BannerRadius == 0;
+
+    internal static float SpearPriority(bool cavalryPossible, int cavalry, int spears) =>
+        cavalry > spears ? 1.5f : cavalry > 0 ? 0.35f : cavalryPossible && spears == 0 ? 0.3f : 0.05f;
 
     /// <summary>
     /// Commits to a doctrine as soon as the rules allow. Thinking bots take the one whose own kinds hit what the enemies

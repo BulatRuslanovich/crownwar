@@ -9,6 +9,16 @@ namespace Warcrown.Sim.Tests;
 
 public class BotTests
 {
+    [Test]
+    public void SpearsRespondToCavalryWithoutStockpilingReserves()
+    {
+        float reserve = BotBrain.SpearPriority(true, 0, 0);
+        Assert.That(BotBrain.SpearPriority(false, 0, 0), Is.LessThan(reserve));
+        Assert.That(BotBrain.SpearPriority(true, 0, 1), Is.LessThan(reserve));
+        Assert.That(BotBrain.SpearPriority(true, 3, 1), Is.GreaterThan(BotBrain.SpearPriority(true, 3, 3)));
+        Assert.That(BotBrain.SpearPriority(false, 1, 0), Is.GreaterThan(reserve));
+    }
+
     private static void Run(Simulation sim, IReadOnlyList<BotBrain> bots, float seconds, Func<bool>? stop = null)
     {
         for (int i = 0; i < seconds * Simulation.TicksPerSecond && !sim.IsOver && !(stop?.Invoke() ?? false); i++)
