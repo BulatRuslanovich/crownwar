@@ -128,33 +128,26 @@ public partial class BuildingView
         DrawRect(new Rect2(x - 3, -13, 6, 1), Sunlit);
     }
 
-    private void DrawDamage()
-    {
-        float loss = 1f - _building.Health / (float)_building.MaxHealth;
-        if (!_building.IsComplete || loss < 0.24f)
-            return;
-        for (int i = 0; i < 5 * loss; i++)
-        {
-            var p = new Vector2((i % 2 == 0 ? -1 : 1) * FrameWidth * 0.23f, -SpriteHeight * (0.19f + i * 0.07f)).Round();
-            for (int j = 0; j < 4; j++)
-            {
-                var next = p + new Vector2((i + j) % 2 == 0 ? 3 : -2, 3);
-                _overlay.DrawLine(p + Vector2.Right, next + Vector2.Right, Paving, 2);
-                _overlay.DrawLine(p, next, Soot, 2);
-                p = next;
-            }
-        }
-    }
-
     private void DrawFire()
     {
+        var source = _fractures.Count >= 3 ? _fractures[2].Origin :
+            new Vector2(-FrameWidth * 0.22f, -SpriteHeight * 0.4f);
+        source += _body.Position;
+        var glow = _match.Lit(new Color("ff802b"));
+        _smoke.DrawTextureRect(_haloTexture, new Rect2(source - new Vector2(15, 20), new Vector2(30, 30)),
+            false, glow with { A = 0.35f + 0.09f * Mathf.Sin(_time * 17) });
         for (int i = 0; i < 7; i++)
         {
             float t = (_time * 1.5f + i * 0.23f) % 1;
-            var p = new Vector2(-FrameWidth * 0.22f + i % 3 * 3, -SpriteHeight * 0.4f);
-            var flame = _match.Lit(new Color("fb7328").Lerp(Lantern, 1 - t));
-            _smoke.DrawRect(new Rect2((p + new Vector2(t * 4, -16 * t)).Round(), new Vector2(4, 6)), flame with { A = 1 - t });
-            _match.Disc.Draw(_smoke, p + _match.Wind * t + Vector2.Up * (16 + t * 32), 4 + t * 6, Soot with { A = 0.48f * (1 - t) });
+            var p = source + Vector2.Right * (i % 3 - 1) * 3;
+            var flame = glow.Lerp(_match.Lit(Lantern), 1 - t);
+            var tip = p + _match.Wind * (t * t * 0.45f) + new Vector2(Mathf.Sin(i + 8 * t) * 2, -17 * t);
+            var size = new Vector2(4 - 3 * t, 7 - 5 * t).Round();
+            _smoke.DrawRect(new Rect2((tip - size / 2).Round(), size), flame with { A = 1 - t * t });
+            var haze = p + _match.Wind * t + Vector2.Up * (12 + t * 32);
+            float radius = 7 + 11 * t;
+            _smoke.DrawTextureRect(_haloTexture, new Rect2(haze - Vector2.One * radius, Vector2.One * (radius * 2)),
+                false, Soot with { A = 0.58f * (1 - t) });
         }
     }
 }

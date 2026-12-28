@@ -47,8 +47,9 @@ public partial class BuildingsView : Node2D
     {
         switch (e)
         {
-            case Sim.Core.AttackLanded hit when _views.TryGetValue(hit.TargetId, out var struck):
-                struck.Hit();
+            case Sim.Core.AttackLanded hit when _views.TryGetValue(hit.TargetId, out var struck)
+                && struck.Visible && !struck.Ghost && !_match.IsHidden(struck.Building):
+                struck.Hit(SimConvert.ToWorld(hit.Position));
                 break;
             case Sim.Core.BuildingDestroyed destroyed when _views.TryGetValue(destroyed.BuildingId, out var fallen)
                 && fallen.Visible && !fallen.Ghost && (fallen.Building.Type.IsCapital || fallen.Building.Type.IsCitadel):

@@ -125,6 +125,10 @@ public partial class BuildingView : Node2D
             Modulate = value ? GhostTint : Colors.White;
             _overlay.Visible = !value;
             _smoke.Visible = !value;
+            if (_damageLayer != null)
+                _damageLayer.Visible = !value;
+            if (value)
+                ResetDamage();
         }
     }
 
@@ -164,6 +168,7 @@ public partial class BuildingView : Node2D
         }
         bool idle = b.Deposit is { IsExhausted: true };
         Animate((float)delta, b, idle);
+        UpdateDamage((float)delta);
 
         // Deposit bars change in whole percents, so the overlay is not redrawn every tick.
         int deposit = b.Deposit is { IsEndless: false } d ? (int)(DepositFraction(d) * 100f) : 0;
@@ -185,7 +190,11 @@ public partial class BuildingView : Node2D
     }
 
     /// <summary>A blow landed: the walls flash and quiver for a moment (visual only).</summary>
-    public void Hit() => _hitTime = HitSeconds;
+    public void Hit(Vector2 impact)
+    {
+        _hitTime = HitSeconds;
+        _lastImpact = impact - Position;
+    }
 
     /// <summary>The player ordered an attack on it: a short red pulse, so it is clear what was clicked.</summary>
     public void MarkTarget() => _markTime = MarkSeconds;
@@ -323,7 +332,6 @@ public partial class BuildingView : Node2D
 
     private void DrawOverlay()
     {
-        DrawDamage();
         var b = _building;
         float half = b.Type.Size * SimConvert.TileSize / 2f;
         if (!b.IsComplete)
@@ -437,6 +445,7 @@ public partial class BuildingView : Node2D
 
     private void ShowLevel(BuildingType type)
     {
+        ResetDamage();
         _shownTier = type.Tier;
         _spriteName = type.IsCapital ? CapitalStage switch { 1 => "outpost", 3 => "palace", _ => type.Id }
             : Sprites.BuildingName(type);

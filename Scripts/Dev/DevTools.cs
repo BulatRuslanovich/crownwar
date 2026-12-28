@@ -26,7 +26,8 @@ namespace Warcrown.Dev;
 ///   --demo-army=&lt;n&gt;          stress test: n player units and n enemy units (every kind) clash on screen
 ///   --demo-march=&lt;n&gt;         send n friendly units across the screen without an opposing army
 ///   --demo-kingdom=&lt;1-3&gt; build a settlement through ordinary commands before the first frame
-///   --demo-siege              enemy trebuchets fire a volley at the player's barracks
+///   --demo-siege[=1..4]       enemy trebuchets fire at the barracks (four destroy it, fewer show damage)
+///   --demo-repair             put engineers beside the barracks during a siege
 ///   --demo-night             advance to the first night
 ///   --demo-sunset            advance to dusk
 ///   --demo-lineup            line up troops in front of the castle for art comparisons
@@ -90,10 +91,12 @@ public static class DevTools
             DemoUpgrade(match);
         if (Arg(args, "--demo-gold") is { } gold)
             match.Sim.GetFaction(match.LocalFactionId)!.Treasury.Add(int.Parse(gold, CultureInfo.InvariantCulture));
+        int siege = int.TryParse(Arg(args, "--demo-siege"), out int guns) ? Math.Clamp(guns, 1, 4)
+            : Has(args, "--demo-siege") ? 4 : 0;
         if (Arg(args, "--demo-kingdom") is { } stage)
             DemoKingdom(match, int.Parse(stage, CultureInfo.InvariantCulture));
-        else if (Has(args, "--demo-siege"))
-            DemoKingdom(match, 2);
+        else if (siege > 0)
+            DemoKingdom(match, siege < 4 ? 3 : 2);
         if (args.Contains("--demo-night") || args.Contains("--demo-sunset"))
         {
             var sim = match.Sim;
@@ -110,8 +113,8 @@ public static class DevTools
         }
         if (args.Contains("--demo-build"))
             DemoBuild(match);
-        if (Has(args, "--demo-siege"))
-            DemoSiege(match);
+        if (siege > 0)
+            DemoSiege(match, siege, Has(args, "--demo-repair"));
         if (args.Contains("--demo-far-build"))
             DemoFarBuild(match);
         if (Arg(args, "--demo-recruit") is { } recruit)
@@ -195,20 +198,28 @@ public static class DevTools
     private static Building PlayerCapital(MatchController match) =>
         match.Sim.GetBuilding(match.Sim.GetFaction(match.LocalFactionId)!.CapitalId)!;
 
-    private static void DemoSiege(MatchController match)
+    private static void DemoSiege(MatchController match, int count, bool repair)
     {
         var sim = match.Sim;
-        var target = sim.Buildings.FirstOrDefault(b => b.FactionId == match.LocalFactionId && b.Type.Id == "barracks");
+        var barracks = sim.Buildings.Where(b => b.FactionId == match.LocalFactionId && b.Type.Id == "barracks");
+        var target = count < 4 ? barracks.MinBy(b => b.Position.X) : barracks.FirstOrDefault();
         var enemy = sim.Factions.FirstOrDefault(f => sim.AreEnemies(match.LocalFactionId, f.Id));
         if (target == null || enemy == null)
             return;
         var origin = Cell.FromPosition(target.Position - new SimVector2(6, 0));
         if (sim.Map.FindNearestInComponent(origin, TileGrid.AnyComponent, 8) is not { } site)
             return;
-        var guns = Sim.Units.Formation.ComputeSlots(sim.Map, site.Center, 4, 0.6f)
+        var guns = Sim.Units.Formation.ComputeSlots(sim.Map, site.Center, count, 0.6f)
             .Select(p => sim.SpawnUnit("trebuchet", enemy.Id, p).Id).ToArray();
         match.Issue(new AttackCommand(enemy.Id, guns, target.Id));
-        match.Camera.CenterOn(SimConvert.ToWorld((target.Position + site.Center) / 2));
+        if (repair)
+        {
+            var worksite = Cell.FromPosition(target.Position + new SimVector2(0, 2));
+            if (sim.Map.FindNearestInComponent(worksite, TileGrid.AnyComponent, 5) is { } crew)
+                foreach (var slot in Sim.Units.Formation.ComputeSlots(sim.Map, crew.Center, 4, 0.4f))
+                    sim.SpawnUnit("engineer", match.LocalFactionId, slot);
+        }
+        match.Camera.CenterOn(SimConvert.ToWorld(count < 4 ? target.Position : (target.Position + site.Center) / 2));
     }
 
     private static void DemoKingdom(MatchController match, int stage)
