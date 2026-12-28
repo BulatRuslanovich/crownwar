@@ -64,6 +64,11 @@ public partial class BuildingView
                 float x = side * (half + 6);
                 if (!Open(x, 2))
                     continue;
+                if (Keep)
+                {
+                    DrawGateLantern(x);
+                    continue;
+                }
                 for (int y = -14; y <= 2; y += 8)
                 {
                     DrawRect(new Rect2(x - 2, y - 9, 4, 11), Beam);
@@ -71,12 +76,6 @@ public partial class BuildingView
                     if (y < 2)
                         DrawRect(new Rect2(x - 1, y - 5, 2, 8), Sunlit);
                 }
-                if (!Keep)
-                    continue;
-                DrawRect(new Rect2(x - 1, -18, 3, 19), Beam);
-                DrawRect(new Rect2(x - 4, -22, 8, 10), Soot);
-                DrawRect(new Rect2(x - 2, -20, 4, 6), Lantern);
-                DrawRect(new Rect2(x - 2, -24, 4, 2), Sunlit);
             }
         }
         if (_building.Type.Id == "barracks")
@@ -110,6 +109,23 @@ public partial class BuildingView
                 DrawRect(new Rect2(x, y, 4, 3), i % 4 == 0 ? Sunlit : Paving);
             }
         }
+    }
+
+    private void DrawGateLantern(float x)
+    {
+        DrawRect(new Rect2(x - 2, -14, 4, 15), Soot);
+        DrawRect(new Rect2(x - 1, -13, 2, 13), Beam);
+        DrawRect(new Rect2(x - 1, -11, 1, 9), Sunlit);
+        DrawRect(new Rect2(x - 4, -2, 8, 3), Soot);
+        DrawRect(new Rect2(x - 3, -2, 6, 2), Paving);
+        DrawRect(new Rect2(x - 1, -26, 2, 3), Sunlit);
+        DrawRect(new Rect2(x - 3, -24, 6, 2), Soot);
+        DrawRect(new Rect2(x - 5, -22, 10, 2), Soot);
+        DrawRect(new Rect2(x - 4, -20, 8, 8), Soot);
+        DrawRect(new Rect2(x - 3, -20, 6, 6), new Color("dc7933"));
+        DrawRect(new Rect2(x - 2, -20, 4, 5), Lantern);
+        DrawRect(new Rect2(x - 1, -19, 2, 3), new Color("fff3b3"));
+        DrawRect(new Rect2(x - 3, -13, 6, 1), Sunlit);
     }
 
     private void DrawDamage()

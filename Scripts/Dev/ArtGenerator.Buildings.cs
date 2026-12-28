@@ -24,10 +24,10 @@ public static partial class ArtGenerator
     /// <summary>How far the buildings' mid tones and shadows sink towards the dusk (see <see cref="Ramp.Of"/>).</summary>
     private const float BuildingMood = 0.3f;
     /// <summary>How much darker than the banners the slates stained in the owner's colours are (light levels).</summary>
-    private const float RoofStain = 1.05f;
+    private const float RoofStain = 0.78f;
 
-    private static readonly Ramp WallR = new(new("1c1e30"), new("39404f"), new("5e626a"), new("898887"), new("c4b397"));
-    private static readonly Ramp WallLightR = new(new("242739"), new("495161"), new("787a7c"), new("aca697"), new("e5cfab"));
+    private static readonly Ramp WallR = new(new("151c31"), new("2f3b53"), new("565e71"), new("908d8a"), new("d1b998"));
+    private static readonly Ramp WallLightR = new(new("222739"), new("454e68"), new("80808a"), new("b8ad99"), new("f7dfb3"));
     private static readonly Ramp FlagstoneR = Ramp.Of(new Color("8a847b"), 0.8f, mood: BuildingMood);
     private static readonly Ramp MossR = Ramp.Of(new Color("4f5b35"), 0.8f, mood: BuildingMood);
     private static readonly Ramp PlasterR = Ramp.Of(new Color("a39780"), 0.8f, mood: BuildingMood);
@@ -37,7 +37,7 @@ public static partial class ArtGenerator
     private static readonly Ramp GlassR = Ramp.Of(new Color("2c2630"), mood: BuildingMood);
     private static readonly Ramp DoorR = Ramp.Of(new Color("4e3320"), mood: BuildingMood);
     private static readonly Ramp RockR = Ramp.Of(new Color("8a7f72"), mood: BuildingMood * 0.5f);
-    private static readonly Ramp OreR = Ramp.Of(new Color("e9b93c"), mood: BuildingMood);
+    private static readonly Ramp OreR = new(new("563329"), new("a45a22"), new("e69b25"), new("ffcf49"), new("fff09e"));
 
     /// <summary>
     /// A building's sheet: <see cref="ArtLayout.BuildingFrames"/> frames of <paramref name="w"/>×<paramref name="h"/>
@@ -280,10 +280,14 @@ public static partial class ArtGenerator
                 float inRow = rows - row;
                 int tab = (int)Mathf.Floor((Mathf.Asin(sin) * r * t + row % 2 * 1.5f) / 3f);
                 int h = Hash(tab, row, salt + 31);
-                float light = CylinderShade(sin) * 1.4f + 0.4f + (inRow > 0.72f ? -0.8f : inRow < 0.3f ? 0.25f : 0f) + (h % 3 - 1) * 0.07f;
+                float light = CylinderShade(sin) * 1.55f + 0.4f + (inRow > 0.72f ? -1f : inRow < 0.3f ? 0.35f : 0f) + (h % 5 - 2) * 0.16f;
                 bool eave = y >= yBottom - 1;
-                if (eave && gilded)
+                // Narrow raised seams trace the slope. A second brass band marks the royal turrets.
+                bool band = gilded && tall >= 26 && Mathf.Abs(t - 0.72f) * tall < 0.65f;
+                if ((eave && gilded) || band)
                     c.Shade(x, y, GoldR, light);
+                else if (tall >= 19 && Mathf.Abs(dx + 0.46f * r * t) < 0.52f && !eave)
+                    c.Px(x, y, inRow < 0.68f ? SteelR.Light : SlateR.Base);
                 else if (material is { } m)
                     c.Shade(x, y, m, eave ? -1.4f : light);
                 else if (eave)
@@ -311,7 +315,7 @@ public static partial class ArtGenerator
                 int tab = (x + row % 2 * 2) / 4;
                 int h = Hash(tab, row, salt + 70);
                 float l = light + (inRow == 0 ? 0.35f : inRow == 2 ? -0.7f : 0f) + ((x + row % 2 * 2) % 4 == 3 ? -0.4f : 0f)
-                          + (h % 3 - 1) * 0.07f - (x >= x1 - 2 ? 0.4f : 0f) + (x <= x0 + 1 ? 0.3f : 0f);
+                          + (h % 5 - 2) * 0.19f - (x >= x1 - 2 ? 0.6f : 0f) + (x <= x0 + 1 ? 0.45f : 0f);
                 if (y >= bottom - 1)
                     c.Shade(x, y, SlateR, -1.3f);
                 else
@@ -335,11 +339,16 @@ public static partial class ArtGenerator
                 if (frame)
                     c.Shade(x + i, y + j, WallLightR, j == h ? 1.2f : i < 0 ? 0.6f : -0.5f);
                 else
-                    c.Shade(x + i, y + j, GlassR, i == 0 || j == 0 ? -1.2f : (i + j) % 5 == 0 ? 0.4f : -0.3f);
+                {
+                    bool lead = (w >= 4 && i == w / 2 && j > 0) || (h >= 8 && j == h / 3);
+                    bool glint = (i + j) % 7 < 2;
+                    c.Px(x + i, y + j, lead ? GlassR.Deep : glint ? new Color("62758c") : new Color("222139"));
+                    if (!lead)
+                        c.Lit(x + i, y + j, 1, 1, WindowGlow.Darkened(glint ? 0.08f : 0.27f));
+                }
             }
-        if (w >= 4)
-            c.Rect(x + w / 2, y + 1, 1, h - 1, WallR.Shade);
-        c.Lit(x, y, w, h, WindowGlow);
+        c.Rect(x - 1, y + h, w + 2, 1, WallLightR.Glint);
+        c.Rect(x, y + h + 1, w + 2, 1, WallR.Shade);
     }
 
     /// <summary>An arrow slit: a narrow dark cut with a lit sill.</summary>
@@ -357,7 +366,13 @@ public static partial class ArtGenerator
         c.Rect(x, y, w, h, GlassR.Shade);
         c.Rect(x + w / 2, y, 1, h, DarkWoodR.Deep);
         c.Rect(x, y + h / 2, w, 1, DarkWoodR.Deep);
-        c.Lit(x, y, w, h, WindowGlow);
+        for (int j = 0; j < h; j++)
+            for (int i = 0; i < w; i++)
+                if (i != w / 2 && j != h / 2)
+                {
+                    c.Px(x + i, y + j, j < h / 2 ? new Color("8c6145") : new Color("523d3a"));
+                    c.Lit(x + i, y + j, 1, 1, WindowGlow);
+                }
         // A shutter hanging open on either side.
         c.Block(x - 3, y, 2, h, WoodR, bias: 0.2f);
         c.Block(x + w + 1, y, 2, h, WoodR, bias: -0.4f);
@@ -406,11 +421,16 @@ public static partial class ArtGenerator
                 bool rim = arched ? d <= rad + 3f : i >= -3 && i < w + 3;
                 if (inner)
                 {
-                    bool bar = j < h * 0.55f && (i % 3 == 1 || j % 4 == 3);
+                    int drop = h * 5 / 9;
+                    bool bar = j <= drop && (i % 4 == 1 || j % 5 == 2 || j == drop);
                     if (bar)
-                        c.Shade(x + i, y + j, IronR, i % 3 == 1 ? 0.3f - j * 0.02f : -0.4f);
+                        c.Shade(x + i, y + j, IronR, i % 4 == 1 ? (j % 5 == 2 ? 1.6f : 0.6f) : -0.7f);
+                    else if (j == drop + 1 && i % 4 == 1)
+                        c.Px(x + i, y + j, SteelR.Light);
+                    else if (j > h - 5)
+                        c.Shade(x + i, y + j, CourtR, j == h - 2 || i % 6 == 2 ? -1.5f : -0.6f);
                     else
-                        c.Shade(x + i, y + j, GlassR, -1.8f + (j > h - 4 ? 0.5f : 0f));
+                        c.Px(x + i, y + j, Mathf.Abs(dx) > rad - 3 ? new Color("493035") : new Color("151322"));
                 }
                 else if (rim)
                 {
@@ -420,7 +440,20 @@ public static partial class ArtGenerator
                     c.Shade(x + i, y + j, gilded ? GoldR : WallLightR, light);
                 }
             }
-        c.Lit(x + 2, y + h - 5, w - 4, 4, new Color("6e3a12")); // lamplight on the passage floor
+        c.LitSoft(x + 1, y + h - 7, w - 2, 7, new Color("ba541c"));
+        if (w >= 20)
+        {
+            // Chains vanish into a recess beside the gate. A pair of lit sconces frames the passage.
+            foreach (int side in new[] { -1, 1 })
+            {
+                int px = x + w / 2 + side * (w / 2 - 3);
+                for (int j = 0; j < 5; j++)
+                    c.Px(px, y + h - 7 + j, j % 2 == 0 ? IronR.Base : IronR.Shade);
+                c.Rect(px - 1, y + h - 9, 3, 2, BrassR.Shade);
+                c.Rect(px, y + h - 11, 1, 3, FireLight);
+                c.LitSoft(px - 2, y + h - 12, 5, 6, FireGlow);
+            }
+        }
     }
 
     /// <summary>
@@ -445,7 +478,13 @@ public static partial class ArtGenerator
                     c.TeamLit(x + i, y + j, light);
             }
         int cx = x + (w - 1) / 2, cy = y + h / 2 - 1;
-        if (w >= 8)
+        if (w >= 13 && h >= 20)
+        {
+            CrownMark(c, cx, cy);
+            for (int i = -1; i <= 1; i++)
+                c.Px(cx + i * 3, cy + 5 + Mathf.Abs(i), GoldR.Light);
+        }
+        else if (w >= 8)
             Lily(c, cx, cy);
         else
         {
@@ -454,6 +493,25 @@ public static partial class ArtGenerator
             c.Px(cx, cy, GoldR.Light);
             c.Px(cx + 1, cy, GoldR.Base);
             c.Px(cx, cy + 1, GoldR.Base);
+        }
+    }
+
+    /// <summary>Nine-pixel crown with three pearl tips and a ruby in the band.</summary>
+    private static void CrownMark(PixelCanvas c, int x, int y)
+    {
+        string[] rows = { "....*....", "*...#...*", "##.###.##", ".#######.", ".#######.", ".---@---.", ".*******." };
+        for (int j = 0; j < rows.Length; j++)
+        for (int i = 0; i < rows[j].Length; i++)
+        {
+            char pixel = rows[j][i];
+            if (pixel == '.')
+                continue;
+            c.Px(x - 4 + i, y - 2 + j, GlassR.Deep);
+            c.Px(x - 4 + i, y - 3 + j, pixel switch
+            {
+                '*' => new Color("fff3bc"), '@' => new Color("e34635"), '-' => BrassR.Shade,
+                _ => i <= 4 ? GoldR.Light : GoldR.Base,
+            });
         }
     }
 
@@ -491,9 +549,17 @@ public static partial class ArtGenerator
             float slope = Mathf.Cos(i * 0.6f - frame * Mathf.Pi / 2f);
             int dy = (int)Mathf.Round((wave + 1f) / 2f * amplitude);
             float fold = slope * amplitude * 0.5f;
-            int height = i == length ? 3 : 8 - (i > length - 3 ? (i - (length - 3)) : 0);
+            int height = length >= 18 ? 11 : 8;
             for (int j = 0; j < height; j++)
-                c.TeamLit(x + 1 + i, y + 1 + dy + j + (8 - height) / 2, (j == 0 ? 0.9f : j == height - 1 ? -0.9f : 0.2f) + fold);
+            {
+                if (i > length - 5 + Mathf.Abs(j - (height - 1) / 2f))
+                    continue;
+                int px = x + 1 + i, py = y + 1 + dy + j;
+                if (length >= 18 && (j == 0 || j == height - 1 || Mathf.Abs(i - 6) + Mathf.Abs(j - 5) <= 2))
+                    c.Shade(px, py, GoldR, fold + (j == 0 ? 1f : 0.2f));
+                else
+                    c.TeamLit(px, py, (j == 0 ? 1f : j == height - 1 ? -0.9f : 0.15f) + fold);
+            }
         }
     }
 
@@ -585,10 +651,18 @@ public static partial class ArtGenerator
         Flagstones(c, 20, 92, 56, 12, CourtR, 5); // the courtyard
         // The keep, rising from the yard.
         Flag(c, 48, 2, frame, length: 22, pole: 24);
+        foreach (int side in new[] { -1, 1 })
+        {
+            int x = 48 + side * 16;
+            c.Column(x - 3, 18, 7, 18, FlagstoneR);
+            ConeRoof(c, x, 20, 6, 14, gilded: true);
+        }
         Flagstones(c, 30, 20, 36, 14, FlagstoneR, 1);
         Battlement(c, 30, 20, 36, WallLightR);
         Ashlar(c, 30, 34, 36, 70, WallLightR, salt: 1, grime: false);
         Battlement(c, 30, 34, 36, WallLightR);
+        c.Block(28, 33, 40, 4, FlagstoneR, top: 1);
+        c.Rect(30, 37, 36, 1, WallR.Shade);
         ArchWindow(c, 35, 44, 4, 8);
         ArchWindow(c, 57, 44, 4, 8);
         // Projecting buttresses cast deep narrow shadows down the keep.
@@ -614,8 +688,8 @@ public static partial class ArtGenerator
         Flagstones(c, 30, 95, 36, 5, FlagstoneR, 17);
         Battlement(c, 30, 100, 36, WallLightR);
         Gate(c, 37, 113, 22, 29);
-        c.Block(45, 106, 6, 6, FlagstoneR);
-        c.TeamBall(48, 108, 2.4f, 2.8f, 1f);
+        c.Block(42, 102, 12, 10, WallR, top: 1);
+        CrownMark(c, 48, 106);
         Torch(c, 31, 118, frame);
         Torch(c, 65, 118, (frame + 2) % 4);
         Slit(c, 27, 124, 5);
@@ -737,7 +811,10 @@ public static partial class ArtGenerator
             ArchWindow(c, x, 54, 5, 10);
         ArchWindow(c, 47, 100, 4, 8);
         ArchWindow(c, 77, 100, 4, 8);
-        Banner(c, 56, 70, 16, 30);
+        RoseWindow(c, 64, 84, 11);
+        foreach (int x in new[] { 44, 75 })
+            Banner(c, x, 69, 9, 24);
+        Banner(c, 57, 99, 14, 29);
         // The front wall and the double gate.
         Flagstones(c, 26, 135, 76, 6, FlagstoneR, 7);
         Ashlar(c, 26, 141, 76, 41, WallR, salt: 8);
@@ -777,13 +854,8 @@ public static partial class ArtGenerator
         c.Stroke(2, 31, 2, 55, 1.6f, DarkWoodR, 0.3f);
         c.Stroke(61, 31, 61, 55, 1.6f, DarkWoodR, -0.6f);
         Flag(c, 9, 20, frame, 11, pole: 21);
-        // A dormer in the front plane: a little gable of plaster with a window, roofed like the hall.
-        c.Block(27, 47, 11, 8, PlasterR);
-        ShutteredWindow(c, 31, 49, 3, 3);
-        c.Polygon(new[] { new Vector2(24, 48), new Vector2(32.5f, 41), new Vector2(41, 48) }, null, (x, y) =>
-            (x < 32 ? 0.5f : -0.4f) + ((y - 41) % 3 == 2 ? -0.6f : 0f) - RoofStain);
-        c.Line(24, 48, 32, 41, DarkWoodR.Base); // barge boards along the dormer's gable
-        c.Line(33, 41, 41, 48, DarkWoodR.Shade);
+        // The tall gable and crossed swords distinguish a training hall from a village roof.
+        Gable(c, 32, 24, 54, 15);
         // Timber-framed walls: dark posts and rails with braces, plaster between, darkened under the eaves.
         for (int y = 56; y < 79; y++)
             for (int x = 6; x < 58; x++)
@@ -800,14 +872,19 @@ public static partial class ArtGenerator
             }
         Ashlar(c, 5, 79, 54, 4, WallR, salt: 8);
         ArchDoor(c, 26, 63, 12, 16);
-        // Crossed blades over the entrance identify the training hall at map scale.
+        c.Block(22, 53, 20, 4, DarkWoodR, top: 1);
+        c.Block(24, 57, 16, 5, WoodR);
         foreach (int side in new[] { -1, 1 })
         {
-            c.Taper(32 - side * 4, 62, 32 + side * 9, 51, 2.8f, 0.5f, SteelR, 1f);
-            c.Stroke(32 - side * 6, 60, 32 - side * 2, 64, 1.5f, BrassR);
+            c.Stroke(32 - side * 9, 55, 32 + side * 8, 39, 3.8f, BlackSteelR, -1.6f);
+            c.Taper(32 - side * 6, 51, 32 + side * 9, 37, 3.3f, 0.6f, SteelR, 1.2f);
+            c.Stroke(32 - side * 9, 49, 32 - side * 3, 54, 1.9f, GoldR, 0.4f);
+            c.Ball(32 - side * 9, 55, 1.6f, 1.6f, GoldR);
         }
-        c.TeamBall(32, 59.5f, 3.2f, 3.4f, 0.2f); // the shield over the door
-        c.Px(32, 59, SteelR.Light);
+        c.Ball(32, 47, 5.8f, 6f, BrassR, 0.4f);
+        c.TeamBall(32, 47, 4.5f, 4.8f, 0.45f);
+        Lily(c, 32, 47);
+        c.Column(28, 59, 8, 1, BrassR, 0.8f, horizontal: true);
         ShutteredWindow(c, 11, 61, 5, 5);
         ShutteredWindow(c, 48, 61, 5, 5);
         Banner(c, 20, 58, 4, 12);
@@ -1212,20 +1289,38 @@ public static partial class ArtGenerator
             Outcrop(c, x, top + y, w, h, seed, veins: w > 5);
         if (mined)
             return;
-        // Two wedges of exposed ore break the outline of the central rock.
-        foreach (var (x, y, lean) in new[] { (25, 18, -4), (30, 15, 2), (45, 31, 5), (18, 36, -4) })
-        {
-            int foot = top + y;
-            c.Polygon(new[] { new Vector2(x - 3, foot), new Vector2(x + lean - 2, foot - 7),
-                new Vector2(x + lean, foot - 10), new Vector2(x + lean + 3, foot - 7), new Vector2(x + 3, foot) },
-                OreR, (px, py) => px < x + lean * (foot - py) / 10f ? 1f : -0.5f);
-            c.Line(x + lean - 1, foot - 8, x + lean, foot - 10, OreR.Glint);
-        }
-        foreach (var (x, y) in new[] { (18, 50), (43, 53), (29, 56) })
+        // The large cluster breaks the skyline. Smaller pieces follow the seams down to the ground.
+        GoldShard(c, 26, top + 20, -7, 11, 4);
+        GoldShard(c, 30, top + 19, 2, 16, 5);
+        GoldShard(c, 35, top + 21, 6, 10, 3);
+        GoldShard(c, 46, top + 33, 5, 10, 4);
+        GoldShard(c, 17, top + 36, -4, 9, 3);
+        GoldShard(c, 29, top + 41, 3, 7, 3);
+        foreach (var (x, y) in new[] { (18, 50), (43, 53), (29, 56), (34, 52), (49, 47) })
         {
             c.Ball(x, top + y, 2.2f, 1.6f, OreR, 0.8f);
             c.Px(x - 1, top + y - 1, new Color("fff6c0"));
         }
+    }
+
+    private static void GoldShard(PixelCanvas c, int x, int foot, int lean, int height, int half)
+    {
+        int tip = x + lean, top = foot - height;
+        var points = new Vector2[] { new(x - half, foot), new(tip - half, top + 4), new(tip, top),
+            new(tip + half, top + 3), new(x + half, foot - 1), new(x, foot + 1) };
+        c.Polygon(points, OreR, (px, py) =>
+        {
+            float ridge = x + lean * (foot - py) / (float)height;
+            if (py < top + 4)
+                return px < ridge ? 2 : 1;
+            return (px < ridge ? 1 : 0) - (py > foot - 3 ? 1 : 0);
+        });
+        c.Line(tip - half, top + 4, x - half, foot, OreR.Shade);
+        c.Line(tip + half, top + 3, x + half, foot - 1, OreR.Deep);
+        c.Line(tip - half, top + 4, tip, top, OreR.Glint);
+        c.Line(tip, top + 4, x, foot - 2, OreR.Glint);
+        c.Line(x - half, foot, x + half, foot - 1, OreR.Shade);
+        c.Px(tip - 1, top + 2, Colors.White);
     }
 
     /// <summary>

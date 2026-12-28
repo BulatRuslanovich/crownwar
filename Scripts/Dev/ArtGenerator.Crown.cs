@@ -9,17 +9,40 @@ public static partial class ArtGenerator
     public static void ExportKingdoms(string directory)
     {
         Directory.CreateDirectory(directory);
-        Units().Soldiers.Save(Path.Combine(directory, "units.png"), Path.Combine(directory, "units_team.png"));
+        var (soldiers, beasts) = Units();
+        soldiers.Save(Path.Combine(directory, "units.png"), Path.Combine(directory, "units_team.png"));
+        beasts.Save(Path.Combine(directory, "units_big.png"), Path.Combine(directory, "units_big_team.png"));
         SaveKingdomBuildings(directory);
     }
 
-    private static void SaveKingdomBuildings(string directory)
+    private static void SaveKingdomBuildings(string directory, string? previewDir = null)
     {
-        void Save(string name, PixelCanvas art) => art.Save(Path.Combine(directory, name + ".png"),
-            Path.Combine(directory, name + "_team.png"), Path.Combine(directory, name + "_lights.png"));
+        void Save(string name, PixelCanvas art)
+        {
+            art.Save(Path.Combine(directory, name + ".png"), Path.Combine(directory, name + "_team.png"),
+                Path.Combine(directory, name + "_lights.png"));
+            if (previewDir != null)
+                SavePreview(art, Path.Combine(previewDir, name + ".png"));
+        }
         Save("outpost", Outpost());
+        Save("castle", Castle());
         Save("palace", Palace());
+        Save("citadel", Citadel());
+        Save("fort", Fort());
+        Save("barracks", Barracks());
+        Save("watchtower", Watchtower());
+        for (int tier = 1; tier <= 3; tier++)
+        {
+            string suffix = tier == 1 ? "" : $"_t{tier}";
+            Save("mine" + suffix, Mine(tier));
+            Save("tower" + suffix, Tower(tier));
+            Save("catapult" + suffix, Catapult(tier));
+        }
         Save("village", Village());
+        var gold = Deposit();
+        gold.Save(Path.Combine(directory, "gold.png"));
+        if (previewDir != null)
+            SavePreview(gold, Path.Combine(previewDir, "gold.png"));
     }
 
     private static void CrownSoldier(Figure f, Pose p, string kind)

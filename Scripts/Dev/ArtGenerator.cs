@@ -83,24 +83,10 @@ public static partial class ArtGenerator
         AppIcon(System.IO.Path.Combine(assets, "UI"));
         Interface(System.IO.Path.Combine(assets, "UI"));
 
-        foreach (var (name, canvas) in new (string, PixelCanvas)[]
-                 {
-                     ("castle", Castle()), ("citadel", Citadel()), ("barracks", Barracks()), ("tower", Tower()), ("tower_t2", Tower(2)), ("tower_t3", Tower(3)), ("watchtower", Watchtower()), ("fort", Fort()),
-                     ("mine", Mine()), ("mine_t2", Mine(2)), ("mine_t3", Mine(3)),
-                     ("catapult", Catapult()), ("catapult_t2", Catapult(2)), ("catapult_t3", Catapult(3)),
-                 })
-        {
-            canvas.Save(System.IO.Path.Combine(assets, "Sprites", name + ".png"),
-                System.IO.Path.Combine(assets, "Sprites", name + "_team.png"), System.IO.Path.Combine(assets, "Sprites", name + "_lights.png"));
-            SavePreview(canvas, System.IO.Path.Combine(previewDir, name + ".png"));
-        }
-        SaveKingdomBuildings(System.IO.Path.Combine(assets, "Sprites"));
-        var gold = Deposit();
-        gold.Save(System.IO.Path.Combine(assets, "Sprites", "gold.png"));
+        SaveKingdomBuildings(System.IO.Path.Combine(assets, "Sprites"), previewDir);
 
         SavePreview(units, System.IO.Path.Combine(previewDir, "units.png"));
         SavePreview(bigUnits, System.IO.Path.Combine(previewDir, "units_big.png"));
-        SavePreview(gold, System.IO.Path.Combine(previewDir, "gold.png"));
     }
 
     /// <summary>
