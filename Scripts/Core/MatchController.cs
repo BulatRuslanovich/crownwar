@@ -133,6 +133,14 @@ public partial class MatchController : Node2D
                 AddBot(i, Config.Slots[i].Difficulty);
         }
 
+        // Open on a populated village. Only the decorative match skips its construction phase.
+        if (IsShowcase)
+        {
+            for (int i = 0; i < 65 * Simulation.TicksPerSecond && !Sim.IsOver; i++)
+                StepOnce();
+            Sim.TakeEvents();
+        }
+
         Camera = GetNode<CameraController>("Camera");
         var worldSize = new Vector2(Sim.Map.Width, Sim.Map.Height) * SimConvert.TileSize;
         Camera.SetBounds(new Rect2(Vector2.Zero, worldSize).Grow(SimConvert.TileSize * 2));

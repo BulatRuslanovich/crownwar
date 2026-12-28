@@ -10,8 +10,8 @@
 [ext_resource type="Texture2D" path="res://Assets/UI/title.png" id="5_title"]
 
 [sub_resource type="Gradient" id="vignette_colors"]
-offsets = PackedFloat32Array(0.22, 1)
-colors = PackedColorArray(0.03, 0.055, 0.09, 0.08, 0.01, 0.02, 0.04, 0.91)
+offsets = PackedFloat32Array(0.22, 0.72, 1)
+colors = PackedColorArray(0.03, 0.055, 0.09, 0, 0.03, 0.055, 0.09, 0.3, 0.01, 0.02, 0.04, 0.79)
 
 [sub_resource type="GradientTexture2D" id="vignette"]
 gradient = SubResource("vignette_colors")
@@ -74,12 +74,12 @@ theme = ExtResource("theme_menu")
 script = ExtResource("frame_menu")
 
 [node name="Rows" type="VBoxContainer" parent="Center/Panel"]
-custom_minimum_size = Vector2(348, 0)
+custom_minimum_size = Vector2(358, 0)
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="Logo" type="TextureRect" parent="Center/Panel/Rows"]
-custom_minimum_size = Vector2(0, 102)
+custom_minimum_size = Vector2(0, 92)
 layout_mode = 2
 texture = ExtResource("4_logo")
 expand_mode = 1
@@ -91,30 +91,40 @@ layout_mode = 2
 texture = ExtResource("5_title")
 stretch_mode = 3
 
-[node name="Subtitle" type="Label" parent="Center/Panel/Rows"]
+[node name="Heading" type="HBoxContainer" parent="Center/Panel/Rows"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(0.72, 0.73, 0.73, 1)
-text = "MENU_SUBTITLE"
+theme_override_constants/separation = 12
+
+[node name="Left" type="HSeparator" parent="Center/Panel/Rows/Heading"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Subtitle" type="Label" parent="Center/Panel/Rows/Heading"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.96, 0.79, 0.49, 1)
+text = "MENU_SINGLE"
+uppercase = true
 horizontal_alignment = 1
-autowrap_mode = 3
+
+[node name="Right" type="HSeparator" parent="Center/Panel/Rows/Heading"]
+layout_mode = 2
+size_flags_horizontal = 3
 
 [node name="Grid" type="GridContainer" parent="Center/Panel/Rows"]
 layout_mode = 2
 theme_override_constants/h_separation = 16
-theme_override_constants/v_separation = 8
+theme_override_constants/v_separation = 10
 columns = 2
 
 [node name="BotsLabel" type="Label" parent="Center/Panel/Rows/Grid"]
 layout_mode = 2
 text = "MENU_OPPONENTS"
 
-[node name="Bots" type="SpinBox" parent="Center/Panel/Rows/Grid"]
+[node name="Bots" type="HBoxContainer" parent="Center/Panel/Rows/Grid"]
 layout_mode = 2
 size_flags_horizontal = 3
-min_value = 1.0
-max_value = 3.0
-value = 3.0
+theme_override_constants/separation = 6
 
 [node name="DifficultyLabel" type="Label" parent="Center/Panel/Rows/Grid"]
 layout_mode = 2
@@ -127,19 +137,30 @@ layout_mode = 2
 layout_mode = 2
 text = "MENU_SEED"
 
-[node name="Seed" type="LineEdit" parent="Center/Panel/Rows/Grid"]
+[node name="Map" type="HBoxContainer" parent="Center/Panel/Rows/Grid"]
 layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Seed" type="LineEdit" parent="Center/Panel/Rows/Grid/Map"]
+layout_mode = 2
+size_flags_horizontal = 3
 placeholder_text = "MENU_SEED_RANDOM"
+
+[node name="Roll" type="Button" parent="Center/Panel/Rows/Grid/Map"]
+layout_mode = 2
+custom_minimum_size = Vector2(40, 0)
+tooltip_text = "MENU_ROLL"
 
 [node name="Start" type="Button" parent="Center/Panel/Rows"]
 theme_type_variation = &"PrimaryAction"
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-custom_minimum_size = Vector2(0, 48)
-text = "MENU_START"
+custom_minimum_size = Vector2(0, 50)
+text = "MENU_BATTLE"
 
 [node name="Network" type="Button" parent="Center/Panel/Rows"]
 layout_mode = 2
+custom_minimum_size = Vector2(0, 42)
 text = "MENU_NETWORK"
 
 [node name="Utilities" type="HBoxContainer" parent="Center/Panel/Rows"]

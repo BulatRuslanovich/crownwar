@@ -12,7 +12,7 @@ public partial class MainMenu : Control
     private Button _startButton = null!;
 
     private MatchConfig _initial = MatchConfig.Default;
-    private SpinBox _bots = null!;
+    private int _botCount;
     private OptionButton _difficulty = null!;
     private LineEdit _seed = null!;
     private Control _menuPanel = null!;
@@ -41,9 +41,19 @@ public partial class MainMenu : Control
     public override void _Ready()
     {
         _menuPanel = GetNode<Control>("Center");
-        _bots = GetNode<SpinBox>("Center/Panel/Rows/Grid/Bots");
+        var rows = GetNode<VBoxContainer>("Center/Panel/Rows");
+        var bots = rows.GetNode<HBoxContainer>("Grid/Bots");
         _difficulty = GetNode<OptionButton>("Center/Panel/Rows/Grid/Difficulty");
-        _seed = GetNode<LineEdit>("Center/Panel/Rows/Grid/Seed");
+        _seed = rows.GetNode<LineEdit>("Grid/Map/Seed");
+        var roll = rows.GetNode<Button>("Grid/Map/Roll");
+        roll.Icon = Icons.Glyph(Icons.Symbol.Dice);
+        roll.IconAlignment = HorizontalAlignment.Center;
+        roll.AccessibilityName = Tr("MENU_ROLL");
+        roll.Pressed += () =>
+        {
+            _seed.Text = GD.RandRange(1, 999999).ToString(CultureInfo.InvariantCulture);
+            UiMotion.Pulse(roll, 1.08f);
+        };
         _settings = GetNode<SettingsPanel>("Settings");
         _help = GetNode<HowToPlay>("HowToPlay");
         GetNode<Label>("Version").Text = "v" + Net.GameVersion.Number;
@@ -51,11 +61,38 @@ public partial class MainMenu : Control
         foreach (var difficulty in Difficulties.All)
             _difficulty.AddItem(Difficulties.MenuKey(difficulty));
 
-        _bots.Value = _initial.BotCount;
+        _botCount = Math.Clamp(_initial.BotCount, 1, 3);
+        var group = new ButtonGroup();
+        var shield = Icons.Glyph(Icons.Symbol.Shield);
+        for (int i = 1; i <= 3; i++)
+        {
+            int count = i;
+            var choice = new Button
+            {
+                Text = count.ToString(CultureInfo.InvariantCulture), Icon = shield,
+                ToggleMode = true, ButtonGroup = group, ButtonPressed = _botCount == count,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                AccessibilityName = $"{Tr("MENU_OPPONENTS")} {count}",
+            };
+            choice.AddThemeColorOverride("icon_normal_color", new Color("98928a"));
+            choice.AddThemeColorOverride("font_pressed_color", new Color("ffe6a3"));
+            choice.Pressed += () => _botCount = count;
+            bots.AddChild(choice);
+        }
         _difficulty.Selected = Math.Max(0, Array.IndexOf(Difficulties.All, _initial.Difficulty));
         _seed.Text = _initial.Seed?.ToString(CultureInfo.InvariantCulture) ?? "";
 
-        (_startButton = GetNode<Button>("Center/Panel/Rows/Start")).Pressed += Start;
+        _startButton = rows.GetNode<Button>("Start");
+        _startButton.TooltipText = Tr("MENU_SUBTITLE");
+        _startButton.Pressed += Start;
+        foreach (var (name, symbol) in new[] { ("Start", Icons.Symbol.Sword), ("Network", Icons.Symbol.Flag),
+                     ("Utilities/Help", Icons.Symbol.Book), ("Utilities/Settings", Icons.Symbol.Gear) })
+        {
+            var button = rows.GetNode<Button>(name);
+            button.Icon = Icons.Glyph(symbol);
+            button.IconAlignment = HorizontalAlignment.Left;
+            button.AddThemeConstantOverride("h_separation", 10);
+        }
         GetNode<Button>("Center/Panel/Rows/Network").Pressed += () => NetworkRequested?.Invoke();
         GetNode<Button>("Center/Panel/Rows/Utilities/Help").Pressed += () =>
         {
@@ -77,6 +114,6 @@ public partial class MainMenu : Control
     private void Start()
     {
         int? seed = int.TryParse(_seed.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int s) ? s : null;
-        StartRequested?.Invoke(MatchConfig.Single((int)_bots.Value, Difficulties.All[Math.Max(0, _difficulty.Selected)], seed));
+        StartRequested?.Invoke(MatchConfig.Single(_botCount, Difficulties.All[Math.Max(0, _difficulty.Selected)], seed));
     }
 }

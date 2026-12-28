@@ -4,7 +4,10 @@ MENU_OPPONENTS,Opponents,Противники
 MENU_DIFFICULTY,Difficulty,Сложность
 MENU_SEED,Map seed,Номер карты
 MENU_SEED_RANDOM,random,случайно
+MENU_SINGLE,Single player,Одиночная игра
+MENU_ROLL,Generate a map seed,Сгенерировать номер карты
 MENU_START,Start,Начать
+MENU_BATTLE,Start battle,Начать битву
 MENU_SETTINGS,Settings,Настройки
 MENU_QUIT,Quit,Выход
 DIFFICULTY_EASY,Easy,Лёгкая
