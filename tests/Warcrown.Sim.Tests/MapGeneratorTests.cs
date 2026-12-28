@@ -5,6 +5,71 @@ namespace Warcrown.Sim.Tests;
 
 public class MapGeneratorTests
 {
+    [TestCase(2)]
+    [TestCase(3)]
+    [TestCase(4)]
+    [Explicit("Walkable distances after capitals and forts have occupied their sites")]
+    public void StartAccessReport(int players)
+    {
+        var rules = Rules();
+        var goldGaps = new List<int>();
+        var fortGaps = new List<int>();
+        for (int seed = 1; seed <= 100; seed++)
+        {
+            var map = MapGenerator.Generate(seed, players);
+            var sim = new Simulation(map, rules, new MatchSetup(players, seed));
+            var grid = sim.Map;
+            var gold = new List<int>();
+            var forts = new List<int>();
+            foreach (var start in map.StartPositions)
+            {
+                var gate = new Cell(start.X + 1, start.Y + 3);
+                Assert.That(grid.IsWalkable(gate), Is.True, $"seed {seed}, gate {gate}");
+                // Four-way walking steps to the nearest side of each footprint.
+                var distance = new int[grid.Width * grid.Height];
+                Array.Fill(distance, -1);
+                int Index(Cell c) => c.Y * grid.Width + c.X;
+                distance[Index(gate)] = 0;
+                var queue = new Queue<Cell>();
+                queue.Enqueue(gate);
+                while (queue.TryDequeue(out var c))
+                {
+                    void Visit(Cell next)
+                    {
+                        if (!grid.IsWalkable(next) || distance[Index(next)] >= 0) return;
+                        distance[Index(next)] = distance[Index(c)] + 1;
+                        queue.Enqueue(next);
+                    }
+                    Visit(new Cell(c.X - 1, c.Y));
+                    Visit(new Cell(c.X + 1, c.Y));
+                    Visit(new Cell(c.X, c.Y - 1));
+                    Visit(new Cell(c.X, c.Y + 1));
+                }
+                int Approach(Cell anchor, int size)
+                {
+                    int best = int.MaxValue;
+                    for (int x = -1; x <= size; x++)
+                    for (int y = -1; y <= size; y++)
+                    {
+                        if ((x < 0 || x == size) == (y < 0 || y == size)) continue;
+                        var cell = new Cell(anchor.X + x, anchor.Y + y);
+                        if (grid.InBounds(cell) && distance[Index(cell)] >= 0)
+                            best = Math.Min(best, distance[Index(cell)]);
+                    }
+                    Assert.That(best, Is.LessThan(int.MaxValue), $"seed {seed}, {gate} to {anchor}");
+                    return best;
+                }
+                gold.Add(map.Deposits.Min(d => Approach(d.Anchor, GoldDeposit.Size)));
+                forts.Add(sim.Buildings.Where(b => b.Type.IsCapturable).Min(b => Approach(b.Anchor, b.Type.Size)));
+            }
+            goldGaps.Add(gold.Max() - gold.Min());
+            fortGaps.Add(forts.Max() - forts.Min());
+        }
+        static string Summary(List<int> gaps) =>
+            $"median={(gaps.Order().ElementAt(49) + gaps.Order().ElementAt(50)) / 2f}, max={gaps.Max()} seed={gaps.IndexOf(gaps.Max()) + 1}";
+        TestContext.Out.WriteLine($"ACCESS {players} players, gold {Summary(goldGaps)}, fort {Summary(fortGaps)}");
+    }
+
     private static GameRules Rules() =>
         TestSim.RealRules();
 
@@ -96,6 +161,17 @@ public class MapGeneratorTests
             var map = MapGenerator.Generate(seed, players);
             var castles = map.StartPositions.Select(s => new System.Numerics.Vector2(s.X + 1.5f, s.Y + 1.5f)).ToList();
             Assert.That(map.FortAnchors, Has.Count.InRange(players - 1, players == 2 ? 2 : players), $"seed {seed}: a fort in (nearly) every gap");
+            if (players == 2 && map.FortAnchors.Count == 2)
+            {
+                var axis = castles[1] - castles[0];
+                float Side(Cell fort)
+                {
+                    var offset = fort.CenterOfSquare(3) - castles[0];
+                    return axis.X * offset.Y - axis.Y * offset.X;
+                }
+                Assert.That(Side(map.FortAnchors[0]) * Side(map.FortAnchors[1]), Is.LessThan(0f),
+                    $"seed {seed}: forts must flank the route between castles");
+            }
             foreach (var fort in map.FortAnchors)
             {
                 var at = new System.Numerics.Vector2(fort.X + 1.5f, fort.Y + 1.5f);

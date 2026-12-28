@@ -16,8 +16,8 @@ public static class GameVersion
 
     private static string? _current;
 
-    // Formation spacing and edge placement affect movement, spawning and command replay.
-    private const int SimulationRevision = 3;
+    // Duel forts now occupy opposite sides of the map for the same seed.
+    private const int SimulationRevision = 4;
     public static string Current => _current ??= $"{Number}+{DataHash():x8}.sim{SimulationRevision}";
 
     private static uint DataHash()

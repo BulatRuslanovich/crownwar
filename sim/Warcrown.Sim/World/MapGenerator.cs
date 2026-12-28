@@ -524,7 +524,8 @@ public static class MapGenerator
                 // Out from the middle along the line of points as far from a as from b.
                 var midway = (a + b) / 2f;
                 var across = Vector2.Normalize(new Vector2(a.Y - b.Y, b.X - a.X));
-                if (castles.Count == 2 ? i % 2 == 1 : Vector2.Dot(across, midway - Middle) < 0f)
+                // In a duel swapping a and b already reverses the perpendicular for the second gap.
+                if (castles.Count > 2 && Vector2.Dot(across, midway - Middle) < 0f)
                     across = -across;
                 var point = midway + across * (CastleRadius * (i < gaps ? 0.95f : 0.36f) - Vector2.Dot(midway - Middle, across));
                 bool Fair(Cell c)
