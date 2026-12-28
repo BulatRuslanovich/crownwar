@@ -52,6 +52,19 @@ public class FlyingTests
         sim.Issue(new MoveCommand(unit.FactionId, new[] { unit.Id }, to, mode));
 
     [Test]
+    public void ConstructionUnderFlyerDoesNotDisplaceIt()
+    {
+        var sim = WithCapitals(1, TestMaps.Field(24, 12), "start 1 1", "unit dummy 0 6 6");
+        var position = new Vector2(8.5f, 6.5f);
+        var flyer = sim.SpawnUnit("griffin", 0, position);
+        sim.Issue(new BuildCommand(0, "barracks", Cell.FromPosition(position)));
+        sim.Step();
+
+        Assert.That(sim.Buildings.Count, Is.EqualTo(2));
+        Assert.That(flyer.Position, Is.EqualTo(position));
+    }
+
+    [Test]
     public void FlyerCrossesRiverAndRidgeInAStraightLineWhileWalkersCannot()
     {
         var sim = Sandbox(Divided);

@@ -172,6 +172,23 @@ public class BuildingPlacementTests
 
         Assert.That(sim.Buildings.Count, Is.EqualTo(2));
         Assert.That(sim.Map.IsWalkable(Cell.FromPosition(unit.Position)), Is.True);
+        Assert.That(unit.GuardPoint, Is.EqualTo(unit.Position));
+    }
+
+    [Test]
+    public void AttackMarchRetargetsWhenConstructionCoversItsDestination()
+    {
+        var sim = CreateSim();
+        var unit = sim.Units.Single();
+        var site = new Cell(9, 2);
+        sim.Issue(new MoveCommand(0, new[] { unit.Id }, site.Center, MoveMode.AttackMove));
+        sim.Step();
+        sim.Issue(new BuildCommand(0, "barracks", site));
+        sim.Step();
+
+        Assert.That(sim.Map.IsWalkable(site), Is.False);
+        Assert.That(unit.Destination, Is.EqualTo(unit.Path[^1]));
+        Assert.That(sim.Map.IsWalkable(Cell.FromPosition(unit.Destination!.Value)), Is.True);
     }
 
     [Test]

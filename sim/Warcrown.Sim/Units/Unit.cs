@@ -117,10 +117,10 @@ public sealed class Unit : Entity
         : UnitState.Idle;
 
     /// <summary>Final point of the current move order (the unit's formation slot).</summary>
-    public Vector2? Destination { get; private set; }
+    public Vector2? Destination { get; internal set; }
 
     /// <summary>Where a guarding unit stands; it returns here after chasing an intruder.</summary>
-    public Vector2 GuardPoint { get; private set; }
+    public Vector2 GuardPoint { get; internal set; }
 
     /// <summary>Remaining waypoints, starting from <see cref="PathIndex"/>.</summary>
     public IReadOnlyList<Vector2> Path => _path;

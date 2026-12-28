@@ -223,6 +223,9 @@ public sealed partial class Simulation
     {
         foreach (var unit in _units)
         {
+            if (unit.Type.IsFlying)
+                continue;
+
             if (building.Covers(Cell.FromPosition(unit.Position))
                 && Map.FindNearestInComponent(Cell.FromPosition(unit.Position), TileGrid.AnyComponent, 8) is { } free)
             {
@@ -230,10 +233,27 @@ public sealed partial class Simulation
                 unit.PreviousPosition = free.Center;
             }
 
+            // A guard or an attack-mover can be away fighting when its post becomes occupied.
+            // Update the return point without interrupting combat or replacing a chase path.
+            if (unit.Order == UnitOrder.None && building.Covers(Cell.FromPosition(unit.GuardPoint)))
+                unit.GuardPoint = FreePost(unit, unit.GuardPoint);
+            if (unit.Order == UnitOrder.AttackMove && unit.Destination is { } slot && building.Covers(Cell.FromPosition(slot)))
+            {
+                unit.Destination = FreePost(unit, slot);
+                unit.LastOrder = MoveOrderResult.Adjusted;
+            }
+
             if (unit.Target != null)
                 unit.ChaseRepathTicks = 0; // chase routes are refreshed next tick
             else if (unit.State == UnitState.Moving && unit.Destination is { } destination && PathCrosses(unit, building))
                 Repath(unit, destination);
+        }
+
+        Vector2 FreePost(Unit unit, Vector2 post)
+        {
+            int component = Map.ComponentOf(Cell.FromPosition(unit.Position));
+            return Map.FindNearestInComponent(Cell.FromPosition(post), component, MaxGoalSearchRadius)?.Center
+                ?? unit.Position;
         }
     }
 

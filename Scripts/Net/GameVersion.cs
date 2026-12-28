@@ -16,7 +16,9 @@ public static class GameVersion
 
     private static string? _current;
 
-    public static string Current => _current ??= $"{Number}+{DataHash():x8}";
+    // Construction now relocates ground posts and leaves flyers in place. Older command logs diverge.
+    private const int SimulationRevision = 2;
+    public static string Current => _current ??= $"{Number}+{DataHash():x8}.sim{SimulationRevision}";
 
     private static uint DataHash()
     {
