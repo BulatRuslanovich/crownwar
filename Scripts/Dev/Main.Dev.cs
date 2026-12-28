@@ -61,6 +61,8 @@ public partial class Main
     /// <summary>Options that run on their own once the first screen is up: the help screen, the smoke run, a screenshot.</summary>
     private void ScheduleDevRuns(string[] args)
     {
+        if (DevTools.Has(args, "--no-music"))
+            _music.SetProcess(false);
         if (DevTools.Arg(args, "--screenshot") != null)
         {
             // Preview a layout without changing the saved display and language preferences.

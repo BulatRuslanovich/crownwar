@@ -12,7 +12,8 @@ namespace Warcrown.Dev;
 
 /// <summary>
 /// Developer command-line options (passed after "--"), used for automated screenshots and smoke runs.
-/// Any of them except the screenshot options skips the main menu and starts a match right away.
+/// Demo options skip the main menu and start a match right away.
+///   --no-music               keep game sounds without the soundtrack for this run
 ///   --skip-menu              start a default match without the menu
 ///   --screenshot=&lt;file.png&gt;   save a screenshot after --screenshot-delay seconds (default 2) and quit
 ///   --zoom-index=&lt;n&gt;         start at camera zoom step n (0 = farthest)

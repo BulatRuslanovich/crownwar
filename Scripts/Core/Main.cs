@@ -41,6 +41,9 @@ public partial class Main : Node
         UI.Cursors.Install();
     }
 
+    // Movie capture and --quit-after can close the tree without passing through QuitGame.
+    public override void _ExitTree() => UI.Cursors.Uninstall();
+
     public override void _Ready()
     {
         _ui = new CanvasLayer { Name = "Ui", Layer = 10 };
@@ -178,7 +181,6 @@ public partial class Main : Node
         _music?.StopAll();
         _uiSounds?.StopAll();
         if (_screen is MatchController match) match.StopSounds();
-        UI.Cursors.Uninstall();
         await ToSignal(GetTree().CreateTimer(0.15, processAlways: true), SceneTreeTimer.SignalName.Timeout);
         GetTree().Quit();
     }
