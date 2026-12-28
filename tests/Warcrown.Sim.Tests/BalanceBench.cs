@@ -10,7 +10,8 @@ namespace Warcrown.Sim.Tests;
 /// <summary>
 /// Balance bench for tuning Data/rules.json (not part of the normal run): equal-gold fights between every pair of
 /// fighting units, the worth of monks in a fight, sieges of a tower and a defended castle, and four-bot matches with
-/// what they trained. Prints tables (lines starting "BAL"); asserts nothing. Run with
+/// what they trained. PAIR rows show budget, two rosters with actual costs, the first roster's score
+/// from each side, then both durations in seconds. Treat 180s as unresolved. Run with
 /// <c>dotnet test tests/Warcrown.Sim.Tests --filter "FullyQualifiedName~BalanceBench" --logger "console;verbosity=detailed"</c>.
 /// </summary>
 [Explicit("Balance bench: prints tables, run by hand when tuning rules.json")]
@@ -20,15 +21,35 @@ public class BalanceBench
         TestSim.RealRules();
 
     /// <summary>Gold left standing on side A minus side B after the fight, as a share of the budget (+1: A won untouched).</summary>
-    private static (float Score, float Seconds) Fight(GameRules rules, (string Type, int Count)[] a, (string Type, int Count)[] b, int budget)
+    private static (float Score, float Seconds) Fight(GameRules rules, (string Type, int Count)[] a,
+        (string Type, int Count)[] b, int budget, string? doctrineA = null, string? doctrineB = null,
+        float? defendingSpacing = null)
     {
-        var sim = new Simulation(TestMaps.Parse(TestMaps.Field(48, 24)), rules, MatchSetup.Sandbox);
+        // Register two factions without spawning castles or starting troops in the arena.
+        var arena = TestMaps.Parse(TestMaps.Field(48, 24)) with
+        {
+            UnitSpawns = new[] { new UnitSpawn("infantry", 0, default, 0), new UnitSpawn("infantry", 1, default, 0) }
+        };
+        var sim = new Simulation(arena, rules, MatchSetup.Sandbox);
+        sim.GetFaction(0)!.Doctrine = doctrineA;
+        sim.GetFaction(1)!.Doctrine = doctrineB;
         void Place(int faction, (string Type, int Count)[] army, Vector2 at, Vector2 toward)
         {
             var kinds = army.SelectMany(p => Enumerable.Repeat(p.Type, p.Count)).ToList();
+            if (defendingSpacing is { } spacing && kinds[0] != "dragon")
+            {
+                // Same ranks in both cases. Let normal automatic targeting take over as dragons approach.
+                int rows = (int)Math.Ceiling(Math.Sqrt(kinds.Count));
+                for (int i = 0; i < kinds.Count; i++)
+                {
+                    var offset = new Vector2((i / rows) * Math.Sign(at.X - toward.X), i % rows - (rows - 1) / 2f);
+                    sim.SpawnUnit(kinds[i], faction, at + offset * spacing);
+                }
+                return;
+            }
             // Ranged and monks stand behind the melee line.
             kinds = kinds.OrderBy(k => rules.Units.Get(k).IsRanged || rules.Units.Get(k).IsHealer ? 1 : 0).ToList();
-            var slots = Formation.ComputeSlots(sim.Map, at, kinds.Count, 0.4f);
+            var slots = Formation.ComputeSlots(sim.Map, at, kinds.Count, kinds.Max(k => rules.Units.Get(k).Radius));
             slots = slots.OrderBy(s => Vector2.Distance(s, toward)).ToList();
             var ids = kinds.Select((k, i) => sim.SpawnUnit(k, faction, slots[i]).Id).ToArray();
             sim.Issue(new MoveCommand(faction, ids, toward, MoveMode.AttackMove));
@@ -46,22 +67,50 @@ public class BalanceBench
     public void Matchups()
     {
         var rules = Rules();
-        var fighters = new[] { "infantry", "archer", "cavalry", "crossbowman", "heavy" };
+        var fighters = (from doctrine in rules.Doctrines
+                        from unit in rules.Units.All
+                        where unit.Id is "infantry" or "archer" or "cavalry" or "crossbowman" or "heavy"
+                            or "spearman" or "guard" or "dragon" or "griffin"
+                        where unit.Doctrine == null || unit.Doctrine == doctrine.Id
+                        select (Doctrine: doctrine.Id, Type: doctrine.Apply(unit))).ToArray();
         foreach (int budget in new[] { 600, 1500 })
         {
-            TestContext.Out.WriteLine($"BAL budget {budget}: row vs column, + means row wins (share of budget left)");
-            TestContext.Out.WriteLine("BAL " + "".PadRight(12) + string.Join("", fighters.Select(f => f.PadLeft(12))));
-            foreach (var x in fighters)
+            for (int i = 0; i < fighters.Length; i++)
+            for (int j = i + 1; j < fighters.Length; j++)
             {
-                var cells = fighters.Select(y =>
-                {
-                    if (x == y)
-                        return "".PadLeft(12);
-                    int nx = (int)MathF.Round(budget / (float)rules.Units.Get(x).Cost), ny = (int)MathF.Round(budget / (float)rules.Units.Get(y).Cost);
-                    var (score, _) = Fight(rules, new[] { (x, nx) }, new[] { (y, ny) }, budget);
-                    return $"{score:+0.00;-0.00}".PadLeft(12);
-                });
-                TestContext.Out.WriteLine("BAL " + x.PadRight(12) + string.Join("", cells));
+                var x = fighters[i];
+                var y = fighters[j];
+                int nx = budget / x.Type.Cost, ny = budget / y.Type.Cost;
+                if (nx == 0 || ny == 0) continue;
+                var a = new[] { (x.Type.Id, nx) };
+                var b = new[] { (y.Type.Id, ny) };
+                var left = Fight(rules, a, b, budget, x.Doctrine, y.Doctrine);
+                var right = Fight(rules, b, a, budget, y.Doctrine, x.Doctrine);
+                TestContext.Out.WriteLine(FormattableString.Invariant(
+                    $"PAIR {budget} {x.Doctrine}/{x.Type.Id} {nx * x.Type.Cost} {y.Doctrine}/{y.Type.Id} {ny * y.Type.Cost} {left.Score:F3} {-right.Score:F3} {left.Seconds:F2} {right.Seconds:F2}"));
+            }
+        }
+    }
+
+    [Test]
+    public void DragonApproach()
+    {
+        var rules = Rules();
+        int dragonCost = rules.FindDoctrine("fortress")!.Apply(rules.Units.Get("dragon")).Cost;
+        foreach (int budget in new[] { 600, 1500 })
+        foreach (var doctrine in rules.Doctrines)
+        foreach (string type in new[] { "archer", "crossbowman" })
+        {
+            var unit = rules.Units.Get(type);
+            if (unit.Doctrine != null && unit.Doctrine != doctrine.Id) continue;
+            var defenders = new[] { (type, budget / doctrine.Apply(unit).Cost) };
+            var dragons = new[] { ("dragon", budget / dragonCost) };
+            foreach (float spacing in new[] { Formation.Spacing, 1.65f })
+            {
+                var left = Fight(rules, defenders, dragons, budget, doctrine.Id, "fortress", spacing);
+                var right = Fight(rules, dragons, defenders, budget, "fortress", doctrine.Id, spacing);
+                TestContext.Out.WriteLine(FormattableString.Invariant(
+                    $"AIR {budget} {doctrine.Id}/{type} spacing={spacing} defenderScores={left.Score:F3}/{-right.Score:F3} seconds={left.Seconds:F2}/{right.Seconds:F2}"));
             }
         }
     }

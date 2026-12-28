@@ -10,7 +10,13 @@ namespace Warcrown.Sim.Tests;
 public class DoctrineReport
 {
     [Test]
-    public void PairedDuels()
+    public void PairedDuels() => Run(16);
+
+    [Test]
+    [Explicit("384 games for a larger sample")]
+    public void ExtendedDuels() => Run(64);
+
+    private static void Run(int seeds)
     {
         var rules = TestSim.RealRules();
         foreach (var a in rules.Doctrines)
@@ -18,7 +24,9 @@ public class DoctrineReport
         {
             int winsA = 0, winsB = 0, unfinished = 0, bothChosen = 0, firstMineLost = 0, lostMatch = 0;
             var durations = new List<float>();
-            for (int seed = 1; seed <= 16; seed++)
+            int firstRaidA = 0, firstRaidB = 0, active = 0, troopsA = 0, troopsB = 0;
+            var recruits = new Dictionary<string, int>();
+            for (int seed = 1; seed <= seeds; seed++)
             for (int swap = 0; swap < 2; swap++)
             {
                 var sim = new Simulation(MapGenerator.Generate(seed, 2), rules, new MatchSetup(2, seed));
@@ -31,10 +39,27 @@ public class DoctrineReport
                 while (!sim.IsOver && sim.Tick < 40 * 60 * Simulation.TicksPerSecond)
                 {
                     TestSim.StepWithBots(sim, bots);
+                    if (sim.Tick == 240 * Simulation.TicksPerSecond && !sim.IsOver)
+                    {
+                        active++;
+                        troopsA += sim.Units.Count(u => u.FactionId == swap);
+                        troopsB += sim.Units.Count(u => u.FactionId == 1 - swap);
+                    }
                     foreach (var e in sim.TakeEvents())
+                    {
+                        if (e is UnitRecruited trained && sim.GetUnit(trained.UnitId) is { } unit)
+                        {
+                            string key = (trained.FactionId == swap ? a.Id : b.Id) + "/" + unit.Type.Id;
+                            recruits[key] = recruits.GetValueOrDefault(key) + 1;
+                        }
                         if (mineLostBy < 0 && e is BuildingDestroyed { BuildingTypeId: "mine" } mine &&
                             sim.Tick < 240 * Simulation.TicksPerSecond)
+                        {
                             mineLostBy = mine.FactionId;
+                            if (mineLostBy == swap) firstRaidB++;
+                            else firstRaidA++;
+                        }
+                    }
                 }
                 if (sim.Factions.All(f => f.Doctrine != null)) bothChosen++;
                 if (sim.WinningTeam < 0) unfinished++;
@@ -49,8 +74,11 @@ public class DoctrineReport
             }
             durations.Sort();
             TestContext.Out.WriteLine($"DUEL {a.Id} {winsA} / {b.Id} {winsB}, no winner {unfinished}, " +
-                $"both chosen {bothChosen}/{durations.Count}, median {(durations[15] + durations[16]) / 2:0.0} min, " +
+                $"both chosen {bothChosen}/{durations.Count}, median {(durations[seeds - 1] + durations[seeds]) / 2:0.0} min, " +
                 $"first mine lost before dusk & defeated {lostMatch}/{firstMineLost}");
+            TestContext.Out.WriteLine($"OPEN opponent lost first mine {firstRaidA}/{firstRaidB}, " +
+                $"units at 4 min ({active} games) {troopsA}/{troopsB}");
+            TestContext.Out.WriteLine("TRAIN " + string.Join(" ", recruits.OrderBy(k => k.Key).Select(k => $"{k.Key}={k.Value}")));
         }
     }
 }
