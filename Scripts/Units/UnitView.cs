@@ -439,6 +439,10 @@ public partial class UnitView : Node2D
             Texture = sheet,
             Hframes = ArtLayout.UnitFrames,
             Vframes = _art.Rows,
+            // Clamp sampling to this frame when a fractional zoom puts the quad edge on a pixel centre.
+            RegionEnabled = true,
+            RegionRect = new Rect2(Vector2.Zero, sheet.GetSize()),
+            RegionFilterClipEnabled = true,
             Centered = false,
             Offset = -new Vector2(_art.Feet.X, _art.Feet.Y),
         };
