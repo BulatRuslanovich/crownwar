@@ -60,11 +60,15 @@ Use a domain you control and point its DNS to your server. Only the reverse prox
 
    ```caddyfile
    play.example.org {
-       reverse_proxy warcrown-relay:8080
+       reverse_proxy warcrown-relay:8080 {
+           stream_close_delay 4h
+       }
    }
    ```
 
 4. Validate and reload Caddy. From another network, check `https://play.example.org/healthz` and create a room using `wss://play.example.org/ws`. A plain HTTP request to `/ws` returns 400. A successful health check alone does not test a WebSocket upgrade.
+
+The [stream_close_delay](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming) setting gives existing WebSocket connections up to four hours to finish after a Caddy configuration reload. Restarting the proxy or relay still disconnects players.
 
 To run the room tests against **your own** deployment, set `WARCROWN_TEST_RELAY` to the WSS address for that invocation. The suite creates temporary private rooms. Malformed input and HTTP checks run only on a local test instance. Leave the variable unset for builds and releases.
 
