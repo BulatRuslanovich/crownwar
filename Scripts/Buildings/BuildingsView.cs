@@ -15,9 +15,11 @@ public partial class BuildingsView : Node2D
     private readonly List<int> _gone = new();
     private readonly HashSet<int> _seen = new();
     private MatchController _match = null!;
+
     /// <summary>Night lights are added onto what lies beneath them.</summary>
     private readonly CanvasItemMaterial _additive = new() { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
     private GradientTexture2D _halo = null!;
+
     /// <summary>Pops for buildings whose views are made later this frame (a site placed in the tick just run).</summary>
     private readonly Dictionary<int, Vector2> _pendingPops = new();
 
@@ -29,6 +31,7 @@ public partial class BuildingsView : Node2D
     public void Initialize(MatchController match)
     {
         _match = match;
+
         // A round glow, bright in the middle and fading to nothing at the rim.
         var gradient = new Gradient();
         gradient.SetColor(0, Colors.White);
@@ -36,8 +39,12 @@ public partial class BuildingsView : Node2D
         gradient.AddPoint(0.45f, new Color(1f, 1f, 1f, 0.35f));
         _halo = new GradientTexture2D
         {
-            Gradient = gradient, Width = 64, Height = 64, Fill = GradientTexture2D.FillEnum.Radial,
-            FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1f, 0.5f),
+            Gradient = gradient,
+            Width = 64,
+            Height = 64,
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(1f, 0.5f),
         };
         InitializeVillage();
     }
@@ -51,21 +58,26 @@ public partial class BuildingsView : Node2D
                 && struck.Visible && !struck.Ghost && !_match.IsHidden(struck.Building):
                 struck.Hit(SimConvert.ToWorld(hit.Position));
                 break;
+
             case Sim.Core.BuildingDestroyed destroyed when _views.TryGetValue(destroyed.BuildingId, out var fallen)
                 && fallen.Visible && !fallen.Ghost && (fallen.Building.Type.IsCapital || fallen.Building.Type.IsCitadel):
                 var collapse = new FallingKeep { Position = fallen.Position };
                 collapse.Begin(fallen);
                 AddChild(collapse);
                 break;
+
             case Sim.Core.BuildingPlaced placed:
                 PopOrLater(placed.BuildingId, PlacedSquash);
                 break;
+
             case Sim.Core.BuildingCompleted completed:
                 PopOrLater(completed.BuildingId, CompletedSquash);
                 break;
+
             case Sim.Core.BuildingUpgraded upgraded:
                 PopOrLater(upgraded.BuildingId, UpgradedSquash);
                 break;
+
             case Sim.Core.FortCaptured taken:
                 PopOrLater(taken.BuildingId, UpgradedSquash); // new banners go up
                 break;
@@ -100,10 +112,13 @@ public partial class BuildingsView : Node2D
                 view.Initialize(building, _match, _additive, _halo);
                 _views.Add(building.Id, view);
                 AddChild(view);
+
                 if (_pendingPops.Remove(building.Id, out var squash))
                     view.Pop(squash);
             }
+
             bool hidden = _match.IsHidden(building);
+
             if (!hidden && _seen.Add(building.Id))
             {
                 // No flowers growing through its walls, and no trees: the site was cleared (shown only once it is seen,
@@ -111,8 +126,10 @@ public partial class BuildingsView : Node2D
                 _match.Map.ClearDecor(building.Anchor, building.Type.Size);
                 _match.Map.ClearWoods(building.Anchor, building.Type.Size);
             }
+
             view.Visible = _seen.Contains(building.Id);
             view.Ghost = hidden;
+
             if (hidden && _match.Selection.BuildingId == building.Id)
                 _match.Selection.Clear();
         }
@@ -126,12 +143,15 @@ public partial class BuildingsView : Node2D
                 // A ruin nobody saw fall keeps standing in memory until its place is seen again.
                 if (view.Visible && view.Ghost && _match.IsHidden(view.Building))
                     continue;
+
                 view.QueueFree();
                 _gone.Add(id);
                 continue;
             }
+
             view.Selected = _match.Selection.BuildingId == id;
         }
+
         foreach (int id in _gone)
         {
             _views.Remove(id);

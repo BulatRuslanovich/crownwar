@@ -13,6 +13,7 @@ public sealed class GameRules
     public const float DefaultPeaceOfferSeconds = 30f, DefaultWarWarningSeconds = 30f;
 
     private readonly Dictionary<string, BuildingType> _buildingTypes = new();
+
     /// <summary>The same types in the order of the rules file, so that every lookup over them is deterministic.</summary>
     private readonly List<BuildingType> _buildingTypeOrder = new();
 
@@ -46,10 +47,13 @@ public sealed class GameRules
             throw new ArgumentOutOfRangeException(nameof(nightSeconds), "Day and night last a non-negative time; night sight and tower range are factors in (0, 1].");
         if (peaceOfferSeconds <= 0f || warWarningSeconds < 0f)
             throw new ArgumentOutOfRangeException(nameof(warWarningSeconds), "An offer of peace must stand a while; the war warning cannot be negative.");
+
         Defense = defense ?? DefenseRules.Default;
+
         if (Defense.FirstWaveSeconds <= Defense.WarningSeconds || Defense.WaveIntervalSeconds <= Defense.WarningSeconds
             || Defense.BaseBudget <= 0 || Defense.Growth < 1f || Defense.MaxUnitsPerWave <= 0)
             throw new ArgumentOutOfRangeException(nameof(defense), "Waves must come after their warning, cost something and not shrink.");
+
         Veterancy = veterancy ?? VeterancyRules.None;
         Veterancy.Validate();
         PeaceOfferSeconds = peaceOfferSeconds;
@@ -58,8 +62,10 @@ public sealed class GameRules
         GoldCap = goldCap;
         LootPercent = lootPercent;
         MineRaidPercent = mineRaidPercent;
+
         if (mineRaidCap < 0 || demolitionLockSeconds is < 0 or > 3600 || arrearsGraceSeconds is < 0 or > 3600)
             throw new ArgumentOutOfRangeException(nameof(mineRaidCap), "Invalid raid cap or economic timer.");
+
         MineRaidCap = mineRaidCap;
         DemolitionLockSeconds = demolitionLockSeconds;
         ArrearsGraceSeconds = arrearsGraceSeconds;
@@ -67,17 +73,22 @@ public sealed class GameRules
         UpkeepSurchargePercent = upkeepSurchargePercent;
         Doctrines = doctrines ?? Array.Empty<Doctrine>();
         DoctrineBarracks = doctrineBarracks;
+
         if (doctrineBarracks < 0)
             throw new ArgumentOutOfRangeException(nameof(doctrineBarracks));
+
         foreach (var doctrine in Doctrines)
             doctrine.Validate();
+
         if (Doctrines.Select(d => d.Id).Distinct().Count() != Doctrines.Count)
             throw new ArgumentException("Duplicate doctrine id.");
+
         foreach (var unit in units.All)
         {
             if (unit.Doctrine != null && FindDoctrine(unit.Doctrine) == null)
                 throw new ArgumentException($"Unit type '{unit.Id}' belongs to unknown doctrine '{unit.Doctrine}'.");
         }
+
         DemolishRefundPercent = demolishRefundPercent;
         DaySeconds = daySeconds;
         NightSeconds = nightSeconds;
@@ -105,28 +116,34 @@ public sealed class GameRules
                 if (!units.Contains(unitId))
                     throw new ArgumentException($"Building type '{type.Id}' recruits unknown unit type '{unitId}'.");
             }
+
             if (type.Size < 1 || type.MaxHealth <= 0 || type.Cost < 0 || type.BuildTime < 0f)
                 throw new ArgumentException($"Building type '{type.Id}': size and health must be positive, cost and build time non-negative.");
             if (type.RangedArmor is < 0f or > 1f)
                 throw new ArgumentException($"Building type '{type.Id}': ranged armor must be in [0, 1].");
             if (type.CostGrowthPercent < 100)
                 throw new ArgumentException($"Building type '{type.Id}': cost growth cannot be below 1.");
+
             for (var level = type.NextTier; level != null; level = level.NextTier)
             {
                 if (level.Id != type.Id || level.MaxHealth <= 0 || level.Size != type.Size)
                     throw new ArgumentException($"Building type '{type.Id}': every level keeps the id and size and has health.");
             }
+
             for (var level = type; level.NextTier != null; level = level.NextTier)
             {
                 if (level.UpgradeCost < 0 || level.UpgradeTime < 0f)
                     throw new ArgumentException($"Building type '{type.Id}': upgrade cost and time cannot be negative.");
             }
+
             if (type.IsMine && type.Size != Warcrown.Sim.World.GoldDeposit.Size)
                 throw new ArgumentException($"Mine type '{type.Id}' must match the deposit size {Warcrown.Sim.World.GoldDeposit.Size}.");
             if (!_buildingTypes.TryAdd(type.Id, type))
                 throw new ArgumentException($"Duplicate building type id '{type.Id}'.");
+
             _buildingTypeOrder.Add(type);
         }
+
         Capital = _buildingTypeOrder.SingleOrDefault(t => t.IsCapital)
                   ?? throw new ArgumentException("Exactly one building type must be the capital.");
         Citadel = _buildingTypeOrder.SingleOrDefault(t => t.IsCitadel);
@@ -236,13 +253,16 @@ public sealed class GameRules
     {
         if (options.Preset is not (MatchPreset.Blitz or MatchPreset.Sandbox or MatchPreset.DarkAges))
             return this;
+
         var copy = (GameRules)MemberwiseClone();
         copy.StartingGold = options.InitialGold(StartingGold);
+
         if (options.Preset == MatchPreset.DarkAges)
         {
             copy.DaySeconds = 120f;
             copy.NightSeconds = 300f;
         }
+
         return copy;
     }
 
@@ -262,6 +282,7 @@ public sealed class GameRules
         var startingUnits = root.GetProperty("startingUnits").EnumerateArray()
             .Select(s => new StartingUnits(RequiredString(s, "unit"), s.GetProperty("count").GetInt32()))
             .ToArray();
+
         // Optional sections: no "dayNight" means no night, no "diplomacy" the default timings.
         var dayNight = root.TryGetProperty("dayNight", out var d) ? d : default;
         var diplomacy = root.TryGetProperty("diplomacy", out var p) ? p : default;
@@ -327,7 +348,9 @@ public sealed class GameRules
     private static DefenseRules ParseDefense(JsonElement d)
     {
         var x = DefenseRules.Default;
+
         int Int(string name, int fallback) => d.TryGetProperty(name, out var v) ? v.GetInt32() : fallback;
+
         return new DefenseRules(
             OptionalSingle(d, "firstWaveSeconds", x.FirstWaveSeconds),
             OptionalSingle(d, "waveIntervalSeconds", x.WaveIntervalSeconds),
@@ -422,6 +445,7 @@ public sealed class GameRules
     private static BuildingType WithTiers(BuildingType baseType, List<JsonElement> tiers)
     {
         var levels = new List<BuildingType> { baseType };
+
         foreach (var t in tiers)
         {
             var below = levels[^1];
@@ -440,6 +464,7 @@ public sealed class GameRules
                 YieldBonus = t.TryGetProperty("yieldBonus", out var bonus) ? bonus.GetInt32() : below.YieldBonus,
             });
         }
+
         // Link from the top down, so each level points at the finished level above it.
         for (int i = levels.Count - 2; i >= 0; i--)
         {
@@ -450,6 +475,7 @@ public sealed class GameRules
                 UpgradeTime = tiers[i].GetProperty("time").GetSingle(),
             };
         }
+
         return levels[0];
     }
 

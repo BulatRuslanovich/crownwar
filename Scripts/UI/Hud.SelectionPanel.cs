@@ -35,14 +35,19 @@ public partial class Hud
     {
         if (!Changed(ref _lastStats, (single?.Id ?? -1, health, max, single?.Experience ?? 0, _textVersion)))
             return;
+
         _troopHealth.Text = $"{health}/{max}";
+
         var ranks = _match.Sim.Rules.Veterancy.Ranks;
         _medal.Visible = single != null && ranks.Count > 0;
         _rankProgress.Visible = single != null && single.Rank < ranks.Count;
+
         if (single == null || ranks.Count == 0)
             return;
+
         string rank = single.Rank > 0 ? Tr(HudText.RankKey(single.Rank)).TrimEnd('!') + "  " : "";
         _experience.Text = rank + string.Format(Tr("HUD_XP"), single.Experience);
+
         if (_rankProgress.Visible)
         {
             int next = ranks[single.Rank].Experience;
@@ -66,18 +71,24 @@ public partial class Hud
 
         int count = 0, veterans = 0, health = 0, maxHealth = 0;
         Sim.Units.Unit? last = null;
+
         foreach (int id in _match.Selection.Ids)
         {
             if (_match.Sim.GetUnit(id) is not { } unit)
                 continue;
+
             count++;
             last = unit;
+
             if (unit.Rank > 0)
                 veterans++;
+
             health += unit.Health;
             maxHealth += unit.MaxHealth;
         }
+
         _selectionPanel.Visible = count > 0 && _match.Selection.BuildingId == null;
+
         if (!_selectionPanel.Visible)
             return;
 
@@ -106,6 +117,7 @@ public partial class Hud
 
         foreach (var child in _selectionTypes.GetChildren())
             child.QueueFree();
+
         foreach (var (type, ofType) in groups)
         {
             string id = type.Id;
@@ -119,10 +131,12 @@ public partial class Hud
             button.Pressed += () => _match.Selection.Select(
                 _match.Selection.Ids.Where(uid => _match.Sim.GetUnit(uid)?.Type.Id == id).ToList(), additive: false);
             _selectionTypes.AddChild(button);
+
             if (count == 1)
             {
                 var stats = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
                 _selectionTypes.AddChild(stats);
+
                 float bonus = rank == 0 ? 1f : _match.Sim.Rules.Veterancy.Ranks[rank - 1].DamageFactor;
                 int damage = type.IsSiege ? Mathf.RoundToInt(type.Damage * type.BuildingDamageMultiplier) : type.Damage;
                 AddStat(stats, type.IsHealer ? Icons.Symbol.Heal : Icons.Symbol.Sword,
@@ -136,8 +150,10 @@ public partial class Hud
     {
         row.AddChild(new TextureRect
         {
-            Texture = Icons.Glyph(symbol), StretchMode = TextureRect.StretchModeEnum.KeepCentered,
-            TooltipText = tooltip, MouseFilter = Control.MouseFilterEnum.Pass,
+            Texture = Icons.Glyph(symbol),
+            StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+            TooltipText = tooltip,
+            MouseFilter = Control.MouseFilterEnum.Pass,
         });
         row.AddChild(new Label { Text = $"{value:0.#}  ", TooltipText = tooltip, MouseFilter = Control.MouseFilterEnum.Pass });
     }

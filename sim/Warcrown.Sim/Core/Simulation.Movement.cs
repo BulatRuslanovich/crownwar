@@ -16,8 +16,10 @@ public sealed partial class Simulation
     private const float MinProgressFraction = 0.25f;
     private const int RepathAfterChecks = 2;
     private const int GiveUpAfterChecks = 5;
+
     /// <summary>A unit stuck this close to its slot (crowded by neighbours) simply counts as arrived.</summary>
     internal const float ArrivalSlack = 1.5f;
+
     /// <summary>Groups at least this big share one route search (see <see cref="Pathfinder.FindPathViaField"/>).</summary>
     internal const int SharedRouteGroupSize = 6;
 
@@ -39,6 +41,7 @@ public sealed partial class Simulation
         // Units are grouped by walkable region, since each region resolves a blocked target differently; flyers need none.
         var groups = new SortedDictionary<int, List<Unit>>();
         var flyers = new List<Unit>();
+
         foreach (var unit in OwnLivingUnits(move.FactionId, move.UnitIds))
         {
             if (unit.Type.IsFlying)
@@ -46,15 +49,18 @@ public sealed partial class Simulation
                 flyers.Add(unit);
                 continue;
             }
+
             int component = Map.ComponentOf(Cell.FromPosition(unit.Position));
             if (!groups.TryGetValue(component, out var list))
                 groups[component] = list = new List<Unit>();
+
             list.Add(unit);
         }
 
         var order = move.Mode == MoveMode.AttackMove ? UnitOrder.AttackMove : UnitOrder.Move;
         foreach (var (component, group) in groups)
             OrderGroupMove(group, component, move.Target, order);
+
         if (flyers.Count > 0)
             OrderAirMove(flyers, move.Target, order);
         else if (groups.Count == 0)
@@ -70,25 +76,31 @@ public sealed partial class Simulation
             _events.Add(new OrderRejected(attack.FactionId, OrderError.NoTarget));
             return;
         }
+
         // Support units keep mending when a mixed group is ordered to strike.
         var attackers = OwnLivingUnits(attack.FactionId, attack.UnitIds)
             .Where(unit => !unit.Type.IsHealer && unit.Type.Repair == 0).ToList();
+
         if (attackers.Count == 0)
         {
             _events.Add(new OrderRejected(attack.FactionId, OwnLivingUnits(attack.FactionId, attack.UnitIds).Any()
                 ? OrderError.NoAttackers : OrderError.NoTroops));
             return;
         }
+
         // A ram cannot fight soldiers, nor a swordsman a griffin: sent at one, they advance with the army and fight what
         // they can on the way.
         bool CannotStrike(Unit u) => u.Type.IsSiege && target is not Building || !Combat.CombatSystem.CanHit(u, target);
+
         var escorts = attackers.Where(CannotStrike).Select(u => u.Id).ToList();
         if (escorts.Count > 0)
             ApplyMove(new MoveCommand(attack.FactionId, escorts, target.Position, MoveMode.AttackMove));
+
         foreach (var unit in attackers)
         {
             if (CannotStrike(unit))
                 continue;
+
             unit.StartAttack(target);
             unit.LastOrder = MoveOrderResult.Accepted;
         }
@@ -99,6 +111,7 @@ public sealed partial class Simulation
         if (GetBuilding(rally.BuildingId) is not { IsAlive: true } building || building.FactionId != rally.FactionId
             || building.Type.Recruits.Count == 0)
             return;
+
         building.RallyPoint = rally.Point is { } p
             ? new Vector2(Math.Clamp(p.X, 0.5f, Map.Width - 0.5f), Math.Clamp(p.Y, 0.5f, Map.Height - 0.5f))
             : null;
@@ -109,6 +122,7 @@ public sealed partial class Simulation
     {
         if (building.RallyPoint is not { } rally)
             return;
+
         OrderGroupMove(new List<Unit> { unit }, Map.ComponentOf(Cell.FromPosition(unit.Position)), rally, UnitOrder.Move);
     }
 
@@ -118,6 +132,7 @@ public sealed partial class Simulation
         Vector2 center = Flight.Clamp(Map, target);
         var slots = Formation.ComputeAirSlots(Map, center, group.Count, group.Max(u => u.Type.Radius) * 2f);
         SortByDistance(group, center);
+
         for (int i = 0; i < group.Count; i++)
         {
             var unit = group[i];
@@ -142,8 +157,10 @@ public sealed partial class Simulation
             OrderAirMove(group, target, order); // a lone recruit or builder on the wing
             return;
         }
+
         Cell requested = Cell.FromPosition(target);
         Cell? goal = Map.FindNearestInComponent(requested, component, MaxGoalSearchRadius);
+
         if (goal == null)
         {
             foreach (var unit in group)
@@ -151,6 +168,7 @@ public sealed partial class Simulation
                 unit.CompleteOrder();
                 unit.LastOrder = MoveOrderResult.Unreachable;
             }
+
             return;
         }
 
@@ -162,19 +180,23 @@ public sealed partial class Simulation
         SortByDistance(group, center);
 
         Cell? shared = group.Count >= SharedRouteGroupSize ? Cell.FromPosition(center) : null;
+
         for (int i = 0; i < group.Count; i++)
         {
             var unit = group[i];
             unit.MarchGoal = shared;
+
             var path = shared is { } goalCell
                 ? _pathfinder.FindPathViaField(goalCell, unit.Position, slots[i], unit.Type.Radius)
                 : _pathfinder.FindPath(unit.Position, slots[i], unit.Type.Radius);
+
             if (path == null)
             {
                 unit.CompleteOrder();
                 unit.LastOrder = MoveOrderResult.Unreachable;
                 continue;
             }
+
             unit.StartMove(order, slots[i], path);
             unit.LastOrder = adjusted ? MoveOrderResult.Adjusted : MoveOrderResult.Accepted;
         }
@@ -189,11 +211,13 @@ public sealed partial class Simulation
             unit.Position = Flight.Clamp(Map, unit.Position); // only the map edge holds a flyer back
             return;
         }
+
         Vector2 pos = Map.PushOutOfWalls(unit.Position, unit.Type.Radius);
         var cell = Cell.FromPosition(pos);
         var previousCell = Cell.FromPosition(unit.PreviousPosition);
         if (!Map.IsWalkable(cell) || Map.ComponentOf(cell) != Map.ComponentOf(previousCell))
             pos = unit.PreviousPosition;
+
         unit.Position = pos;
     }
 
@@ -202,6 +226,7 @@ public sealed partial class Simulation
     {
         if (unit.State != UnitState.Idle || unit.Target != null)
             return;
+
         if (unit.Order == UnitOrder.Move)
             unit.CompleteOrder();
         else if (unit.Order == UnitOrder.AttackMove && unit.Destination is { } d
@@ -222,21 +247,25 @@ public sealed partial class Simulation
         unit.StuckChecks = moved < expected * MinProgressFraction ? unit.StuckChecks + 1 : 0;
         unit.TicksSinceProgressCheck = 0;
         unit.ProgressAnchor = unit.Position;
+
         if (unit.StuckChecks == 0)
             return;
 
         bool nearSlot = Vector2.Distance(unit.Position, destination) <= ArrivalSlack;
+
         if (unit.StuckChecks >= RepathAfterChecks && nearSlot)
         {
             unit.CompleteOrder(); // close enough: the slot is crowded, stand where we are
             return;
         }
+
         if (unit.StuckChecks >= GiveUpAfterChecks)
         {
             unit.CompleteOrder();
             unit.LastOrder = MoveOrderResult.Blocked;
             return;
         }
+
         if (unit.StuckChecks == RepathAfterChecks)
             Repath(unit, destination);
     }
@@ -248,22 +277,27 @@ public sealed partial class Simulation
             unit.ReplacePath(Flight.PathTo(destination));
             return;
         }
+
         // The slot itself may now be under a new building: aim for the nearest free spot instead.
         int component = Map.ComponentOf(Cell.FromPosition(unit.Position));
+
         if (Map.FindNearestInComponent(Cell.FromPosition(destination), component, MaxGoalSearchRadius) is not { } goal)
         {
             unit.CompleteOrder();
             unit.LastOrder = MoveOrderResult.Blocked;
             return;
         }
+
         var target = goal == Cell.FromPosition(destination) ? destination : goal.Center;
         var path = _pathfinder.FindPath(unit.Position, target, unit.Type.Radius);
+
         if (path == null)
         {
             unit.CompleteOrder();
             unit.LastOrder = MoveOrderResult.Blocked;
             return;
         }
+
         unit.ReplacePath(path);
     }
 }

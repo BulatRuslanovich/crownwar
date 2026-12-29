@@ -22,6 +22,7 @@ public static class Formation
         var slots = new List<Vector2>(count);
         if (count <= 0)
             return slots;
+
         var goal = Cell.FromPosition(target);
         if (!map.IsWalkable(goal))
             throw new ArgumentException($"Formation target {target} is not walkable.", nameof(target));
@@ -37,6 +38,7 @@ public static class Formation
             int i1 = (int)MathF.Floor((cell.X + 1 - target.X) / spacing - 1e-4f);
             int j0 = (int)MathF.Ceiling((cell.Y - target.Y) / spacing);
             int j1 = (int)MathF.Floor((cell.Y + 1 - target.Y) / spacing - 1e-4f);
+
             for (int j = j0; j <= j1; j++)
             {
                 for (int i = i0; i <= i1; i++)
@@ -44,6 +46,7 @@ public static class Formation
                     var p = new Vector2(target.X + i * spacing, target.Y + j * spacing);
                     if (Cell.FromPosition(p) != cell || !map.HasClearance(p, clearance))
                         continue;
+
                     // Walking distance decides the ring; straight distance orders points inside one cell.
                     candidates.Add((p, walkDistance + 0.01f * Vector2.Distance(p, target)));
                 }
@@ -59,8 +62,10 @@ public static class Formation
         }
 
         candidates.Sort((a, b) => a.Key.CompareTo(b.Key));
+
         for (int k = 0; k < count; k++)
             slots.Add(candidates[k % candidates.Count].Point);
+
         return slots;
     }
 
@@ -74,6 +79,7 @@ public static class Formation
         spacing = MathF.Max(Spacing, spacing);
         var slots = new List<Vector2>(count);
         target = Flight.Clamp(map, target);
+
         var min = Flight.Clamp(map, Vector2.Zero);
         var max = Flight.Clamp(map, new Vector2(map.Width, map.Height));
         int left = (int)((target.X - min.X) / spacing);
@@ -81,29 +87,38 @@ public static class Formation
         int up = (int)((target.Y - min.Y) / spacing);
         int down = (int)((max.Y - target.Y) / spacing);
         var candidates = Scratch.Candidates;
+
         // Grow the disk on thin maps. Never clamp individual slots onto the same boundary point.
         for (int reach = (int)MathF.Ceiling(MathF.Sqrt(count)) + 1; ; reach *= 2)
         {
             candidates.Clear();
+
             for (int j = -Math.Min(up, reach); j <= Math.Min(down, reach); j++)
-            for (int i = -Math.Min(left, reach); i <= Math.Min(right, reach); i++)
-            {
-                float distanceSquared = (float)i * i + (float)j * j;
-                if (distanceSquared <= (float)reach * reach)
-                    candidates.Add((target + new Vector2(i, j) * spacing, distanceSquared));
-            }
+                for (int i = -Math.Min(left, reach); i <= Math.Min(right, reach); i++)
+                {
+                    float distanceSquared = (float)i * i + (float)j * j;
+                    if (distanceSquared <= (float)reach * reach)
+                        candidates.Add((target + new Vector2(i, j) * spacing, distanceSquared));
+                }
+
             if (candidates.Count >= count || candidates.Count == (left + right + 1) * (up + down + 1))
                 break;
         }
+
         candidates.Sort((a, b) =>
         {
             int byDistance = a.Key.CompareTo(b.Key);
-            if (byDistance != 0) return byDistance;
+            if (byDistance != 0)
+                return byDistance;
+
             int byRow = a.Point.Y.CompareTo(b.Point.Y);
+
             return byRow != 0 ? byRow : a.Point.X.CompareTo(b.Point.X);
         });
+
         for (int k = 0; k < count; k++)
             slots.Add(candidates[k % candidates.Count].Point);
+
         return slots;
     }
 
@@ -129,6 +144,7 @@ public static class Formation
         {
             if (!settled.Add(cell))
                 continue;
+
             result.Add((cell, dist));
 
             for (int dy = -1; dy <= 1; dy++)
@@ -137,20 +153,25 @@ public static class Formation
                 {
                     if (dx == 0 && dy == 0)
                         continue;
+
                     var next = new Cell(cell.X + dx, cell.Y + dy);
                     if (!map.IsWalkable(next) || settled.Contains(next))
                         continue;
+
                     bool diagonal = dx != 0 && dy != 0;
                     if (diagonal && (!map.IsWalkable(cell.X + dx, cell.Y) || !map.IsWalkable(cell.X, cell.Y + dy)))
                         continue;
+
                     float d = dist + (diagonal ? Pathfinder.DiagonalCost : 1f);
                     if (best.TryGetValue(next, out float known) && known <= d)
                         continue;
+
                     best[next] = d;
                     open.Enqueue(next, d);
                 }
             }
         }
+
         return result;
     }
 

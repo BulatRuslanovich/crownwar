@@ -31,16 +31,20 @@ public sealed partial class Simulation
     private readonly UnitCollisions _collisions = new();
     private List<SimEvent> _events = new();
     private int _nextEntityId = 1;
+
     /// <summary>Team per faction id, for the hot enemy checks in combat.</summary>
     private readonly int[] _teamOf;
 
     public Simulation(MapDefinition map, GameRules rules, MatchSetup setup)
     {
         Options = setup.Options;
-        if (!Options.AllowedIn(setup.Mode)) throw new ArgumentException("Invalid match options.");
+        if (!Options.AllowedIn(setup.Mode))
+            throw new ArgumentException("Invalid match options.");
+
         if (Options.Preset == MatchPreset.Siege &&
             Enumerable.Range(0, setup.FactionCount).Select(setup.TeamOf).Distinct().Count() != 2)
             throw new ArgumentException("Siege requires two teams.");
+
         rules = rules.ForMatch(Options);
         DefendingTeam = setup.TeamOf(0);
         Map = map.Grid;
@@ -49,6 +53,7 @@ public sealed partial class Simulation
         _combat = new CombatSystem(Map, _pathfinder, _projectiles, e => _events.Add(e), AreEnemies);
 
         int regenTicks = Ticks.FromSeconds(rules.DepositRegenSeconds);
+
         foreach (var deposit in map.Deposits)
         {
             int capacity = (int)MathF.Round(deposit.Yield * rules.DepositReserveSeconds);
@@ -61,17 +66,21 @@ public sealed partial class Simulation
             .Concat(map.UnitSpawns.Select(u => u.FactionId))
             .Where(id => id >= 0).Distinct().Order().ToList();
         _teamOf = new int[factionIds.Count == 0 ? 0 : factionIds[^1] + 1];
+
         foreach (int id in factionIds)
         {
             int team = setup.TeamOf(id);
             _factions.Add(new Faction(id, team, rules));
             _teamOf[id] = team;
         }
+
         InitDiplomacy(_teamOf.Length);
 
         PlaceCapitals(map.StartPositions, setup);
+
         if (setup.Mode == MatchMode.Defense)
             SetUpDefense(map, setup);
+
         PlaceForts(map.FortAnchors);
 
         foreach (var spawn in map.UnitSpawns)
@@ -80,6 +89,7 @@ public sealed partial class Simulation
             foreach (var slot in Formation.ComputeSlots(Map, spawn.Cell.Center, spawn.Count, type.Radius))
                 SpawnUnit(spawn.TypeId, spawn.FactionId, slot);
         }
+
         UpdateEconomy(payIncome: false);
     }
 
@@ -110,6 +120,7 @@ public sealed partial class Simulation
     public Entity? GetEntity(int id) => _entitiesById.GetValueOrDefault(id);
     public Unit? GetUnit(int id) => GetEntity(id) as Unit;
     public Building? GetBuilding(int id) => GetEntity(id) as Building;
+
     public Faction? GetFaction(int id)
     {
         foreach (var faction in _factions)
@@ -117,6 +128,7 @@ public sealed partial class Simulation
             if (faction.Id == id)
                 return faction;
         }
+
         return null;
     }
 
@@ -127,8 +139,10 @@ public sealed partial class Simulation
     {
         if (_events.Count == 0)
             return Array.Empty<SimEvent>();
+
         var taken = _events;
         _events = new List<SimEvent>();
+
         return taken;
     }
 
@@ -136,16 +150,21 @@ public sealed partial class Simulation
     {
         if (IsOver)
             return;
+
         Tick++;
+
         foreach (var building in _buildings)
             if (building.DemolitionTicksLeft > 0)
                 building.DemolitionTicksLeft--;
+
         foreach (var unit in _units)
             unit.PreviousPosition = unit.Position;
 
         UpdateLoans();
+
         while (_pending.TryDequeue(out var command))
             Apply(command);
+
         UpdateDiplomacy();
 
         UpdateDeposits();
@@ -156,20 +175,25 @@ public sealed partial class Simulation
 
         foreach (var unit in _units)
             _combat.UpdateBehaviour(unit, _units, _buildings, Tick);
+
         _combat.ResumeMarches();
+
         foreach (var building in _buildings)
             _combat.UpdateTower(building, _units, Tick, AttackRangeOf(building));
         foreach (var unit in _units)
             unit.Move(TickDuration);
+
         _combat.AdvanceProjectiles(TickDuration, _units);
 
         _collisions.Resolve(_units);
+
         foreach (var unit in _units)
         {
             KeepOnWalkableGround(unit);
             CheckProgress(unit);
             CompleteFinishedOrder(unit);
         }
+
         UpdatePlans();
 
         UpdateShipments();
@@ -185,9 +209,11 @@ public sealed partial class Simulation
     {
         if (!Map.IsWalkable(Cell.FromPosition(position)))
             throw new ArgumentException($"Cannot spawn a unit on a blocked tile at {position}.");
+
         var unit = new Unit(_nextEntityId++, type, factionId, position);
         _units.Add(unit);
         _entitiesById.Add(unit.Id, unit);
+
         return unit;
     }
 
@@ -195,6 +221,7 @@ public sealed partial class Simulation
     {
         if (GetFaction(command.FactionId) is { IsEliminated: true })
             return; // the eliminated no longer give orders
+
         if ((Defense != null || !Options.Diplomacy) && command is ProposePeaceCommand or AnswerPeaceCommand or DeclareWarCommand)
         {
             // One team against the horde: there is nobody to make peace or war with.
@@ -209,44 +236,57 @@ public sealed partial class Simulation
                 AreEnemies(command.FactionId, other) ? DiplomacyError.UnknownFaction : DiplomacyError.Allies));
             return;
         }
+
         switch (command)
         {
             case AidCommand aid:
                 ApplyAid(aid);
                 break;
+
             case MoveCommand move:
                 ApplyMove(move);
                 break;
+
             case AttackCommand attack:
                 ApplyAttack(attack);
                 break;
+
             case RecruitCommand recruit:
                 ApplyRecruit(recruit);
                 break;
+
             case BuildCommand build:
                 ApplyBuild(build);
                 break;
+
             case UpgradeCommand upgrade:
                 ApplyUpgrade(upgrade);
                 break;
+
             case DemolishCommand demolish:
                 ApplyDemolish(demolish);
                 break;
+
             case SetRallyCommand rally:
                 ApplyRally(rally);
                 break;
+
             case ProposePeaceCommand offer:
                 ApplyProposePeace(offer);
                 break;
+
             case AnswerPeaceCommand answer:
                 ApplyAnswerPeace(answer);
                 break;
+
             case DeclareWarCommand war:
                 ApplyDeclareWar(war);
                 break;
+
             case ChooseDoctrineCommand doctrine:
                 ApplyChooseDoctrine(doctrine);
                 break;
+
             default:
                 throw new NotSupportedException($"Unhandled command type {command.GetType().Name}.");
         }
@@ -259,6 +299,7 @@ public sealed partial class Simulation
             var unit = _units[i];
             if (unit.IsAlive)
                 continue;
+
             _units.RemoveAt(i);
             _entitiesById.Remove(unit.Id);
             _events.Add(new UnitDied(unit.FactionId, unit.Id, unit.KilledByFactionId, unit.Position, unit.Type.Id));
@@ -273,6 +314,7 @@ public sealed partial class Simulation
         if (fallen.KilledById < 0 || GetUnit(fallen.KilledById) is not { IsAlive: true } killer
             || !AreEnemies(killer.FactionId, fallen.FactionId) || Rules.Veterancy.Ranks.Count == 0)
             return;
+
         if (killer.GainExperience(fallen.Type.Cost, Rules.Veterancy))
             _events.Add(new UnitPromoted(killer.FactionId, killer.Id, killer.Rank, killer.Position));
     }

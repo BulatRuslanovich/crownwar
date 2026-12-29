@@ -37,17 +37,20 @@ public partial class DebugHud : CanvasLayer
     {
         if (!Visible)
             return;
+
         var sim = _match.Sim;
         var inv = CultureInfo.InvariantCulture;
         _text.Clear();
         _text.Append(inv, $"FPS {Engine.GetFramesPerSecond():0}   tick {sim.Tick} ({_match.StepMilliseconds:0.00} ms)   ");
         _text.Append(inv, $"units {sim.Units.Count}   zoom {_match.Camera.ZoomLevel:0.#}x   seed {_match.ActualSeed}   " +
                           $"music {(_match.MusicLevel switch { 2 => "battle", 1 => "tension", _ => "calm" })} (heat {_match.BattleHeat:0.0})\n");
+
         if (_match.Bots.Count > 0)
             _text.Append("Bots: ").Append(string.Join(", ", _match.Bots.Select(b =>
                 sim.GetFaction(b.FactionId) is { IsEliminated: true } ? $"f{b.FactionId} out" : $"f{b.FactionId} {b.Mode}"))).Append('\n');
 
         var cell = Cell.FromPosition(SimConvert.ToSim(_match.GetGlobalMousePosition()));
+
         if (sim.Map.InBounds(cell))
         {
             int region = sim.Map.ComponentOf(cell);
@@ -81,15 +84,18 @@ public partial class DebugHud : CanvasLayer
     {
         if (unit == null)
             return;
+
         var inv = CultureInfo.InvariantCulture;
         int waypoints = unit.Path.Count - unit.PathIndex;
         _text.Append(inv, $"\nUnit #{unit.Id} {unit.Type.Name}  faction {unit.FactionId}\n");
         _text.Append(inv, $"  health {unit.Health}/{unit.MaxHealth}, rank {unit.Rank} ({unit.Experience} xp), state {unit.State}, order {unit.Order} ({unit.LastOrder})\n");
+
         if (unit.Target is { } target)
         {
             string name = target switch { Unit u => u.Type.Name, Sim.Buildings.Building b => b.Type.Name, _ => "?" };
             _text.Append(inv, $"  target #{target.Id} {name} of faction {target.FactionId}\n");
         }
+
         _text.Append(inv, $"  cell {Cell.FromPosition(unit.Position)}  pos ({unit.Position.X:0.00}, {unit.Position.Y:0.00})\n");
         _text.Append(inv, $"  path: {waypoints} waypoints, {unit.RemainingPathLength:0.0} tiles left\n");
     }

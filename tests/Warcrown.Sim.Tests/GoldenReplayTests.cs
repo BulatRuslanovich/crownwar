@@ -44,17 +44,21 @@ public class GoldenReplayTests
 
         var fingerprint = new StateFingerprint();
         var actual = new List<ulong>();
+
         while (sim.Tick < Ticks && !sim.IsOver)
         {
             TestSim.StepWithBots(sim, bots);
+
             foreach (var e in sim.TakeEvents())
                 fingerprint.Add(e.ToString());
+
             if (sim.Tick % Interval == 0)
             {
                 fingerprint.AddState(sim, bots);
                 actual.Add(fingerprint.Value);
             }
         }
+
         // How it ended counts too: the tick of the last blow and who won.
         fingerprint.Add(sim.Tick);
         fingerprint.Add(sim.WinningTeam);
@@ -99,6 +103,7 @@ public class GoldenReplayTests
             ulong checksum = sim.ComputeChecksum();
             Add((int)checksum);
             Add((int)(checksum >> 32));
+
             foreach (var u in sim.Units)
             {
                 Add(u.Id);
@@ -109,21 +114,25 @@ public class GoldenReplayTests
                 Add(u.GuardPoint);
                 Add(u.Destination ?? new(-1f, -1f));
                 Add(u.PathIndex);
+
                 foreach (var p in u.Path)
                     Add(p);
             }
+
             foreach (var b in sim.Buildings)
             {
                 Add(b.Id);
                 Add(b.Health);
                 Add(b.Invested);
                 Add(b.Target?.Id ?? 0);
+
                 foreach (var item in b.Queue)
                 {
                     Add(item.Type.Id);
                     Add(item.TicksLeft);
                 }
             }
+
             foreach (var f in sim.Factions)
             {
                 Add(f.Treasury.Gold);
@@ -133,6 +142,7 @@ public class GoldenReplayTests
                 Add(f.Population);
                 Add(f.CapitalId);
             }
+
             foreach (var bot in bots)
                 Add((int)bot.Mode);
         }

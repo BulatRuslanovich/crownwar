@@ -32,9 +32,11 @@ public static class FactionColors
     };
 
     private static int[] _choices = System.Array.Empty<int>();
+
     public static void SetPlayers(System.Collections.Generic.IReadOnlyList<SlotConfig> slots)
     {
         _choices = new int[slots.Count];
+
         for (int i = 0; i < slots.Count; i++)
             _choices[i] = (uint)slots[i].Color < Palette.Length ? slots[i].Color : i;
     }

@@ -71,6 +71,7 @@ public sealed class UnitCatalog
     public UnitCatalog(IEnumerable<UnitType> types)
     {
         _types = new Dictionary<string, UnitType>();
+
         foreach (var type in types)
         {
             Validate(type);

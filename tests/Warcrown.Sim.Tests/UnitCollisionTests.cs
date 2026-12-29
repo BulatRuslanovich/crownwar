@@ -14,11 +14,13 @@ public class UnitCollisionTests
         var types = TestSim.RealRules().Units.All.ToArray();
         var actual = new List<Unit>();
         var expected = new List<Unit>();
+
         for (int i = 0; i < count; i++)
         {
             // Coincident units, both sides of tile boundaries, flyers and moving troops.
             var p = i % 9 == 0 ? Vector2.Zero :
                 new Vector2(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f) * spread;
+
             foreach (var army in new[] { actual, expected })
             {
                 var unit = new Unit(i + 1, types[i % types.Length], i % 2, p);
@@ -29,11 +31,13 @@ public class UnitCollisionTests
         }
 
         var collisions = new UnitCollisions();
+
         for (int tick = 0; tick < 12; tick++)
         {
             collisions.Resolve(actual);
             UnitCollisions.ResolveAllPairs(expected);
             Assert.That(actual.Select(u => u.Position), Is.EqualTo(expected.Select(u => u.Position)), $"tick {tick}");
+
             if (tick == 5)
             {
                 actual.RemoveRange(0, count / 3);

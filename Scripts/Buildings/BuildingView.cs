@@ -29,10 +29,13 @@ public partial class BuildingView : Node2D
     private static readonly Color UpgradeFill = new("9fd8ff");
     private static readonly Color HaloColor = new(1f, 0.62f, 0.25f);
     private static readonly Color SmokeColor = new("dbd4c6");
+
     /// <summary>A mine on an exhausted deposit stands idle: drawn dimmed.</summary>
     private static readonly Color IdleTint = new(0.42f, 0.42f, 0.5f);
+
     /// <summary>The reserve bar shows up by itself once a deposit is this close to running dry.</summary>
     private const float LowReserve = 0.25f;
+
     /// <summary>Waiting recruits drawn as dots above the training bar; a longer queue shows the rest as "+N".</summary>
     private const int MaxQueueDots = 5;
     private const float FramesPerSecond = 5f;
@@ -66,6 +69,7 @@ public partial class BuildingView : Node2D
 
     /// <summary>Struck: a white flash and a quiver, for this long.</summary>
     private const float HitSeconds = 0.18f;
+
     /// <summary>Picked as the target of an attack order: a red pulse, for this long.</summary>
     private const float MarkSeconds = 0.5f;
     private static readonly Color HitFlash = new(1.7f, 1.7f, 1.7f);
@@ -82,8 +86,10 @@ public partial class BuildingView : Node2D
         _match = match;
         _haloTexture = halo;
         _owner = FactionColors.Get(building.FactionId);
+
         var bottom = building.Position + new System.Numerics.Vector2(0f, building.Type.Size / 2f);
         Position = SimConvert.ToWorld(bottom);
+
         // Neighbours do not wave their flags in step.
         _time = building.Id * 0.37f;
         _flickers = building.Type.Id is "watchtower" or "castle";
@@ -121,10 +127,12 @@ public partial class BuildingView : Node2D
         {
             if (_ghost == value)
                 return;
+
             _ghost = value;
             Modulate = value ? GhostTint : Colors.White;
             _overlay.Visible = !value;
             _smoke.Visible = !value;
+
             if (_damageLayer != null)
                 _damageLayer.Visible = !value;
             if (value)
@@ -141,6 +149,7 @@ public partial class BuildingView : Node2D
         {
             if (_selected == value)
                 return;
+
             _selected = value;
             QueueRedraw();
             _overlay.QueueRedraw();
@@ -157,8 +166,11 @@ public partial class BuildingView : Node2D
             _lights.Visible = _glow.Visible = false;
             return; // frozen as last seen
         }
+
         UpdateFeedback((float)delta);
+
         var b = _building;
+
         if (FactionColors.Get(b.FactionId) is var owner && owner != _owner)
         {
             // A fort changed hands: its banners and roofs take the new owner's colour.
@@ -166,6 +178,7 @@ public partial class BuildingView : Node2D
             _team.Modulate = owner;
             _overlay.QueueRedraw();
         }
+
         bool idle = b.Deposit is { IsExhausted: true };
         Animate((float)delta, b, idle);
         UpdateDamage((float)delta);
@@ -176,11 +189,15 @@ public partial class BuildingView : Node2D
             b.Type.Tier, b.UpgradeProgress);
         if (now == _drawn)
             return;
+
         if (now.IsComplete != _drawn.Complete)
             QueueRedraw();
+
         _drawn = now;
+
         if (b.Type.Tier != _shownTier)
             ShowLevel(b.Type);
+
         // Sites fade in as they are built; an idle mine is dimmed.
         float alpha = b.IsComplete ? 1f : 0.45f + 0.55f * b.ConstructionProgress;
         var tint = idle ? IdleTint : Colors.White;
@@ -206,6 +223,7 @@ public partial class BuildingView : Node2D
     public void Pop(Vector2 squash)
     {
         var tween = CreateTween().SetParallel();
+
         foreach (var sprite in new[] { _body, _team, _lights })
         {
             sprite.Scale = squash;
@@ -217,14 +235,19 @@ public partial class BuildingView : Node2D
     {
         if (_hitTime <= 0f && _markTime <= 0f && !_tinted)
             return;
+
         _hitTime = Mathf.Max(0f, _hitTime - delta);
         _markTime = Mathf.Max(0f, _markTime - delta);
+
         float hit = _hitTime / HitSeconds, mark = _markTime / MarkSeconds;
+
         // A quick shudder, a pixel or so, dying away; the flash and the pulse fade with it.
         var quiver = new Vector2(Mathf.Round(Mathf.Sin(_time * 95f) * 2.8f * hit), 0f);
         var tint = Colors.White.Lerp(HitFlash, hit) * Colors.White.Lerp(MarkTint, mark * (0.6f + 0.4f * Mathf.Sin(_time * 28f)));
+
         foreach (var sprite in new[] { _body, _team, _lights })
             sprite.Position = quiver;
+
         _body.Modulate = tint;
         _team.Modulate = _owner * tint;
         _tinted = hit > 0f || mark > 0f;
@@ -234,6 +257,7 @@ public partial class BuildingView : Node2D
     private void Animate(float delta, Building b, bool idle)
     {
         _time += delta;
+
         // Sites stand still; a mine moves only while it works.
         bool still = !b.IsComplete || idle && b.Type.IsMine;
         int frame = still ? 0 : (int)(_time * FramesPerSecond) % ArtLayout.BuildingFrames;
@@ -243,6 +267,7 @@ public partial class BuildingView : Node2D
         bool lit = night > 0.01f && b.IsComplete && !idle && _lights.Texture != null;
         _lights.Visible = lit;
         _glow.Visible = lit;
+
         if (lit)
         {
             float flicker = _flickers ? 0.82f + 0.18f * Mathf.Sin(_time * 9.1f) * Mathf.Sin(_time * 5.3f + 1f) : 1f;
@@ -250,8 +275,10 @@ public partial class BuildingView : Node2D
             _lights.Modulate = light;
             _glow.Modulate = light;
         }
+
         if (b.IsComplete && (Chimneys.ContainsKey(b.Type.Id) || Burning || _wasBurning))
             _smoke.QueueRedraw();
+
         _wasBurning = Burning;
     }
 
@@ -261,13 +288,16 @@ public partial class BuildingView : Node2D
     {
         float half = _building.Type.Size * SimConvert.TileSize / 2f;
         DrawYard(half);
+
         if (!_selected)
             return;
+
         DrawSetTransform(new Vector2(0, -6), 0f, new Vector2(1f, 0.35f));
         DrawCircle(Vector2.Zero, half + 11f, SelectionColor with { A = 0.13f });
         DrawArc(Vector2.Zero, half + 12f, 0f, Mathf.Tau, 48, UiPalette.Outline, 6f);
         DrawArc(Vector2.Zero, half + 12f, 0f, Mathf.Tau, 48, SelectionColor, 3f);
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+
         for (int side = -1; side <= 1; side += 2)
         {
             var tip = new Vector2(side * (half + 16f), -6);
@@ -287,14 +317,18 @@ public partial class BuildingView : Node2D
                 var lamp = new Vector2(side * (_building.Type.Size * SimConvert.TileSize / 2f + 6), -17);
                 _glow.DrawTextureRect(_haloTexture, new Rect2(lamp - Vector2.One * 27, Vector2.One * 54), false, HaloColor);
             }
+
         if (!Halos.TryGetValue(_spriteName, out var halo) || halo.Radius <= 0f)
             return;
+
         var center = new Vector2(-FrameWidth / 2f, -SpriteHeight) + halo.Center;
         float r = halo.Radius;
         _glow.DrawTextureRect(_haloTexture, new Rect2(center - new Vector2(r, r), new Vector2(r, r) * 2f), false, HaloColor with { A = 0.55f });
+
         // A pool of light on the ground in front of the building.
         float g = _building.Type.Size * SimConvert.TileSize * 0.75f;
         _glow.DrawTextureRect(_haloTexture, new Rect2(new Vector2(-g, -g * 0.45f), new Vector2(g * 2f, g * 0.9f)), false, HaloColor with { A = 0.3f });
+
         // A beacon lights the land round it, as far as its light reaches by the rules: towers there shoot as by day.
         if (_building.Type.LightRadius > 0f)
         {
@@ -311,6 +345,7 @@ public partial class BuildingView : Node2D
             DrawFire();
         if (_match.Camera.ZoomLevel < 0.5f || !Chimneys.TryGetValue(_building.Type.Id, out var chimney) || !_building.IsComplete)
             return;
+
         var start = new Vector2(-FrameWidth / 2f, -SpriteHeight) + chimney;
         DrawPlume(_smoke, _haloTexture, start, _match.Wind, _time, 4.5f);
     }
@@ -318,12 +353,14 @@ public partial class BuildingView : Node2D
     internal static void DrawPlume(Node2D layer, Texture2D haze, Vector2 start, Vector2 wind, float time, float duration)
     {
         const int puffs = 11;
+
         for (int i = 0; i < puffs; i++)
         {
             float t = (time / duration + i / (float)puffs) % 1;
             float age = t * duration;
             var p = start + Vector2.Up * age * 14 + wind * age * (0.15f + 0.61f * t);
             p.X += Mathf.Sin(2 * age + time) * (1 + t * 5);
+
             float opacity = 0.55f * (1 - t) * Mathf.Min(1, t * 12);
             var size = new Vector2(9 + t * 29, 13 + t * 17);
             layer.DrawTextureRect(haze, new Rect2((p - size / 2).Round(), size.Round()), false, SmokeColor with { A = opacity });
@@ -334,6 +371,7 @@ public partial class BuildingView : Node2D
     {
         var b = _building;
         float half = b.Type.Size * SimConvert.TileSize / 2f;
+
         if (!b.IsComplete)
         {
             // Scaffolding of dark timber, lit along one edge: planks at three heights, poles a bay apart over them and a
@@ -342,23 +380,28 @@ public partial class BuildingView : Node2D
             float left = -half + 4f, right = half - 4f;
             int bays = Mathf.Max(1, Mathf.RoundToInt((right - left) / 20f));
             float bay = (right - left) / bays;
+
             for (int level = 1; level <= 3; level++)
             {
                 float plank = -height * level / 3f;
                 _overlay.DrawRect(new Rect2(left - 2f, plank, right - left + 4f, 3f), Scaffold);
                 _overlay.DrawRect(new Rect2(left - 2f, plank, right - left + 4f, 1f), ScaffoldLit);
             }
+
             for (int i = 0; i <= bays; i++)
             {
                 float x = left + i * bay;
+
                 if (i < bays)
                     for (int level = 0; level < 3; level++)
                     {
                         if ((i + level) % 2 != 0)
                             continue;
+
                         float low = -height * level / 3f, high = -height * (level + 1) / 3f;
                         _overlay.DrawLine(new Vector2(x, low), new Vector2(x + bay, high), Scaffold, 1.5f);
                     }
+
                 _overlay.DrawRect(new Rect2(x - 1f, -height - 4f, 2f, height + 4f), Scaffold);
                 _overlay.DrawRect(new Rect2(x - 1f, -height - 4f, 1f, height + 4f), ScaffoldLit);
             }
@@ -370,22 +413,26 @@ public partial class BuildingView : Node2D
         const float width = 60f;
         const float step = 10f;
         float y = -SpriteHeight - 12f;
+
         if (!b.IsComplete)
         {
             Bar(y, b.ConstructionProgress, ConstructionFill);
             y -= step;
         }
+
         if (b.IsUpgrading)
         {
             Bar(y, b.UpgradeProgress, UpgradeFill);
             y -= step;
         }
+
         if (b.Health < b.MaxHealth || _selected)
         {
             float fraction = (float)b.Health / b.MaxHealth;
             Bar(y, fraction, UiPalette.Health(fraction));
             y -= step;
         }
+
         if (b.IsComplete && b.Deposit is { IsEndless: false } d)
         {
             if (d.IsExhausted)
@@ -399,13 +446,16 @@ public partial class BuildingView : Node2D
                 y -= step;
             }
         }
+
         if (b.Queue.Count > 0)
         {
             Bar(y, b.Queue[0].Progress, TrainingFill);
             int waiting = b.Queue.Count - 1;
             int dots = Mathf.Min(waiting, MaxQueueDots);
+
             for (int i = 0; i < dots; i++)
                 _overlay.DrawRect(new Rect2(-width / 2 + i * 8, y - 8, 6, 6), TrainingFill);
+
             if (waiting > dots)
                 _overlay.DrawString(ThemeDB.FallbackFont, new Vector2(-width / 2 + dots * 8 + 2, y - 1f), $"+{waiting - dots}",
                     fontSize: 16, modulate: TrainingFill);
@@ -438,6 +488,7 @@ public partial class BuildingView : Node2D
     {
         if (stage == CapitalStage || Ghost || !Visible)
             return;
+
         CapitalStage = stage;
         ShowLevel(_building.Type);
         _overlay.QueueRedraw();
@@ -451,7 +502,9 @@ public partial class BuildingView : Node2D
             : Sprites.BuildingName(type);
         SetTexture(_body, Sprites.Path(_spriteName));
         SetTexture(_team, Sprites.Path(_spriteName, "_team"));
+
         string lights = Sprites.Path(_spriteName, "_lights");
+
         if (ResourceLoader.Exists(lights))
         {
             SetTexture(_lights, lights);
@@ -462,6 +515,7 @@ public partial class BuildingView : Node2D
         {
             _lights.Texture = null;
         }
+
         _glow.QueueRedraw();
         QueueRedraw();
     }
@@ -471,25 +525,31 @@ public partial class BuildingView : Node2D
     {
         var image = lights.GetImage();
         image.Decompress();
+
         int w = image.GetWidth() / ArtLayout.BuildingFrames, h = image.GetHeight();
         var sum = Vector2.Zero;
         int count = 0;
         var min = new Vector2(w, h);
         var max = Vector2.Zero;
+
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
                 if (image.GetPixel(x, y).A <= 0f)
                     continue;
+
                 var p = new Vector2(x + 0.5f, y + 0.5f);
                 sum += p;
                 count++;
                 min = min.Min(p);
                 max = max.Max(p);
             }
+
         if (count == 0)
             return (Vector2.Zero, 0f);
+
         var size = max - min;
+
         return (sum / count, Mathf.Max(size.X, size.Y) / 2f + 28f);
     }
 

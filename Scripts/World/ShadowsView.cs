@@ -16,6 +16,7 @@ public partial class ShadowsView : CanvasGroup
 {
     private const float DayAlpha = 0.3f;
     private const float NightAlpha = 0.12f;
+
     /// <summary>How quickly a shadow follows the sun (smoothing over the day's steps and the dusk).</summary>
     private const float Follow = 0.8f;
 
@@ -58,11 +59,13 @@ public partial class ShadowsView : CanvasGroup
     {
         var sim = _match.Sim;
         float day = sim.DayProgress;
+
         // Morning: the sun in the east throws shadows west (left); evening the other way. Long when the sun is low.
         float lean = (day - 0.5f) * 1.8f;
         float length = 0.35f + 0.4f * Mathf.Abs(2f * day - 1f);
         float alpha = Mathf.Lerp(DayAlpha, NightAlpha, _match.NightAmount);
         float k = Smoothing.Factor(Follow, delta);
+
         // Moon shadows shorten and turn towards sunrise before the day begins.
         if (sim.IsNight)
         {
@@ -70,6 +73,7 @@ public partial class ShadowsView : CanvasGroup
             lean = Mathf.Lerp(0.9f, -0.9f, advance);
             length = 0.75f - 0.43f * Mathf.Sin(advance * Mathf.Pi);
         }
+
         _lean = Mathf.Lerp(_lean, lean, k);
         _length = Mathf.Lerp(_length, length, k);
         _alpha = Mathf.Lerp(_alpha, alpha, k);
@@ -78,13 +82,17 @@ public partial class ShadowsView : CanvasGroup
     private void DrawShadows()
     {
         var shear = new Vector2(-_lean, _length);
+
         foreach (var view in _buildings.Views)
         {
             if (!view.Visible)
                 continue;
+
             var (body, team, frame, size) = view.Picture;
+
             var region = new Rect2(frame * size.X, 0, size.X, size.Y);
             var rect = new Rect2(-size.X / 2f, -size.Y, size.X, size.Y);
+
             // A footing of shade where the walls meet the ground (a mine's rocks bring their own), then the cast shadow.
             if (!view.Building.Type.IsMine)
             {
@@ -92,10 +100,12 @@ public partial class ShadowsView : CanvasGroup
                 _drawer.DrawSetTransform(view.Position + new Vector2(0, -4), 0f, new Vector2(1f, 0.3f));
                 _match.Disc.Draw(_drawer, Vector2.Zero, half + 4f, Colors.Black);
             }
+
             _drawer.DrawSetTransformMatrix(new Transform2D(Vector2.Right, shear, view.Position));
             _drawer.DrawTextureRectRegion(body, rect, region, Colors.Black);
             _drawer.DrawTextureRectRegion(team, rect, region, Colors.Black);
         }
+
         _drawer.DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
     }
 

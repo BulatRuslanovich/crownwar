@@ -16,18 +16,23 @@ public partial class NetSession
         var error = Host(playerName);
         if (error != Error.Ok)
             return error;
+
         Resumed = save;
+
         int own = save.Start.YourFaction;
+
         foreach (var player in save.Players)
         {
             _players[player.Faction] = (player.Token, player.Name);
             if (player.Faction != own)
                 _departed.Add(player.Faction);
         }
+
         _factionOfPeer[1] = own;
         InMatch = true;
         StartedWith = save.Start;
         MatchStarting?.Invoke(save.Start with { Rejoin = true });
+
         return Error.Ok;
     }
 
@@ -39,6 +44,7 @@ public partial class NetSession
     {
         var early = _early.ToList();
         _early.Clear();
+
         foreach (var message in early)
             MessageReceived?.Invoke(1, message);
     }
@@ -52,6 +58,7 @@ public partial class NetSession
         foreach (int faction in _departed)
             if (hello.RejoinToken.Length > 0 && _players[faction].Token == hello.RejoinToken)
                 return faction;
+
         var byName = _departed.Where(f => _players[f].Name == Trim(hello.Name)).ToList();
         return byName.Count == 1 ? byName[0] : null;
     }

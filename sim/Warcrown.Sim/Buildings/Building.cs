@@ -175,6 +175,7 @@ public sealed class Building : Entity
         float half = Type.Size / 2f;
         float dx = MathF.Max(0f, MathF.Abs(point.X - Position.X) - half);
         float dy = MathF.Max(0f, MathF.Abs(point.Y - Position.Y) - half);
+
         return MathF.Sqrt(dx * dx + dy * dy);
     }
 
@@ -197,12 +198,14 @@ public sealed class Building : Entity
     {
         if (ConstructionTicksLeft == 0)
             return false;
+
         // Distribute the missing 90% of health exactly over the build ticks (integer maths, no drift).
         int done = _constructionTicks - ConstructionTicksLeft;
         int growth = MaxHealth - MaxHealth * StartingHealthPercent / 100;
         Health += growth * (done + 1) / _constructionTicks - growth * done / _constructionTicks;
         Health = Math.Min(Health, MaxHealth);
         ConstructionTicksLeft--;
+
         return ConstructionTicksLeft == 0;
     }
 
@@ -221,10 +224,12 @@ public sealed class Building : Entity
     {
         if (UpgradeTicksLeft == 0 || --UpgradeTicksLeft > 0)
             return false;
+
         var next = Type.NextTier!;
         int gained = next.MaxHealth - Type.MaxHealth;
         Type = next;
         Health = Math.Clamp(Health + gained, 1, MaxHealth);
+
         return true;
     }
 
@@ -237,11 +242,14 @@ public sealed class Building : Entity
     internal void AdvanceProduction(int slots, List<UnitType> finished)
     {
         int active = Math.Min(slots, _queue.Count);
+
         for (int i = 0; i < active; i++)
             _queue[i].TicksLeft--;
+
         for (int i = 0; i < active; i++)
             if (_queue[i].TicksLeft <= 0)
                 finished.Add(_queue[i].Type);
+
         _queue.RemoveAll(item => item.TicksLeft <= 0);
     }
 }

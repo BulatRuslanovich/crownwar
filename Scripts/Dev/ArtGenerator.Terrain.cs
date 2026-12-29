@@ -56,30 +56,41 @@ public static partial class ArtGenerator
     {
         Land = land;
         var c = new PixelCanvas(T * 16, T * ArtLayout.TerrainRows);
+
         for (int kind = 0; kind < 6; kind++)
         {
             Cell(c, kind, ArtLayout.SceneryRow);
             Scenery(c, kind);
         }
+
         for (int v = 0; v < ArtLayout.GroundVariants; v++)
         {
             Cell(c, v, ArtLayout.GrassRow);
             GrassTile(c, v);
         }
+
         for (int v = 0; v < ArtLayout.TerrainVariants; v++)
         {
-            Cell(c, v, ArtLayout.ForestRow); GrassTile(c, v + 10); TreeTile(c, v);
-            Cell(c, v, ArtLayout.MountainRow); MountainTile(c, v);
+            Cell(c, v, ArtLayout.ForestRow);
+            GrassTile(c, v + 10);
+            TreeTile(c, v);
+            Cell(c, v, ArtLayout.MountainRow);
+            MountainTile(c, v);
+
             for (int frame = 0; frame < ArtLayout.TileFrames; frame++)
             {
                 Cell(c, v, ArtLayout.WaterRow + frame);
                 WaterTile(c, v, frame);
             }
         }
+
         for (int mask = 0; mask < 16; mask++)
         {
-            Cell(c, mask, ArtLayout.RoadRow); RoadTile(c, mask);
-            Cell(c, mask, ArtLayout.BridgeRow); BridgeTile(c, mask);
+            Cell(c, mask, ArtLayout.RoadRow);
+            RoadTile(c, mask);
+            Cell(c, mask, ArtLayout.BridgeRow);
+            BridgeTile(c, mask);
+
             for (int frame = 0; frame < ArtLayout.TileFrames; frame++)
             {
                 for (int variant = 0; variant < ArtLayout.ForestVariants; variant++)
@@ -91,31 +102,37 @@ public static partial class ArtGenerator
                     ForestRangeTile(c, mask, variant, frame);
                 }
             }
+
             for (int parity = 0; parity < 16; parity++)
             {
                 Cell(c, mask, ArtLayout.MountainRangeRow + parity);
                 MountainRangeTile(c, mask, parity);
             }
         }
+
         for (int mask = 0; mask < 256; mask++)
         {
             Cell(c, mask % 16, ArtLayout.BiomeBlendRow + mask / 16);
             BiomeBlendTile(c, mask);
+
             for (int frame = 0; frame < ArtLayout.TileFrames; frame++)
             {
                 var shore = ArtLayout.ShoreTile(mask);
                 Cell(c, shore.X, shore.Y + frame);
                 CoastTile(c, mask, frame, onLand: false);
+
                 var coast = ArtLayout.CoastTile(mask);
                 Cell(c, coast.X, coast.Y + frame);
                 CoastTile(c, mask, frame, onLand: true);
             }
         }
+
         for (int kind = 0; kind < ArtLayout.DecorKinds; kind++)
         {
             Cell(c, kind % 16, ArtLayout.DecorRow + kind / 16);
             DecorTile(c, kind);
         }
+
         return c;
 
         static void Cell(PixelCanvas canvas, int col, int row)
@@ -134,7 +151,9 @@ public static partial class ArtGenerator
         float fx = gx - x0, fy = gy - y0;
         fx = fx * fx * (3f - 2f * fx);
         fy = fy * fy * (3f - 2f * fy);
+
         float V(int i, int j) => Hash(((i % n) + n) % n, ((j % n) + n) % n, salt) / 999f;
+
         return Mathf.Lerp(Mathf.Lerp(V(x0, y0), V(x0 + 1, y0), fx), Mathf.Lerp(V(x0, y0 + 1), V(x0 + 1, y0 + 1), fx), fy);
     }
 
@@ -146,12 +165,14 @@ public static partial class ArtGenerator
     private static void GrassTile(PixelCanvas c, int v)
     {
         var g = Land.Ground;
+
         for (int y = 0; y < T; y++)
             for (int x = 0; x < T; x++)
             {
                 // Rounded to a tone with a grain of noise rather than dithered: the patches get ragged, organic edges.
                 float patch = (TileNoise(x, y, 16f, 3) - 0.5f) * 1.1f + (TileNoise(x, y, 8f, 4) - 0.5f) * 0.55f - 0.05f
                               + (Hash(x, y, 2) % 100 / 100f - 0.5f) * 0.4f;
+
                 // Vary the interior without changing the seamless edge shared by all variants.
                 if (Land == MeadowLand)
                 {
@@ -160,8 +181,10 @@ public static partial class ArtGenerator
                     float grain = (Hash(x, y, 116 + v) / 999f - 0.5f) * 0.32f;
                     patch = Mathf.Lerp(patch * 0.6f, clump * 0.98f + grain, blend);
                 }
+
                 c.Px(x, y, g[(int)Mathf.Round(Mathf.Clamp(patch, -1.2f, 1f))], solid: false);
             }
+
         if (Land.Snow || Land.Palms)
         {
             // Now and then a ripple: a soft arc lit on its windward side, its shadow only under the crest; and a
@@ -170,15 +193,18 @@ public static partial class ArtGenerator
             {
                 int length = 7 + Hash(r, v, 23) % 7;
                 int y0 = 4 + Hash(r, v, 21) % 25, x0 = 1 + Hash(v, r, 22) % (T - length - 2);
+
                 for (int i = 0; i < length; i++)
                 {
                     int y = y0 + (int)Mathf.Round(Mathf.Sin(i * 0.45f + r) * 1.2f);
                     bool crest = i > length / 4 && i < length * 3 / 4;
                     c.Px(x0 + i, y, crest ? g.Light : g.Base, solid: false);
+
                     if (crest)
                         c.Px(x0 + i, y + 1, g.Shade, solid: false);
                 }
             }
+
             for (int k = 0; k < 4; k++)
             {
                 int x = 1 + Hash(k, v, 25) % (T - 2), y = 1 + Hash(v, k, 26) % (T - 2);
@@ -186,8 +212,10 @@ public static partial class ArtGenerator
                 if (Land.Palms)
                     c.Px(x + 1, y, Land.Rock.Shade, solid: false);
             }
+
             return;
         }
+
         // Short blades scattered over the lusher patches: a lit tip over a dark root.
         for (int y = 1; y < T; y++)
             for (int x = 0; x < T; x++)
@@ -196,20 +224,26 @@ public static partial class ArtGenerator
                 int h = Hash(x, y, v * 7 + 1);
                 if (h >= 1 + lush * 6f)
                     continue;
+
                 c.Px(x, y, g.Shade, solid: false);
                 c.Px(x, y - 1, h % 4 == 0 ? Land.Tuft : g.Base.Lerp(g.Light, 0.6f), solid: false);
             }
+
         // Tufts: blades fanning out of a dab of shadow, the ones on the sunny side lit.
         if (v % 5 == 1)
         {
             int x = 3 + Hash(0, v, 7) % 26, y = 6 + Hash(v, 0, 9) % 23;
+
             for (int i = -2; i <= 3; i++)
                 c.Px(x + i, y + 1, g.Deep with { A = Mathf.Abs(i - 0.5f) > 2f ? 0.25f : 0.5f }, solid: false);
+
             int blades = 3 + Hash(0, v, 13) % 3;
             float mid = (blades - 1) / 2f;
+
             for (int b = 0; b < blades; b++)
             {
                 int tall = 3 + Hash(b, v, 11) % 3;
+
                 for (int i = 0; i < tall; i++)
                 {
                     float k = i / (float)(tall - 1);
@@ -230,14 +264,17 @@ public static partial class ArtGenerator
         var leaf = Land.Leaf;
         var clumps = new System.Collections.Generic.List<(float X, float Y, float R)>();
         float turn = Hash(salt, 1, 41) % 60 * Mathf.Pi / 180f;
+
         for (int k = 0; k < 6; k++)
         {
             float a = turn + k * Mathf.Tau / 6f;
             float d = r * (0.46f + Hash(salt, k, 43) % 10 * 0.012f);
             clumps.Add((cx + Mathf.Cos(a) * d, cy + Mathf.Sin(a) * d * 0.9f, r * (0.5f + Hash(k, salt, 44) % 10 * 0.012f)));
         }
+
         clumps.Sort((p, q) => p.Y.CompareTo(q.Y));
         clumps.Add((cx - r * 0.1f, cy - r * 0.16f, r * 0.6f)); // the top of the crown, nearest the sun, over the rest
+
         foreach (var k in clumps)
         {
             for (int y = (int)Mathf.Floor(k.Y - k.R); y <= (int)Mathf.Ceil(k.Y + k.R); y++)
@@ -245,13 +282,16 @@ public static partial class ArtGenerator
                 {
                     float nx = (x + 0.5f - k.X) / k.R, ny = (y + 0.5f - k.Y) / k.R;
                     float d = nx * nx + ny * ny;
+
                     // Leaves breaking the clump's rim.
                     float rim = 1f + (Hash(x, y, salt + 3) % 5 - 2) * 0.06f;
                     if (d > rim)
                         continue;
+
                     int px = x + (y < cy - r * 0.2f ? sway : 0);
                     if (clip != null && !clip(px, y))
                         continue;
+
                     float nz = Mathf.Sqrt(Mathf.Max(0f, 1f - d));
                     float local = (-0.55f * nx - 0.62f * ny + 0.56f * nz) * 2.4f - 0.5f;
                     float gx = (x + 0.5f - cx) / r, gy = (y + 0.5f - cy) / r;
@@ -260,6 +300,7 @@ public static partial class ArtGenerator
                     float light = local * 0.68f + global * 0.76f + leaves - 0.18f;
                     if (d > 0.72f && nx + ny > 0.2f)
                         light = Mathf.Min(light, -1.4f); // where the clump tucks under its neighbour
+
                     c.Px(px, y, leaf[Mathf.RoundToInt(light)], solid: false);
                 }
         }
@@ -274,23 +315,29 @@ public static partial class ArtGenerator
     {
         var leaf = Land.Leaf;
         int tiers = 3;
+
         for (int t = 0; t < tiers; t++)
         {
             float ty = top + t * height / (tiers + 1);
             float half = (3.5f + t * height / 5f) * Mathf.Min(1f, maxHalf / (3.5f + (tiers - 1) * height / 5f));
+
             for (int y = (int)ty; y < (int)(ty + height / 3f); y++)
             {
                 float k = (y - ty) / (height / 3f);
                 float w = t == 0 ? Mathf.Max(0.7f, half * k) : half * (0.35f + 0.65f * k);
+
                 for (int x = (int)Mathf.Floor(cx - w); x <= (int)Mathf.Ceil(cx + w); x++)
                 {
                     int px = x + (t == 0 ? sway : 0);
                     if (clip != null && !clip(px, y))
                         continue;
+
                     float across = (x + 0.5f - (cx - w)) / (2f * w);
                     if (across < 0f || across > 1f)
                         continue;
+
                     float snowLine = 0.48f + 0.13f * Mathf.Sin((x - cx) * 0.8f + t * 2.3f + salt);
+
                     if (Land.Conifers && k < snowLine)
                         c.Px(px, y, across < 0.6f ? Land.Cap.Light : Land.Cap.Shade, solid: false);
                     else
@@ -308,7 +355,9 @@ public static partial class ArtGenerator
             if (clip == null || clip(x, y))
                 c.Shade(x, y, r, light, solid: false);
         }
+
         float lean = Hash(salt, 1, 3) % 2 == 0 ? 3f : -3f;
+
         for (int i = 0; i < (int)height; i++)
         {
             float t = i / height;
@@ -316,10 +365,13 @@ public static partial class ArtGenerator
             Plot(x, y, Land.Bark, i % 3 == 0 ? -1f : 0.5f);
             Plot(x + 1, y, Land.Bark, -0.6f);
         }
+
         float topX = cx + lean + sway, topY = baseY - height;
+
         for (int f = 0; f < 7; f++)
         {
             float a = -Mathf.Pi + f * Mathf.Pi / 6f;
+
             for (int i = 0; i < 9; i++)
             {
                 float x = topX + Mathf.Cos(a) * i, y = topY + Mathf.Sin(a) * i * 0.6f + i * i * 0.07f;
@@ -334,17 +386,20 @@ public static partial class ArtGenerator
     {
         float cx = 16 + (v % 2 == 0 ? -2 : 2), cy = 12 + v % 2 * 2;
         c.GroundShadow(cx + 4, 26f, 11f, 4f, 0.3f);
+
         if (Land.Conifers)
         {
             c.Stroke(cx, 24, cx, 29, 2.4f, Land.Bark);
             Fir(c, cx, 2 + v % 2 * 2, 24, v, 0);
             return;
         }
+
         if (Land.Palms)
         {
             Palm(c, cx, 28, 20, v, 0);
             return;
         }
+
         c.Stroke(cx, 18, cx - 0.5f, 28, 3.2f, Land.Bark);
         Crown(c, cx, cy, v == 2 ? 9f : 10.5f, v, 0);
     }
@@ -387,18 +442,22 @@ public static partial class ArtGenerator
         public System.Collections.Generic.IEnumerable<(float X, float Y, int Hash)> Points(int spacing)
         {
             int perTile = T / spacing;
+
             for (int ty = -1; ty <= 1; ty++)
                 for (int tx = -1; tx <= 1; tx++)
                 {
                     if (!Present(tx, ty))
                         continue;
+
                     bool shifted = perTile == 1 && ((_py + ty) % 2 + 2) % 2 == 1;
+
                     for (int j = 0; j < perTile; j++)
                         for (int i = 0; i < perTile; i++)
                         {
                             int span = _period * perTile;
                             int gx = (((_px + tx) * perTile + i) % span + span) % span, gy = (((_py + ty) * perTile + j) % span + span) % span;
                             int h = Hash(gx, gy, 61 + spacing);
+
                             // Big peaks wander more than crowns.
                             int jitter = perTile == 1 ? 6 : 4;
                             float x = tx * T + spacing / 2 + spacing * i + h % (2 * jitter + 1) - jitter + (shifted ? 8 : -4);
@@ -416,6 +475,7 @@ public static partial class ArtGenerator
             float right = Present(tx + 1, ty) ? 99f : (tx + 1) * T - 1 - x;
             float up = Present(tx, ty - 1) ? 99f : y - ty * T;
             float down = Present(tx, ty + 1) ? 99f : (ty + 1) * T - 1 - y;
+
             return (left, right, up, down);
         }
     }
@@ -428,22 +488,29 @@ public static partial class ArtGenerator
     {
         int sway = frame switch { 1 => 1, 3 => -1, _ => 0 };
         var trees = new System.Collections.Generic.List<(int X, int Y, int R, int Salt)>();
+
         for (int i = 0; i < 4; i++)
         {
             int h = Hash(variant + mask * 4, i, 77);
             int side = i % 2 == 0 ? 8 : 2;
             int end = i < 2 ? 1 : 4;
             bool corner = (mask & (side | end)) == 0;
+
             // Thin exposed corners, retaining at least one tree in each row.
             if (corner && i % 2 == (variant + i / 2) % 2 && h % 3 != 0)
                 continue;
+
             int x = 8 + i % 2 * 16 + h % 7 - 3;
             int y = 5 + i / 2 * 15 + h / 7 % 9 - 4;
             int r = (corner ? 7 : 9) + h / 63 % 3;
-            if ((mask & end) == 0) y += i < 2 ? 3 : -2;
-            if ((mask & side) == 0) x += i % 2 == 0 ? 2 : -2;
+            if ((mask & end) == 0)
+                y += i < 2 ? 3 : -2;
+            if ((mask & side) == 0)
+                x += i % 2 == 0 ? 2 : -2;
+
             trees.Add((x, y, r, h));
         }
+
         trees.Sort((a, b) => (a.Y + a.R).CompareTo(b.Y + b.R));
         foreach (var (x, y, r, _) in trees)
             for (int j = -r; j <= r; j++)
@@ -458,12 +525,14 @@ public static partial class ArtGenerator
                 Palm(c, x, y + r + 3, r * 2f, salt, sway);
                 continue;
             }
+
             for (int j = y + r - 5; j <= y + r + 3; j++)
             {
                 c.Px(x - 1, j, Land.Bark.Base, solid: false);
                 c.Px(x, j, Land.Bark.Shade, solid: false);
                 c.Px(x + 1, j, Land.Bark.Deep, solid: false);
             }
+
             if (Land.Conifers || salt % 5 == 0)
                 Fir(c, x, y - r * 1.1f, r * 2.5f, salt, sway, maxHalf: r);
             else
@@ -482,17 +551,20 @@ public static partial class ArtGenerator
     {
         var range = new Range(mask, parity, period: 4);
         var rock = Land.Rock;
+
         // Rocky ground under the range. Towards open sides it ends raggedly six to twelve pixels short, and where two
         // open sides meet the corner is rounded off, so the massif has no square silhouette.
         for (int y = 0; y < T; y++)
             for (int x = 0; x < T; x++)
             {
                 int Reach(int along, int salt) => 6 + (Hash(along / 3, salt, 71) % 5 + Hash((along + 2) / 3, salt, 71) % 5) / 2;
+
                 bool open = (mask & 1) == 0 && y < Reach(x, 1) || (mask & 4) == 0 && y > T - 1 - Reach(x, 4)
                             || (mask & 8) == 0 && x < Reach(y, 8) || (mask & 2) == 0 && x > T - 1 - Reach(y, 2);
                 foreach (var (bits, cx, cy) in new[] { (1 | 8, 0, 0), (1 | 2, T - 1, 0), (4 | 8, 0, T - 1), (4 | 2, T - 1, T - 1) })
                     if ((mask & bits) == 0 && (x - cx) * (x - cx) + (y - cy) * (y - cy) < 256)
                         open = true;
+
                 if (!open)
                     c.Shade(x, y, rock, (TileNoise(x, y, 4f, 91) - 0.5f) * 1.6f - 0.7f, solid: false);
             }
@@ -502,17 +574,20 @@ public static partial class ArtGenerator
         foreach (var (x, y, h) in range.Points(T))
         {
             var room = range.Room(x, y);
+
             if (h % 7 == 0)
             {
                 saddles.Add((x, y, h)); // no peak here: a saddle with boulders
                 continue;
             }
+
             float tall = 12f + h / 3 % 6 * 3.2f;
             float half = Mathf.Min(11f + h / 11 % 5 * 2f, Mathf.Min(room.Left, room.Right) + 2f);
             float apex = Mathf.Max(y - tall, y - room.Up + 2f);
             float baseY = Mathf.Min(y + 14f, y + room.Down);
             if (half < 6f || baseY - apex < 10f)
                 continue;
+
             if (h % 3 == 0)
             {
                 // A twin summit: a smaller peak shouldering the main one, a little behind it.
@@ -521,6 +596,7 @@ public static partial class ArtGenerator
                 float twinX = Mathf.Clamp(x + side * half * 0.55f, x - room.Left + twinHalf, x + room.Right - twinHalf);
                 peaks.Add((twinX, apex + (baseY - apex) * 0.3f, baseY - 2f, twinHalf, h + 1));
             }
+
             peaks.Add((x, apex, baseY, half, h));
         }
         peaks.Sort((a, b) => a.Base.CompareTo(b.Base));
@@ -533,23 +609,29 @@ public static partial class ArtGenerator
         {
             float height = p.Base - p.Apex;
             float capLine = height >= 24f ? p.Apex + height * 0.32f : float.MinValue;
+
             // The ridge from the summit runs a little right of centre: the lit west face is the broader.
             float ridge = p.X + p.Half * 0.12f;
+
             for (int y = (int)p.Apex; y <= (int)p.Base; y++)
             {
                 float w = p.Half * (y - p.Apex) / height;
                 float ridgeX = p.X + (ridge - p.X) * (y - p.Apex) / height;
+
                 for (int x = (int)Mathf.Floor(p.X - w - 1f); x <= (int)Mathf.Ceil(p.X + w + 1f); x++)
                 {
                     float fx = x + 0.5f - p.X;
                     if (Mathf.Abs(fx) > w + 0.5f || !InTile(x, y))
                         continue;
+
                     bool rim = Mathf.Abs(fx) > w - 0.8f;
                     bool west = x + 0.5f < ridgeX;
+
                     // Gullies running down the faces, and a cap line that wavers.
                     float gully = Hash((int)((x - p.X) * 0.5f + 40), 0, p.Hash % 17) % 4 == 0 ? -0.7f : 0f;
                     bool cap = y < capLine + Hash(x / 2, 0, p.Hash % 13) % 5 - 2;
                     float faceLight = west ? 0.9f - (ridgeX - x) / Mathf.Max(1f, w) * 0.5f : -0.8f - (x - ridgeX) / Mathf.Max(1f, w) * 0.5f;
+
                     if (rim)
                         c.Px(x, y, west && fx < 0 ? rock.Deep : SilhouetteRim, solid: false);
                     else if (cap)
@@ -558,6 +640,7 @@ public static partial class ArtGenerator
                         c.Shade(x, y, rock, faceLight + gully + (Hash(x / 2, y / 2, 33) % 5 - 2) * 0.12f - (y - p.Apex) / height * 0.4f, solid: false);
                 }
             }
+
             // Scree spilling from the foot of the peak.
             for (int k = 0; k < 4; k++)
             {
@@ -577,6 +660,7 @@ public static partial class ArtGenerator
                 float d = (i * i) / (float)((r + 1) * (r + 1)) + (j * j) / (float)(r * r);
                 if (d > 1f || !InTile(x + i, y + j))
                     continue;
+
                 float light = d > 0.7f && i + j > 0 ? -2f : -(i + j) * 0.5f;
                 c.Shade(x + i, y + j, Land.Rock, light, solid: false);
             }
@@ -591,18 +675,23 @@ public static partial class ArtGenerator
     private static float Share(int mask, int x, int y)
     {
         const float reach = 42f;
+
         static float Weight(float d) => d >= reach ? 0f : (1f - d / reach) * (1f - d / reach);
+
         float half = T / 2f, px = x + 0.5f, py = y + 0.5f;
         float own = Weight(Mathf.Sqrt((px - half) * (px - half) + (py - half) * (py - half))), other = 0f;
+
         for (int i = 0; i < 8; i++)
         {
             var (dx, dy) = ArtLayout.BlendNeighbours[i];
             float w = Weight(Mathf.Sqrt((px - half - dx * T) * (px - half - dx * T) + (py - half - dy * T) * (py - half - dy * T)));
+
             if ((mask & (1 << i)) != 0)
                 other += w;
             else
                 own += w;
         }
+
         return other / (own + other);
     }
 
@@ -614,23 +703,29 @@ public static partial class ArtGenerator
         {
             if (offset == 0)
                 return 0.75f - (t - 0.5f) * (t - 0.5f);
+
             float d = offset < 0 ? 1f - t : t;
             return 0.5f * d * d;
         }
+
         float u = (x + 0.5f) / T, v = (y + 0.5f) / T, share = 0;
+
         for (int i = 0; i < 8; i++)
         {
             if ((mask & (1 << i)) == 0)
                 continue;
+
             var (dx, dy) = ArtLayout.BlendNeighbours[i];
             share += Weight(u, dx) * Weight(v, dy);
         }
+
         return share;
     }
 
     private static void BiomeBlendTile(PixelCanvas c, int mask)
     {
         GrassTile(c, 60 + mask % 7);
+
         for (int y = 0; y < T; y++)
             for (int x = 0; x < T; x++)
             {
@@ -639,6 +734,7 @@ public static partial class ArtGenerator
                 float share = BiomeShare(mask, x, y);
                 var colour = c.Get(x, y);
                 c.Erase(x, y);
+
                 if (share > 0.32f)
                     c.Px(x, y, colour with { A = Mathf.SmoothStep(0.32f, 0.68f, share) }, solid: false);
             }
@@ -651,6 +747,7 @@ public static partial class ArtGenerator
     private static void WaterTile(PixelCanvas c, int v, int frame)
     {
         float phase = frame * Mathf.Pi / 2f;
+
         for (int y = 0; y < T; y++)
             for (int x = 0; x < T; x++)
             {
@@ -659,11 +756,13 @@ public static partial class ArtGenerator
                 float light = -0.48f + depth * 0.84f + drift * 0.12f;
                 c.Px(x, y, WaterR.Shade.Lerp(WaterR.Base, Mathf.Clamp(1f + light, 0f, 1f)), solid: false);
             }
+
         // Broken ribbons of reflected light, lifting and falling over the four frames.
         for (int w = 0; w < 3; w++)
         {
             int x = Hash(w, v, 3) % T + (frame == 3 ? 1 : frame), y = Hash(v, w, 5) % (T - 4) + 2;
             int length = 4 + (frame + w) % 3 * 2;
+
             for (int i = 0; i < length; i++)
             {
                 int lift = i < length / 3 ? 0 : 1;
@@ -672,6 +771,7 @@ public static partial class ArtGenerator
                     c.Px((x + i) % T, y - lift, WaterR.Base.Lerp(WaterR.Light, shine), solid: false);
             }
         }
+
         if (Hash(v, frame, 77) % 3 == 0)
         {
             int gx = Hash(frame, v, 78) % (T - 4) + 2, gy = Hash(v, frame, 79) % (T - 4) + 2;
@@ -686,14 +786,18 @@ public static partial class ArtGenerator
         for (int y = 0; y < T; y++)
             for (int x = 0; x < T; x++)
                 c.Shade(x, y, Land.Rock, (TileNoise(x, y, 4f, 90) - 0.5f) * 1.4f - 1f, solid: false);
+
         int peak = 12 + v % 3 * 3, top = 2 + v % 2 * 2;
+
         for (int y = top; y < T; y++)
         {
             float half = (y - top) * 16f / (T - 1 - top);
+
             for (int x = (int)(peak - half); x <= (int)(peak + half); x++)
             {
                 if (!InTile(x, y))
                     continue;
+
                 bool cap = y < top + 6 + Hash(x, 0, v) % 2;
                 c.Shade(x, y, cap ? Land.Cap : Land.Rock, x < peak ? 0.8f : -0.8f, solid: false);
             }
@@ -712,10 +816,12 @@ public static partial class ArtGenerator
                 float dy = (mask & 4) != 0 ? T - y : y;
                 return Mathf.Abs(Mathf.Sqrt(dx * dx + dy * dy) - T / 2f);
             }
+
             float u = x - T / 2f, v = y - T / 2f;
             float horizontal = (mask & (u < 0 ? 8 : 2)) != 0 ? Mathf.Abs(v) : float.PositiveInfinity;
             float vertical = (mask & (v < 0 ? 1 : 4)) != 0 ? Mathf.Abs(u) : float.PositiveInfinity;
             float nearest = Mathf.Min(horizontal, vertical);
+
             return float.IsInfinity(nearest) ? Mathf.Sqrt(u * u + v * v) : nearest;
         }
 
@@ -727,12 +833,15 @@ public static partial class ArtGenerator
                 float edge = 8f + wear * 2.4f + (Hash(x, y, 59) % 3 - 1) * 0.32f;
                 if (distance > edge)
                     continue;
+
                 float rut = Mathf.Abs(distance - 4f);
                 float light = distance > edge - 1.2f ? -0.95f : rut < 0.85f ? -0.76f :
                     rut < 1.75f ? 0.45f : 0.05f;
                 light += wear * 1.2f;
+
                 if (Hash(x, y, 61) % 47 == 0)
                     light += 0.85f;
+
                 c.Shade(x, y, Land.Dirt, light, solid: false);
             }
     }
@@ -748,6 +857,7 @@ public static partial class ArtGenerator
         const int from = 6, to = 26; // deck 20 px wide through the centre
         bool north = (mask & 1) != 0, east = (mask & 2) != 0, south = (mask & 4) != 0, west = (mask & 8) != 0;
         var deck = new bool[T, T];
+
         for (int y = 0; y < T; y++)
             for (int x = 0; x < T; x++)
             {
@@ -756,11 +866,16 @@ public static partial class ArtGenerator
                              || along && (north && y < from || south && y >= to)
                              || across && (west && x < from || east && x >= to);
             }
+
         bool verticalCentre = (north || south) && !(east || west);
+
         bool Inside(int x, int y) => InTile(x, y) && deck[x, y];
+
         // An open edge of the deck has no deck beyond it, unless it is the tile's border where the way goes on.
         bool Open(int x, int y) => InTile(x, y) && !deck[x, y];
+
         var wood = WoodR;
+
         for (int y = 0; y < T; y++)
             for (int x = 0; x < T; x++)
             {
@@ -770,11 +885,13 @@ public static partial class ArtGenerator
                         c.Px(x, y, WaterR.Deep, solid: false); // the deck's shadow on the water
                     continue;
                 }
+
                 bool rail = Open(x - 1, y) || Open(x + 1, y) || Open(x, y - 1) || Open(x, y + 1)
                             || Open(x - 2, y) || Open(x + 2, y) || Open(x, y - 2) || Open(x, y + 2);
                 bool post = rail && (Open(x - 2, y) || Open(x + 2, y) || Open(x - 1, y) || Open(x + 1, y))
                             && (Open(x, y - 2) || Open(x, y + 2) || Open(x, y - 1) || Open(x, y + 1));
                 bool outer = Open(x - 1, y) || Open(x + 1, y) || Open(x, y - 1) || Open(x, y + 1);
+
                 // Which way the planks run here: across a north–south way, along an east–west one.
                 bool vertical = y < from || y >= to ? true : x < from || x >= to ? false : verticalCentre;
                 int plank = vertical ? y : x;
@@ -785,6 +902,7 @@ public static partial class ArtGenerator
                     : plank % 4 == 0 ? 0.6f
                     : (Hash(grain / 3, plank / 4, 17 + mask) % 5 - 2) * 0.25f;
                 c.Shade(x, y, post || rail ? DarkWoodR : wood, light, solid: false);
+
                 if (!post && !rail && plank % 4 == 1 && grain % 9 == 4)
                     c.Px(x, y, IronR.Shade, solid: false); // a nail
             }
@@ -810,18 +928,22 @@ public static partial class ArtGenerator
         var g = Land.Ground;
         var sand = Land.Sand;
         float foam = frame switch { 0 => 0.43f, 1 => 0.46f, 2 => 0.51f, _ => 0.445f };
+
         if (onLand)
             WaterTile(c, mask % ArtLayout.TerrainVariants, frame);
         else
             GrassTile(c, 70 + mask % 5);
+
         for (int y = 0; y < T; y++)
             for (int x = 0; x < T; x++)
             {
                 float share = Share(mask, x, y);
                 float land = (onLand ? 1f - share : share) + (TileNoise(x, y, 16f, 80) - 0.5f) * 0.12f + (TileNoise(x, y, 8f, 81) - 0.5f) * 0.08f + (TileNoise(x, y, 4f, 82) - 0.5f) * 0.03f;
+
                 // South-facing banks expose a stratified ledge above the surf.
                 bool ledge = (onLand ? (mask & 16) : (mask & 1)) != 0 &&
                     TileNoise(x, y, 16, 113) > 0.43f;
+
                 if (ledge && land >= 0.535f && land < 0.79f)
                 {
                     float face = land > 0.75f ? 1f : land < 0.58f ? -1.7f :
@@ -829,23 +951,27 @@ public static partial class ArtGenerator
                     c.Shade(x, y, Land.Rock, face, solid: false);
                     continue;
                 }
+
                 if (land >= TurfLine + 0.03f)
                 {
                     if (onLand)
                         c.Erase(x, y);
                     continue;
                 }
+
                 if (land >= TurfLine)
                 {
                     c.Shade(x, y, g, -1.1f, solid: false); // the turf's edge
                     continue;
                 }
+
                 if (Mathf.Abs(land - foam) <= 0.018f)
                 {
                     c.Erase(x, y);
                     c.Px(x, y, Hash(x, y, frame + 90) % 7 == 0 ? WaterR.Light : FoamColor, solid: false);
                     continue;
                 }
+
                 if (land > foam)
                 {
                     if (land >= WetLine)
@@ -866,12 +992,15 @@ public static partial class ArtGenerator
                             c.Erase(x, y);
                         c.Px(x, y, WaterR.Light with { A = 0.55f }, solid: false); // a film of water over the sand
                     }
+
                     if (frame == 3 && land < WetLine && Hash(x, y, 91) % 5 == 0)
                         c.Px(x, y, FoamColor, solid: false); // bubbles the wave left
                     continue;
                 }
+
                 if (!onLand)
                     c.Erase(x, y);
+
                 if (land > foam - 0.06f)
                     c.Px(x, y, WaterR.Light with { A = 0.45f }, solid: false);
                 else if (land > foam - 0.18f)

@@ -35,12 +35,14 @@ public class PerformanceBenchmarks
 
         var ticks = new List<double>();
         long allocated = 0;
+
         for (int i = 0; i < 30 * Simulation.TicksPerSecond; i++)
         {
             long bytes = GC.GetAllocatedBytesForCurrentThread();
             long start = Stopwatch.GetTimestamp();
             sim.Step();
             ticks.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+
             if (i > 0)
                 allocated += GC.GetAllocatedBytesForCurrentThread() - bytes;
         }
@@ -75,14 +77,17 @@ public class PerformanceBenchmarks
         sim.Issue(new MoveCommand(1, b, west, MoveMode.AttackMove));
 
         var ticks = new List<(double Ms, int Tick)>();
+
         for (int i = 0; i < 40 * Simulation.TicksPerSecond; i++)
         {
             long start = Stopwatch.GetTimestamp();
             sim.Step();
             ticks.Add((Stopwatch.GetElapsedTime(start).TotalMilliseconds, sim.Tick));
+
             foreach (var bot in bots)
                 bot.Update();
         }
+
         var worst = ticks.OrderByDescending(t => t.Ms).Take(6).Select(t => $"t{t.Tick} {t.Ms:0.0}");
         TestContext.Out.WriteLine($"{perSide * 2} units by a lake: avg {ticks.Average(t => t.Ms):0.00} ms; worst ticks (ms): {string.Join(", ", worst)}");
     }
@@ -106,6 +111,7 @@ public class PerformanceBenchmarks
         var ticks = new List<double>();
         int peakUnits = 0;
         long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+
         while (!sim.IsOver && sim.Tick < 30 * 60 * Simulation.TicksPerSecond)
         {
             long start = Stopwatch.GetTimestamp();
@@ -113,6 +119,7 @@ public class PerformanceBenchmarks
             ticks.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
             peakUnits = Math.Max(peakUnits, sim.Units.Count);
         }
+
         double allocatedKb = (GC.GetAllocatedBytesForCurrentThread() - allocatedBefore) / 1024.0;
 
         double total = ticks.Sum();

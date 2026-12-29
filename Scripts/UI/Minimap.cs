@@ -68,6 +68,7 @@ public partial class Minimap : Control
     internal static ImageTexture TerrainTexture(TileGrid map, System.Func<Cell, Biome> biome)
     {
         using var image = Image.CreateEmpty(map.Width, map.Height, false, Image.Format.Rgba8);
+
         for (int y = 0; y < map.Height; y++)
             for (int x = 0; x < map.Width; x++)
             {
@@ -86,6 +87,7 @@ public partial class Minimap : Control
                 };
                 image.SetPixel(x, y, wash.Darkened(((x * 53 ^ y * 97) % 13) * 0.006f));
             }
+
         return ImageTexture.CreateFromImage(image);
     }
 
@@ -93,6 +95,7 @@ public partial class Minimap : Control
     {
         _time += (float)delta;
         bool fogChanged = _fog.Refresh(_match.Fog);
+
         if (_match.Sim.Tick != _drawnTick || fogChanged)
         {
             _drawnTick = _match.Sim.Tick;
@@ -101,9 +104,11 @@ public partial class Minimap : Control
         }
 
         bool hadAlerts = _alerts.Count > 0;
+
         for (int i = _alerts.Count - 1; i >= 0; i--)
         {
             var (position, age) = _alerts[i];
+
             if (age + (float)delta >= AlertSeconds)
                 _alerts.RemoveAt(i);
             else
@@ -113,6 +118,7 @@ public partial class Minimap : Control
         // Camera motion and blinking alerts never invalidate the army and terrain underneath.
         var view = _match.Camera.VisibleRect;
         bool incoming = _match.Sim.Defense is { IncomingFrom.Count: > 0 };
+
         if (hadAlerts || incoming || _waveVisible || view != _drawnView)
         {
             _waveVisible = incoming;
@@ -127,6 +133,7 @@ public partial class Minimap : Control
         var dimensions = new Vector2(map.Width, map.Height);
         var size = Size;
         _tileScale = Mathf.Min(size.X / dimensions.X, size.Y / dimensions.Y);
+
         var extent = dimensions * _tileScale;
         _area = new Rect2((size - extent) / 2, extent);
 
@@ -141,11 +148,13 @@ public partial class Minimap : Control
     private void UpdateScouted()
     {
         var sim = _match.Sim;
+
         foreach (var building in sim.Buildings)
         {
             if (!_match.IsFriendly(building.FactionId) && !_match.IsHidden(building))
                 _scouted[building.Id] = (building.FactionId, building.Anchor, building.Type.Size);
         }
+
         _forgotten.Clear();
         foreach (var (id, seen) in _scouted)
         {
@@ -153,6 +162,7 @@ public partial class Minimap : Control
             if (!visibleNow && _match.Fog.IsAnyVisible(seen.Anchor, seen.Size))
                 _forgotten.Add(id);
         }
+
         foreach (int id in _forgotten)
             _scouted.Remove(id);
     }
@@ -165,6 +175,7 @@ public partial class Minimap : Control
         var area = _area;
         float s = _tileScale;
         DrawTextureRect(_terrain, area, tile: false);
+
         for (int i = 1; i < 4; i++)
         {
             var grid = Ink with { A = 0.19f };
@@ -181,38 +192,47 @@ public partial class Minimap : Control
             DrawRect(ore.Grow(0.8f), Ink);
             DrawRect(ore, color);
         }
+
         // Scouted enemy buildings now in the fog: dimmed, where they were last seen.
         foreach (var (id, seen) in _scouted)
         {
             if (_match.Sim.GetBuilding(id) is { } live && !_match.IsHidden(live))
                 continue; // drawn live below
+
             var rect = new Rect2(ToMinimap(new(seen.Anchor.X, seen.Anchor.Y)), Vector2.One * seen.Size * s);
             DrawRect(rect.Grow(0.5f), Colors.Black with { A = 0.6f });
             DrawRect(rect, FactionColors.Get(seen.Faction).Darkened(0.35f) with { A = 0.75f });
         }
+
         foreach (var building in _match.Sim.Buildings)
         {
             if (_match.IsHidden(building))
                 continue;
+
             var color = FactionColors.Get(building.FactionId);
             var rect = new Rect2(ToMinimap(new(building.Anchor.X, building.Anchor.Y)), Vector2.One * building.Type.Size * s);
             DrawRect(rect.Grow(0.5f), Colors.Black);
             DrawRect(rect, building.IsComplete ? color : color with { A = 0.5f });
+
             if (building.Type.IsCapital && building.IsComplete)
             {
                 // A crenellated marker remains distinct from towers even on the largest maps.
                 var at = rect.GetCenter().Round();
                 DrawRect(new Rect2(at.X - 4, at.Y - 4, 9, 8), UiPalette.Outline);
                 DrawRect(new Rect2(at.X - 3, at.Y - 1, 7, 4), color.Lightened(0.22f));
+
                 for (int x = -3; x <= 3; x += 3)
                     DrawRect(new Rect2(at.X + x, at.Y - 3, 1, 2), ViewFrame);
             }
         }
+
         foreach (var unit in _match.Sim.Units)
         {
             if (_match.IsHidden(unit))
                 continue;
+
             var p = ToMinimap(unit.Position);
+
             if (unit.IsCaravan)
             {
                 DrawCircle(p, 3.8f, UiPalette.Outline);
@@ -224,9 +244,11 @@ public partial class Minimap : Control
         }
 
         DrawTextureRect(_fog.Texture, area, tile: false);
+
         if (_match.Sim.IsNight)
         {
             DrawRect(area, NightShade);
+
             // A crescent moon in the corner.
             var moon = area.Position + new Vector2(area.Size.X - 9f, 9f);
             _match.Disc.Draw(this, moon, 5f, Moon);
@@ -245,6 +267,7 @@ public partial class Minimap : Control
             float phase = age % 1f;
             if ((int)(age * 4f) % 2 == 1 && age > AlertSeconds - 1.5f)
                 continue;
+
             _overlay.DrawArc(ToMinimap(position), 2f + 8f * phase, 0f, Mathf.Tau, 16, AlertColor with { A = 1f - phase }, 1.5f);
             _overlay.DrawRect(new Rect2(ToMinimap(position) - Vector2.One * 1.5f, Vector2.One * 3f), AlertColor);
         }
@@ -256,6 +279,7 @@ public partial class Minimap : Control
         var view = new Rect2(area.Position + shown.Position / SimConvert.TileSize * s, shown.Size / SimConvert.TileSize * s).Intersection(area);
         _overlay.DrawRect(area.Grow(2), new Color("a88251"), filled: false, width: 1f);
         _overlay.DrawRect(area, Ink, filled: false, width: 1f);
+
         // Keep the north star inside the top-left corner of the frame.
         var north = area.Position + new Vector2(8, 8);
         _match.Disc.Draw(_overlay, north, 6, Ink);
@@ -272,8 +296,10 @@ public partial class Minimap : Control
     {
         if (_match.Sim.Defense is not { IncomingFrom.Count: > 0 } defense)
             return;
+
         var middle = ToMinimap(new System.Numerics.Vector2(_match.Sim.Map.Width / 2f, _match.Sim.Map.Height / 2f));
         float pulse = 0.5f + 0.5f * Mathf.Sin(_time * 8f);
+
         foreach (var from in defense.IncomingFrom)
         {
             var at = ToMinimap(from);
@@ -295,17 +321,21 @@ public partial class Minimap : Control
                 _dragging = left.Pressed;
                 if (left.Pressed)
                     LookAt(left.Position);
+
                 AcceptEvent();
                 break;
+
             case InputEventMouseMotion motion when _dragging:
                 LookAt(motion.Position);
                 AcceptEvent();
                 break;
+
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } rally
                 when _match.SelectedRallyBuilding() is { } producer:
                 _match.Issue(new SetRallyCommand(_match.LocalFactionId, producer.Id, ToSim(rally.Position)));
                 AcceptEvent();
                 break;
+
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } right when _match.Selection.Count > 0:
                 var mode = right.CtrlPressed ? MoveMode.AttackMove : MoveMode.Move;
                 _match.Issue(new MoveCommand(_match.LocalFactionId, _match.Selection.Ids.ToArray(), ToSim(right.Position), mode));

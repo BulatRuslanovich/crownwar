@@ -14,6 +14,7 @@ namespace Warcrown.Net;
 public static class ServerHistory
 {
     private const string Path = "user://servers.cfg";
+
     public static string[] Load()
     {
         var config = new ConfigFile();
@@ -116,24 +117,30 @@ public partial class LanDiscovery : Node
     {
         if (_socket == null)
             return;
+
         ulong now = Time.GetTicksMsec();
+
         if (now >= _nextScan)
         {
             ScanAdapters();
             _nextScan = now + 10000;
         }
+
         if (now >= _nextSend)
         {
             SendFailed = false;
             _replyBudget = 64;
+
             foreach (var key in _routes.Keys.ToArray())
             {
                 var route = _routes[key];
+
                 if (now - route.Seen >= ForgetMs)
                     _routes.Remove(key);
                 else if (now - route.Verified > 4000 && route.Ping != null)
                     _routes[key] = route with { Ping = null };
             }
+
             if (_describe != null)
             {
                 var packet = Encoding.UTF8.GetBytes(Announcement(""));
@@ -144,13 +151,17 @@ public partial class LanDiscovery : Node
             {
                 foreach (var key in _probes.Where(p => now - p.Value > 3000).Select(p => p.Key).ToArray())
                     _probes.Remove(key);
+
                 string nonce = GD.Randi().ToString("x8");
                 _probes[nonce] = now;
+
                 var packet = Encoding.ASCII.GetBytes(Query + nonce);
+
                 foreach (string address in _targets.Append(Group).Append("127.0.0.1")
                     .Concat(_known).Concat(_routes.Values.Select(g => g.Address)).Distinct())
                     Send(address, QueryPort, packet);
             }
+
             _nextSend = now + 1000;
         }
 
@@ -159,8 +170,10 @@ public partial class LanDiscovery : Node
             var bytes = _socket.GetPacket();
             if (bytes.Length > 256)
                 continue;
+
             string address = _socket.GetPacketIP();
             string text = Encoding.UTF8.GetString(bytes);
+
             if (_describe != null)
             {
                 if (_replyBudget > 0 && text.Length == Query.Length + 8 && text.StartsWith(Query, StringComparison.Ordinal)
@@ -178,9 +191,11 @@ public partial class LanDiscovery : Node
     private void Receive(string text, string address, ulong now)
     {
         var p = text.Split('|');
+
         // Older hosts can still be listed as incompatible instead of silently vanishing.
         if (p.Length == 8 && p[0] == "WARCROWN1" && p[6].Length == 8 && p[6].All(Uri.IsHexDigit))
             p = new[] { Magic, p[1] + "/1", p[2], p[3], p[4], p[6].PadLeft(32, '0'), p[7], "0", "0", "" };
+
         if (p.Length != 10 || p[0] != Magic || p[1].Length > 48 || p[2].Length > 16 || text.Any(char.IsControl)
             || !Guid.TryParseExact(p[5], "N", out _) || p[6] is not ("0" or "1")
             || !int.TryParse(p[3], out int players) || players is < 1 or > NetSession.MaxSlots
@@ -189,21 +204,26 @@ public partial class LanDiscovery : Node
             || players + free + bots > NetSession.MaxSlots
             || !byte.TryParse(p[7], out byte mode) || !Enum.IsDefined((MatchMode)mode))
             return;
+
         var key = (p[5], address);
         if (!_routes.TryGetValue(key, out var old) && _routes.Count >= 128)
             return;
+
         double? ping = old?.Ping;
         ulong verified = old?.Verified ?? 0;
+
         if (p[9].Length != 0)
         {
             if (!_probes.TryGetValue(p[9], out ulong sent) || now - sent > 3000)
                 return;
             if (verified != 0 && verified >= sent)
                 return; // Several broadcast paths may answer the same probe.
+
             double sample = Math.Max(1, (double)(now - sent));
             ping = ping is double previous ? previous * 0.6 + sample * 0.4 : sample;
             verified = now;
         }
+
         _routes[key] = new LanGame(p[5], address, p[2], p[1], players, free, p[6] == "1",
             (MatchMode)mode, bots, now, verified, ping);
     }
@@ -215,7 +235,9 @@ public partial class LanDiscovery : Node
             error = _socket.PutPacket(packet);
         if (error == Error.Ok)
             return;
+
         SendFailed = true;
+
         if (Time.GetTicksMsec() >= _nextWarning)
         {
             GD.PushWarning($"LAN UDP {address}:{port}: {error}");
@@ -229,28 +251,37 @@ public partial class LanDiscovery : Node
     {
         _targets.Clear();
         _targets.Add("255.255.255.255");
+
         try
         {
             // Godot uses the system interface ID on Windows, not the friendly adapter name.
             var interfaces = IP.GetLocalInterfaces();
+
             foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if (adapter.OperationalStatus != OperationalStatus.Up || adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback)
                     continue;
+
                 foreach (var ip in adapter.GetIPProperties().UnicastAddresses)
                 {
                     if (ip.Address.AddressFamily != AddressFamily.InterNetwork || ip.PrefixLength is <= 0 or >= 31)
                         continue;
+
                     byte[] address = ip.Address.GetAddressBytes();
                     byte[] mask = ip.IPv4Mask.GetAddressBytes();
+
                     for (int i = 0; i < address.Length; i++)
                         address[i] |= (byte)~mask[i];
+
                     _targets.Add(new IPAddress(address).ToString());
+
                     if (_describe == null || !IsListening || !adapter.SupportsMulticast)
                         continue;
+
                     foreach (var device in interfaces)
                     {
                         string name = device["name"].AsString();
+
                         if (!_joined.Contains(name) && device["addresses"].AsStringArray().Contains(ip.Address.ToString())
                             && _socket!.JoinMulticastGroup(Group, name) == Error.Ok)
                             _joined.Add(name);

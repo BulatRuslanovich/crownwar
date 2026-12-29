@@ -15,6 +15,7 @@ namespace Warcrown.UI;
 public partial class EndScreen : CanvasLayer
 {
     private Button _menuButton = null!;
+
     /// <summary>The title as the theme draws it (antique gold) for a victory; tinted red for a defeat.</summary>
     private static readonly Color VictoryColor = Colors.White;
     private static readonly Color DefeatColor = UiPalette.Problem;
@@ -95,6 +96,7 @@ public partial class EndScreen : CanvasLayer
     private void ShowMeasure(StatsChart.Measure measure)
     {
         _chart.Showing = measure;
+
         for (int i = 0; i < _measureButtons.Count; i++)
             _measureButtons[i].ButtonPressed = i == (int)measure;
     }
@@ -102,12 +104,14 @@ public partial class EndScreen : CanvasLayer
     public void OnSimEvent(SimEvent e)
     {
         int player = _match.LocalFactionId;
+
         switch (e)
         {
             case FactionEliminated eliminated when eliminated.FactionId == player && !_shownForDefeat:
                 _shownForDefeat = true;
                 Present(victory: false, matchOver: false);
                 break;
+
             case MatchEnded ended:
                 _winningTeam = ended.WinningTeam;
                 Present(ended.WinningTeam == _match.LocalTeam, matchOver: true);
@@ -125,6 +129,7 @@ public partial class EndScreen : CanvasLayer
 
         var sim = _match.Sim;
         _match.Stats.Finish(sim);
+
         int seconds = sim.Tick / Simulation.TicksPerSecond;
         var sides = sim.Factions.Where(f => f.CapitalId != 0).Select(f => f.Id).ToList();
         var winners = sides.Where(f => _winningTeam >= 0 && sim.GetFaction(f)!.Team == _winningTeam).ToList();
@@ -133,6 +138,7 @@ public partial class EndScreen : CanvasLayer
             text += "   ·   " + string.Format(Tr("END_WINNER"), string.Join(", ", winners.Select(f => Names.Player(_match, f))));
         if (defense != null)
             text += "   ·   " + string.Format(Tr("END_WAVES_HELD"), defense.WavesCleared, defense.WavesLaunched);
+
         _stats.Text = text;
 
         FillAwards(sides);
@@ -150,6 +156,7 @@ public partial class EndScreen : CanvasLayer
     {
         foreach (var child in _awards.GetChildren())
             child.QueueFree();
+
         var stats = _match.Stats;
         foreach (var (title, hint, value) in new (string, string, System.Func<int, int>)[]
                  {
@@ -162,12 +169,15 @@ public partial class EndScreen : CanvasLayer
             int best = sides.OrderByDescending(value).ThenBy(f => f).FirstOrDefault(-1);
             if (best < 0 || value(best) <= 0)
                 continue;
+
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             box.AddThemeConstantOverride("separation", 2);
             box.AddChild(new Label { Text = title, ThemeTypeVariation = "HeaderSmall", HorizontalAlignment = HorizontalAlignment.Center });
+
             var name = new Label { Text = Names.Player(_match, best), HorizontalAlignment = HorizontalAlignment.Center };
             name.AddThemeColorOverride("font_color", FactionColors.Get(best).Lightened(0.25f));
             box.AddChild(name);
+
             var detail = new Label { Text = string.Format(Tr(hint), value(best)), HorizontalAlignment = HorizontalAlignment.Center, Modulate = Muted };
             detail.AddThemeFontSizeOverride("font_size", 13);
             box.AddChild(detail);
@@ -180,14 +190,19 @@ public partial class EndScreen : CanvasLayer
     {
         foreach (var child in _table.GetChildren())
             child.QueueFree();
+
         var stats = _match.Stats;
+
         void Header(string key) => _table.AddChild(new Label { Text = key, Modulate = Muted, HorizontalAlignment = HorizontalAlignment.Right });
+
         _table.AddChild(new Control());
         _table.AddChild(new Label { Text = "SCORE_PLAYER", Modulate = Muted });
+
         foreach (string key in new[] { "STATS_TRAINED", "STATS_KILLED", "STATS_LOST", "STATS_BUILT", "STATS_RAZED", "STATS_GOLD", "SCORE_STATUS" })
             Header(key);
 
         var crown = GD.Load<Texture2D>("res://Assets/UI/crown.png");
+
         foreach (int f in sides.OrderByDescending(f => winners.Contains(f)).ThenByDescending(f => stats.Of(f).Killed))
         {
             var side = stats.Of(f);
@@ -195,20 +210,27 @@ public partial class EndScreen : CanvasLayer
             mark.AddChild(new ColorRect { Color = FactionColors.Get(f), CustomMinimumSize = new Vector2(14, 14), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
             mark.AddChild(new TextureRect
             {
-                Texture = winners.Contains(f) ? crown : null, CustomMinimumSize = new Vector2(30, 18),
-                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                Texture = winners.Contains(f) ? crown : null,
+                CustomMinimumSize = new Vector2(30, 18),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             });
             _table.AddChild(mark);
+
             var name = new Label { Text = Names.Player(_match, f) };
             if (f == _match.LocalFactionId)
                 name.AddThemeColorOverride("font_color", LocalColor);
+
             _table.AddChild(name);
+
             foreach (int number in new[] { side.Trained, side.Killed, side.Lost, side.Built, side.Razed, side.GoldEarned + side.GoldLooted })
                 _table.AddChild(new Label { Text = number.ToString(), HorizontalAlignment = HorizontalAlignment.Right });
+
             bool fallen = _match.Sim.GetFaction(f)!.IsEliminated;
             _table.AddChild(new Label
             {
-                Text = Tr(fallen ? "SCORE_FALLEN" : "SCORE_ALIVE"), HorizontalAlignment = HorizontalAlignment.Right,
+                Text = Tr(fallen ? "SCORE_FALLEN" : "SCORE_ALIVE"),
+                HorizontalAlignment = HorizontalAlignment.Right,
                 Modulate = fallen ? DefeatColor : Colors.White,
             });
         }

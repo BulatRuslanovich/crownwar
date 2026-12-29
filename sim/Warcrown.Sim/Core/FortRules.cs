@@ -16,6 +16,7 @@ public sealed record FortRules(int CaptureHealthPercent, IReadOnlyList<StartingU
     {
         if (CaptureHealthPercent is <= 0 or > 100)
             throw new ArgumentOutOfRangeException(nameof(CaptureHealthPercent), "A captured fort keeps a share (1–100%) of its health.");
+
         foreach (var guard in Guard)
         {
             if (!units.Contains(guard.UnitTypeId) || guard.Count <= 0)

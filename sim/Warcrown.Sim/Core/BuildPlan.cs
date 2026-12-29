@@ -26,10 +26,13 @@ public sealed class BuildPlan
     public int FactionId { get; }
     public BuildingType Type { get; }
     public Cell Anchor { get; }
+
     /// <summary>The soldier walking over to build.</summary>
     public int BuilderId { get; }
+
     /// <summary>Gold already spent, returned if the order is dropped.</summary>
     public int Paid { get; }
+
     /// <summary>Where the builder was sent; a builder given another destination has been called off.</summary>
     internal Vector2? Goal { get; }
 }

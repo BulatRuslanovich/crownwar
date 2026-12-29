@@ -32,11 +32,15 @@ internal sealed class UnitCollisions
             bucket.Clear();
             _pool.Push(bucket);
         }
+
         _grid.Clear();
+
         int words = (units.Count + 63) / 64;
         if (_candidates.Length < words)
             _candidates = new ulong[words];
+
         float radius = 0;
+
         for (int i = 0; i < units.Count; i++)
         {
             radius = MathF.Max(radius, units[i].Type.Radius);
@@ -44,11 +48,13 @@ internal sealed class UnitCollisions
         }
 
         int reach = (int)MathF.Ceiling(2 * radius);
+
         for (int i = 0; i < units.Count; i++)
         {
             var a = units[i];
             var cell = Cell.FromPosition(a.Position);
             Gather(cell, reach, i, words);
+
             // Visit pairs in exactly the original order. A push can bring a new neighbour into
             // range, so refresh the remaining candidates whenever a crosses a tile boundary.
             for (int word = i / 64; word < words; word++)
@@ -57,19 +63,24 @@ internal sealed class UnitCollisions
                 {
                     int j = word * 64 + BitOperations.TrailingZeroCount(_candidates[word]);
                     _candidates[word] &= _candidates[word] - 1;
+
                     var b = units[j];
                     var previous = b.Position;
                     if (!Separate(a, b))
                         continue;
+
                     var from = Cell.FromPosition(previous);
                     var to = Cell.FromPosition(b.Position);
+
                     if (from != to)
                     {
                         _grid[from].Remove(j);
                         Bucket(to).Add(j);
                     }
+
                     // Later outer iterations never query index i, so only b needs reindexing.
                     var next = Cell.FromPosition(a.Position);
+
                     if (next != cell)
                     {
                         cell = next;
@@ -90,6 +101,7 @@ internal sealed class UnitCollisions
     private void Gather(Cell center, int reach, int after, int words)
     {
         Array.Clear(_candidates, 0, words);
+
         for (int y = center.Y - reach; y <= center.Y + reach; y++)
             for (int x = center.X - reach; x <= center.X + reach; x++)
                 if (_grid.TryGetValue(new Cell(x, y), out var bucket))
@@ -109,6 +121,7 @@ internal sealed class UnitCollisions
     {
         if (a.Type.IsFlying != b.Type.IsFlying)
             return false;
+
         float minDist = a.Type.Radius + b.Type.Radius;
         Vector2 delta = b.Position - a.Position;
         float distSq = delta.LengthSquared();
@@ -123,6 +136,7 @@ internal sealed class UnitCollisions
         float aShare = aMoving == bMoving ? 0.5f : aMoving ? MoverShare : 1f - MoverShare;
         a.Position -= normal * (push * aShare);
         b.Position += normal * (push * (1f - aShare));
+
         return true;
     }
 

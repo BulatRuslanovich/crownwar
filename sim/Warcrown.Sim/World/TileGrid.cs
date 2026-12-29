@@ -13,6 +13,7 @@ public sealed class TileGrid
 
     private readonly Terrain[] _tiles;
     private readonly bool[] _occupied;
+
     /// <summary>Walkable terrain without a building on it: the cell test of every path search, kept up to date.</summary>
     private readonly bool[] _walkable;
     private readonly int[] _component;
@@ -35,8 +36,10 @@ public sealed class TileGrid
         _tiles = tiles;
         _occupied = new bool[tiles.Length];
         _walkable = new bool[tiles.Length];
+
         for (int i = 0; i < tiles.Length; i++)
             _walkable[i] = TerrainInfo.IsWalkable(tiles[i]);
+
         _component = new int[tiles.Length];
         LabelComponents();
     }
@@ -65,14 +68,17 @@ public sealed class TileGrid
     public bool ClearWoods(Cell anchor, int size)
     {
         bool felled = false;
+
         for (int y = anchor.Y; y < anchor.Y + size; y++)
             for (int x = anchor.X; x < anchor.X + size; x++)
             {
                 if (!InBounds(x, y) || _tiles[Index(x, y)] != Terrain.Forest)
                     continue;
+
                 _tiles[Index(x, y)] = Terrain.Grass;
                 felled = true;
             }
+
         return felled;
     }
 
@@ -89,11 +95,13 @@ public sealed class TileGrid
             {
                 if (!InBounds(x, y))
                     throw new ArgumentOutOfRangeException(nameof(anchor), $"Cell ({x}, {y}) is outside the map.");
+
                 int i = Index(x, y);
                 _occupied[i] = occupied;
                 _walkable[i] = !occupied && TerrainInfo.IsWalkable(_tiles[i]);
             }
         }
+
         Version++;
         if (relabel)
             LabelComponents();
@@ -127,6 +135,7 @@ public sealed class TileGrid
 
         Cell? best = null;
         float bestDistSq = float.MaxValue;
+
         for (int r = 1; r <= maxRadius; r++)
         {
             // Cells on ring r are at least r away, so once a candidate is closer than that we are done.
@@ -136,12 +145,15 @@ public sealed class TileGrid
             for (int dy = -r; dy <= r; dy++)
             {
                 bool edgeRow = dy == -r || dy == r;
+
                 for (int dx = -r; dx <= r; dx += edgeRow ? 1 : 2 * r)
                 {
                     var cell = new Cell(target.X + dx, target.Y + dy);
                     if (!Matches(cell))
                         continue;
+
                     float distSq = dx * dx + dy * dy;
+
                     if (distSq < bestDistSq)
                     {
                         bestDistSq = distSq;
@@ -150,6 +162,7 @@ public sealed class TileGrid
                 }
             }
         }
+
         return best;
 
         bool Matches(Cell cell)
@@ -184,14 +197,17 @@ public sealed class TileGrid
 
         int x = cell.X, y = cell.Y;
         int guard = Math.Abs(end.X - x) + Math.Abs(end.Y - y) + 2;
+
         while (x != end.X || y != end.Y)
         {
             if (--guard < 0)
                 return false; // float drift; be conservative
+
             if (MathF.Abs(tMaxX - tMaxY) < 1e-5f)
             {
                 if (!IsWalkable(x + stepX, y) || !IsWalkable(x, y + stepY))
                     return false;
+
                 x += stepX;
                 y += stepY;
                 tMaxX += tDeltaX;
@@ -207,9 +223,11 @@ public sealed class TileGrid
                 y += stepY;
                 tMaxY += tDeltaY;
             }
+
             if (!IsWalkable(x, y))
                 return false;
         }
+
         return true;
     }
 
@@ -218,11 +236,14 @@ public sealed class TileGrid
     {
         if (!IsSegmentClear(from, to))
             return false;
+
         Vector2 d = to - from;
         float len = d.Length();
         if (radius <= 0f || len < 1e-5f)
             return true;
+
         Vector2 side = new Vector2(-d.Y, d.X) / len * radius;
+
         return IsSegmentClear(from + side, to + side) && IsSegmentClear(from - side, to - side);
     }
 
@@ -232,6 +253,7 @@ public sealed class TileGrid
         var center = Cell.FromPosition(p);
         if (!IsWalkable(center))
             return false;
+
         for (int y = center.Y - 1; y <= center.Y + 1; y++)
         {
             for (int x = center.X - 1; x <= center.X + 1; x++)
@@ -240,6 +262,7 @@ public sealed class TileGrid
                     return false;
             }
         }
+
         return true;
     }
 
@@ -252,12 +275,14 @@ public sealed class TileGrid
         var center = Cell.FromPosition(p);
         if (!IsWalkable(center))
             return p;
+
         for (int y = center.Y - 1; y <= center.Y + 1; y++)
         {
             for (int x = center.X - 1; x <= center.X + 1; x++)
             {
                 if (IsWalkable(x, y))
                     continue;
+
                 var closest = new Vector2(Math.Clamp(p.X, x, x + 1), Math.Clamp(p.Y, y, y + 1));
                 Vector2 away = p - closest;
                 float dist = away.Length();
@@ -265,6 +290,7 @@ public sealed class TileGrid
                     p += away / dist * (radius - dist);
             }
         }
+
         return p;
     }
 
@@ -283,6 +309,7 @@ public sealed class TileGrid
         Array.Fill(_component, -1);
         var stack = _labelStack;
         int next = 0;
+
         for (int start = 0; start < _tiles.Length; start++)
         {
             if (_component[start] != -1 || !_walkable[start])
@@ -292,6 +319,7 @@ public sealed class TileGrid
             // neighbours are walkable, so it never connects regions that are otherwise separate.
             _component[start] = next;
             stack.Push(start);
+
             while (stack.Count > 0)
             {
                 int i = stack.Pop();
@@ -301,6 +329,7 @@ public sealed class TileGrid
                 TryVisit(x, y + 1);
                 TryVisit(x, y - 1);
             }
+
             next++;
         }
 
@@ -308,9 +337,11 @@ public sealed class TileGrid
         {
             if (!IsWalkable(x, y))
                 return;
+
             int i = Index(x, y);
             if (_component[i] != -1)
                 return;
+
             _component[i] = next;
             stack.Push(i);
         }

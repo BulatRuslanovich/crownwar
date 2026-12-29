@@ -27,10 +27,13 @@ public sealed partial class NetMatchDriver
     {
         if (paused == IsPausedByPlayer)
             return;
+
         IsPausedByPlayer = paused;
         PausedBy = by;
+
         if (_host != null)
             _session.Broadcast(new PauseMessage(paused, by));
+
         PauseChanged?.Invoke();
     }
 }

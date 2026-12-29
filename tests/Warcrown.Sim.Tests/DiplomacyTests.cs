@@ -82,6 +82,7 @@ public class DiplomacyTests
     {
         var sim = CreateSim();
         MakePeace(sim, 0, 1);
+
         var mine = Spearman(sim, 0);
         var theirs = Spearman(sim, 1);
         sim.Issue(new AttackCommand(0, new[] { mine.Id }, theirs.Id));
@@ -99,11 +100,14 @@ public class DiplomacyTests
         var theirs = Spearman(sim, 1);
         var archer = sim.SpawnUnit("archer", 0, new Vector2(10.5f, 4.5f));
         sim.Issue(new AttackCommand(0, new[] { archer.Id }, theirs.Id));
+
         for (int i = 0; i < 10 * Simulation.TicksPerSecond && sim.Projectiles.Count == 0; i++)
             sim.Step();
+
         Assert.That(sim.Projectiles, Is.Not.Empty, "the archer has loosed an arrow");
 
         MakePeace(sim, 0, 1);
+
         int health = theirs.Health;
         RunSeconds(sim, 4f);
 
@@ -144,6 +148,7 @@ public class DiplomacyTests
         sim.Issue(new ProposePeaceCommand(0, 0));
         sim.Issue(new DeclareWarCommand(0, 2));
         sim.Step();
+
         var reasons = sim.TakeEvents().OfType<DiplomacyRejected>().Select(r => r.Reason).ToList();
 
         Assert.That(reasons, Is.EqualTo(new[] { DiplomacyError.Allies, DiplomacyError.Self, DiplomacyError.AlreadyAtWar }));
@@ -169,6 +174,7 @@ public class DiplomacyTests
         var sim = CreateSim();
         var bot = new BotBrain(sim, 1, BotDifficulty.Normal, seed: 1);
         sim.Issue(new ProposePeaceCommand(0, 1));
+
         for (int i = 0; i < 5 * Simulation.TicksPerSecond; i++)
         {
             sim.Step();

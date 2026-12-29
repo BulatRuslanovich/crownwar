@@ -24,6 +24,7 @@ public partial class NetSession
     {
         if (_peer == null)
             return;
+
         byte[] data = NetCodec.Encode(message);
 
 #if DEBUG

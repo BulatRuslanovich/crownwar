@@ -12,6 +12,7 @@ public sealed partial class Simulation
             var building = _buildings[i];
             if (building.IsAlive || TryCapture(building))
                 continue;
+
             RemoveBuilding(building);
             _events.Add(new BuildingDestroyed(building.FactionId, building.Id, building.Type.Id, building.KilledByFactionId,
                 building.Position, building.Type.Size));
@@ -28,11 +29,13 @@ public sealed partial class Simulation
         if (!AreEnemies(building.KilledByFactionId, building.FactionId)
             || GetFaction(building.KilledByFactionId) is not { IsEliminated: false } looter)
             return;
+
         int amount = building.Invested * Rules.LootPercent / 100;
         if (building.IsComplete && building.Type.IsMine && building.Deposit is { } deposit)
             amount += deposit.Plunder(Rules.MineRaidPercent, Rules.MineRaidCap);
         if (amount <= 0)
             return;
+
         looter.Treasury.Add(amount);
         _events.Add(new GoldLooted(looter.Id, building.FactionId, amount, building.Position));
     }
@@ -54,20 +57,24 @@ public sealed partial class Simulation
             return DemolishError.Fort;
         if (building.DemolitionTicksLeft > 0)
             return DemolishError.UnderAttack;
+
         int share = building.IsComplete ? Rules.DemolishRefundPercent : 75;
         refund = (int)((long)building.Invested * share * building.Health / (100L * building.UndamagedHealth))
                  + building.Queue.Sum(item => item.Type.Cost);
+
         return DemolishError.None;
     }
 
     private void ApplyDemolish(DemolishCommand demolish)
     {
         var error = CanDemolish(demolish.FactionId, demolish.BuildingId, out int refund);
+
         if (error != DemolishError.None)
         {
             _events.Add(new DemolishRejected(demolish.FactionId, demolish.BuildingId, error));
             return;
         }
+
         var building = GetBuilding(demolish.BuildingId)!;
         RemoveBuilding(building);
         GetFaction(demolish.FactionId)!.Treasury.Add(refund);
@@ -80,8 +87,10 @@ public sealed partial class Simulation
         building.Health = 0; // anyone still aiming at it lets go
         _buildings.Remove(building);
         _entitiesById.Remove(building.Id);
+
         if (building.Deposit != null)
             building.Deposit.MineId = 0;
+
         Map.SetOccupied(building.Anchor, building.Type.Size, false, relabel);
     }
 
@@ -96,6 +105,7 @@ public sealed partial class Simulation
             CheckCitadel(defense); // outposts may fall and be built again: only the citadel counts
             return;
         }
+
         foreach (var faction in _factions)
         {
             if (faction.IsContender && !faction.IsEliminated && GetBuilding(faction.CapitalId) == null)
@@ -108,16 +118,19 @@ public sealed partial class Simulation
             IsOver = true;
             WinningTeam = DefendingTeam;
             _events.Add(new MatchEnded(WinningTeam));
+
             return;
         }
 
         // Counted without allocating, every tick: are there two teams at all, and how many still stand?
         int firstTeam = 0, standingTeam = 0;
         bool anyContender = false, twoTeams = false, anyStanding = false, twoStanding = false;
+
         foreach (var f in _factions)
         {
             if (!f.IsContender)
                 continue;
+
             if (!anyContender)
             {
                 anyContender = true;
@@ -127,8 +140,10 @@ public sealed partial class Simulation
             {
                 twoTeams = true;
             }
+
             if (f.IsEliminated)
                 continue;
+
             if (!anyStanding)
             {
                 anyStanding = true;
@@ -139,6 +154,7 @@ public sealed partial class Simulation
                 twoStanding = true;
             }
         }
+
         if (twoTeams && !twoStanding)
         {
             IsOver = true;
@@ -151,30 +167,38 @@ public sealed partial class Simulation
     private void Eliminate(Faction faction)
     {
         faction.IsEliminated = true;
+
         for (int i = 0; i < _units.Count; i++)
         {
             var unit = _units[i];
             if (unit.FactionId != faction.Id)
                 continue;
+
             unit.Health = 0;
             _units.RemoveAt(i--);
             _entitiesById.Remove(unit.Id);
         }
+
         bool collapsed = false;
+
         for (int i = 0; i < _buildings.Count; i++)
         {
             if (_buildings[i].FactionId != faction.Id)
                 continue;
+
             if (_buildings[i].Type.IsCapturable)
             {
                 ReleaseFort(_buildings[i]);
                 continue;
             }
+
             RemoveBuilding(_buildings[i--], relabel: false);
             collapsed = true;
         }
+
         if (collapsed)
             Map.Relabel();
+
         _events.Add(new FactionEliminated(faction.Id));
     }
 }

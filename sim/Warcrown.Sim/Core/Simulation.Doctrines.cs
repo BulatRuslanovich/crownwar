@@ -16,6 +16,7 @@ public sealed partial class Simulation
     {
         if (GetFaction(factionId)?.Doctrine is not { } doctrine)
             return Rules.Units.Get(typeId);
+
         _doctrineTypes ??= Rules.Doctrines.ToDictionary(d => d.Id, d => Rules.Units.All.ToDictionary(t => t.Id, d.Apply));
         return _doctrineTypes[doctrine].TryGetValue(typeId, out var type) ? type : Rules.Units.Get(typeId);
     }
@@ -37,11 +38,13 @@ public sealed partial class Simulation
     private void ApplyChooseDoctrine(ChooseDoctrineCommand choose)
     {
         var error = CanChooseDoctrine(choose.FactionId, choose.DoctrineId);
+
         if (error != DoctrineError.None)
         {
             _events.Add(new DoctrineRejected(choose.FactionId, choose.DoctrineId, error));
             return;
         }
+
         GetFaction(choose.FactionId)!.Doctrine = choose.DoctrineId;
         _events.Add(new DoctrineChosen(choose.FactionId, choose.DoctrineId));
     }
@@ -53,6 +56,7 @@ public sealed partial class Simulation
             if (Rules.Doctrines[i].Id == id)
                 return i;
         }
+
         return -1;
     }
 }

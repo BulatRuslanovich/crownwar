@@ -26,15 +26,19 @@ public class BalanceReport
         while (!sim.IsOver && sim.Tick < 40 * 60 * Simulation.TicksPerSecond)
         {
             sim.Step();
+
             foreach (var bot in bots)
                 bot.Update();
+
             foreach (var e in sim.TakeEvents())
             {
                 if (e is UnitRecruited r && sim.GetUnit(r.UnitId) is { } unit)
                     recruited[unit.Type.Id] = recruited.GetValueOrDefault(unit.Type.Id) + 1;
             }
+
             peak = Math.Max(peak, sim.Units.Count);
         }
+
         return new MatchResult(sim.Tick / (float)Simulation.TicksPerSecond / 60f, sim.WinningTeam, peak, recruited);
     }
 
@@ -46,6 +50,7 @@ public class BalanceReport
 
         foreach (var r in results)
             TestContext.Out.WriteLine($"{r.Minutes,5:0.0} min  winner {(r.Winner >= 0 ? difficulties[r.Winner].ToString() : "none"),-6}  peak {r.PeakUnits,3} units");
+
         var minutes = results.Select(r => r.Minutes).OrderBy(m => m).ToList();
         var mix = results.SelectMany(r => r.Recruited).GroupBy(p => p.Key).ToDictionary(g => g.Key, g => g.Sum(p => p.Value));
         int total = mix.Values.Sum();
@@ -71,6 +76,7 @@ public class BalanceReport
         var difficulties = Enumerable.Repeat(difficulty, 4).ToArray();
         var minutes = Enumerable.Range(1, 12).Select(seed => Play(seed, difficulties).Minutes).OrderBy(m => m).ToList();
         TestContext.Out.WriteLine($"{difficulty}: median {minutes[minutes.Count / 2]:0.0} min, range {minutes[0]:0.0}–{minutes[^1]:0.0}");
+
         if (difficulty == BotDifficulty.Normal)
             Assert.That(minutes[minutes.Count / 2], Is.InRange(8f, 18f), "median match length goal");
     }
@@ -86,6 +92,7 @@ public class BalanceReport
         var difficulties = new[] { BotDifficulty.Easy, BotDifficulty.Normal, BotDifficulty.Hard };
         int[] checkpoints = { 30, 60, 120, 180, 300 };
         const int seeds = 8;
+
         // [difficulty or idle][checkpoint] → (income, upkeep per minute, mines, earned) summed over seeds
         var sums = new (int Income, int Upkeep, int Mines, int Earned, int Upgrades)[difficulties.Length + 1, checkpoints.Length];
 
@@ -95,15 +102,19 @@ public class BalanceReport
             var bots = difficulties.Select((d, i) => new BotBrain(sim, i, d, seed * 31 + i)).ToList();
             var earned = new int[4];
             int next = 0;
+
             while (next < checkpoints.Length)
             {
                 sim.Step();
+
                 foreach (var bot in bots)
                     bot.Update();
                 foreach (var faction in sim.Factions)
                     earned[faction.Id] += faction.IsEliminated ? 0 : faction.IncomePerSecond;
+
                 if (sim.Tick != checkpoints[next] * Simulation.TicksPerSecond)
                     continue;
+
                 foreach (var faction in sim.Factions)
                 {
                     int mines = sim.Buildings.Count(b => b.FactionId == faction.Id && b.IsAlive && b.IsComplete && b.Type.IsMine);
@@ -111,12 +122,14 @@ public class BalanceReport
                     sums[faction.Id, next] = (old.Income + faction.IncomePerSecond, old.Upkeep + faction.UpkeepPerMinute, old.Mines + mines,
                         old.Earned + earned[faction.Id] / Simulation.TicksPerSecond, old.Upgrades + sim.Buildings.Where(b => b.FactionId == faction.Id && b.IsAlive).Sum(b => b.Type.Tier - 1));
                 }
+
                 next++;
             }
         }
 
         string[] names = difficulties.Select(d => d.ToString()).Append("idle").ToArray();
         TestContext.Out.WriteLine($"average of {seeds} matches: income/s, upkeep/s, mines, gold earned so far (before upkeep), upgrades");
+
         for (int c = 0; c < checkpoints.Length; c++)
         {
             TestContext.Out.WriteLine($"{checkpoints[c] / 60}:{checkpoints[c] % 60:00}  " + string.Join("   ", names.Select((n, f) =>

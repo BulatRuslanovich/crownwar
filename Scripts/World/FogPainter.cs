@@ -32,8 +32,11 @@ public sealed class FogPainter
     {
         if (fog.Version == _paintedVersion)
             return false;
+
         _paintedVersion = fog.Version;
+
         int i = 0;
+
         for (int y = 0; y < fog.Height; y++)
         {
             for (int x = 0; x < fog.Width; x++)
@@ -46,8 +49,10 @@ public sealed class FogPainter
                 _pixels[i++] = (byte)color.A8;
             }
         }
+
         _image.SetData(fog.Width, fog.Height, false, Image.Format.Rgba8, _pixels);
         Texture.Update(_image);
+
         return true;
     }
 }

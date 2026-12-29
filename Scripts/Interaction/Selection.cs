@@ -32,6 +32,7 @@ public sealed class Selection
     {
         if (!additive)
             _ids.Clear();
+
         BuildingId = null;
         _ids.UnionWith(unitIds);
         Touch();

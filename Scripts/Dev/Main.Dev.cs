@@ -28,21 +28,26 @@ public partial class Main
             ArtGenerator.ExportKingdoms(spriteDirectory);
             GD.Print("Kingdom art exported");
             GetTree().Quit();
+
             return true;
         }
+
         if (DevTools.Arg(args, "--export-art") is { } previewDirectory)
         {
             ArtGenerator.ExportAll(ProjectSettings.GlobalizePath("res://"), previewDirectory);
             GD.Print("Art exported");
             GetTree().Quit();
+
             return true;
         }
+
         if (DevTools.Arg(args, "--export-sounds") is { } soundDirectory)
         {
             Audio.SoundBank.ExportAll(soundDirectory);
             GetTree().Quit();
             return true;
         }
+
         return false;
     }
 
@@ -55,6 +60,7 @@ public partial class Main
             StartDevNetwork(args);
         else
             return false;
+
         return true;
     }
 
@@ -63,6 +69,7 @@ public partial class Main
     {
         if (DevTools.Has(args, "--no-music"))
             _music.SetProcess(false);
+
         if (DevTools.Arg(args, "--screenshot") != null)
         {
             // Preview a layout without changing the saved display and language preferences.
@@ -72,10 +79,12 @@ public partial class Main
                 GetWindow().Mode = Window.ModeEnum.Windowed;
                 GetWindow().Size = new Vector2I(width, height);
             }
+
             var lang = DevTools.Arg(args, "--screenshot-lang");
             if (lang is "en" or "ru")
                 TranslationServer.SetLocale(lang);
         }
+
         if (_screen is MainMenu menu)
         {
             if (DevTools.Has(args, "--show-defense"))
@@ -96,8 +105,10 @@ public partial class Main
             if (DevTools.Has(args, "--show-settings"))
                 menu.GetNode<Button>("Center/Panel/Rows/Utilities/Settings").EmitSignal(BaseButton.SignalName.Pressed);
         }
+
         if (DevTools.Has(args, "--smoke-flow"))
             _ = RunSmokeFlow();
+
         if (DevTools.Arg(args, "--screenshot") is { } screenshot)
         {
             double delay = double.Parse(DevTools.Arg(args, "--screenshot-delay") ?? "2", CultureInfo.InvariantCulture);
@@ -113,8 +124,10 @@ public partial class Main
     {
         int me = match.LocalFactionId;
         int other = match.Config.Slots.Select((s, i) => (s, i)).First(p => p.s.Kind == SlotKind.Human && p.i != me).i;
+
         void At(double seconds, System.Action action) =>
             GetTree().CreateTimer(seconds).Timeout += () => { if (IsInstanceValid(match)) action(); };
+
         if (_session!.IsHost)
         {
             At(6, () => match.Issue(new Sim.Core.ProposePeaceCommand(me, other)));
@@ -143,18 +156,23 @@ public partial class Main
         _devNetLog = DevTools.Has(args, "--net-log");
         _devPauseTest = DevTools.Has(args, "--net-pause-test");
         _devDiplomacyTest = DevTools.Has(args, "--net-diplo-test");
+
         string name = DevTools.Arg(args, "--net-name") ?? GameSettings.Instance?.PlayerName ?? PlayerNames.Fallback;
         ShowNetMenu(null);
+
         if (DevTools.Has(args, "--net-social-test"))
             StartSocialTest(Session());
+
         if (DevTools.Arg(args, "--net-lag") is { } lag)
         {
             var parts = lag.Split(',').Select(p => int.Parse(p, CultureInfo.InvariantCulture)).ToArray();
             Session().DevLagMs = parts[0];
             Session().DevJitterMs = parts.Length > 1 ? parts[1] : 0;
         }
+
         if (DevTools.Has(args, "--net-browse"))
             return;
+
         if (DevTools.Has(args, "--net-resume") && Net.MatchSaveStore.TryLoad() is { } save)
         {
             var resumed = Session().HostResume(name, save);
@@ -162,14 +180,18 @@ public partial class Main
                 GD.PushError($"Could not resume: {resumed}");
             return;
         }
+
         if (DevTools.Arg(args, "--net-join") is { } address)
         {
             Session().Join(address, name);
             return;
         }
+
         _devAutoStartPlayers = Session().LocalTest ? 0 : int.Parse(DevTools.Arg(args, "--net-players") ?? "2", CultureInfo.InvariantCulture);
         _devTeams = DevTools.Arg(args, "--net-teams")?.Split(',').Select(t => int.Parse(t, CultureInfo.InvariantCulture)).ToArray();
+
         var error = Session().Host(name);
+
         if (error != Error.Ok)
             GD.PushError($"Could not host: {error}");
         else if (DevTools.Has(args, "--net-defense"))
@@ -198,7 +220,9 @@ public partial class Main
     {
         if (session.Slots.Count(s => s.Kind == NetSlotKind.Human) < _devAutoStartPlayers)
             return;
+
         _devAutoStartPlayers = 0;
+
         for (int i = 0; i < session.Slots.Count; i++)
         {
             if (session.Slots[i].Kind == NetSlotKind.Empty)
@@ -206,6 +230,7 @@ public partial class Main
             if (_devTeams != null && i < _devTeams.Length)
                 session.SetTeam(i, _devTeams[i]);
         }
+
         session.StartDevMatch();
     }
 
@@ -213,10 +238,12 @@ public partial class Main
     {
         // Process even while the game is paused, so paused screens can be captured too.
         await ToSignal(GetTree().CreateTimer(delay, processAlways: true), SceneTreeTimer.SignalName.Timeout);
+
         if (selectType != null && _screen is MatchController match)
         {
             DevTools.SelectFirst(match, selectType);
             await ToSignal(GetTree().CreateTimer(0.2, processAlways: true), SceneTreeTimer.SignalName.Timeout);
+
             if (hoverInfo)
             {
                 // The cursor on the panel's "i", long enough for its tooltip to show.
@@ -227,7 +254,9 @@ public partial class Main
                 await ToSignal(GetTree().CreateTimer(1.2, processAlways: true), SceneTreeTimer.SignalName.Timeout);
             }
         }
+
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+
         using var image = GetViewport().GetTexture().GetImage();
         var error = image.SavePng(path);
         GD.Print($"Screenshot saved to {path}: {error}");

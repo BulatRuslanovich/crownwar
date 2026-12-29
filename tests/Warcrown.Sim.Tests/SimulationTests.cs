@@ -50,6 +50,7 @@ public class SimulationTests
             sim.Step();
             Assert.That(sim.Map.IsWalkable(Cell.FromPosition(unit.Position)), Is.True, $"tick {sim.Tick}: {unit.Position}");
         }
+
         Assert.That(unit.State, Is.EqualTo(UnitState.Idle));
     }
 
@@ -66,8 +67,10 @@ public class SimulationTests
 
         RunSeconds(sim, 10f);
         Assert.That(unit.State, Is.EqualTo(UnitState.Idle));
+
         var cell = Cell.FromPosition(unit.Position);
         Assert.That(sim.Map.AreConnected(cell, new Cell(1, 1)), Is.True);
+
         // Closest shore cells are exactly two tiles away from the pocket.
         Assert.That(Vector2.Distance(cell.Center, new Vector2(7.5f, 4.5f)), Is.EqualTo(2f).Within(1e-4f));
     }

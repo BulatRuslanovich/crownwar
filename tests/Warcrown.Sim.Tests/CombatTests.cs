@@ -30,6 +30,7 @@ public class CombatTests
     {
         var sim = EmptySim();
         sim.SpawnUnit("infantry", 0, new Vector2(2.5f, 2.5f));
+
         var dummy = sim.SpawnUnit("dummy", 1, new Vector2(3.1f, 2.5f));
 
         // 100 hp / 10 damage = 10 hits, one per second; the first lands within the first scan interval.
@@ -40,6 +41,7 @@ public class CombatTests
         RunSeconds(sim, 2f);
         Assert.That(dummy.IsAlive, Is.False);
         Assert.That(sim.GetUnit(dummy.Id), Is.Null, "dead units are removed");
+
         var died = sim.TakeEvents().OfType<UnitDied>().Single();
         Assert.That(died.UnitId, Is.EqualTo(dummy.Id));
         Assert.That(died.KillerFactionId, Is.EqualTo(0));
@@ -67,6 +69,7 @@ public class CombatTests
         var sim = TestMaps.WithCapitals(2, TestMaps.Field(20, 10), "start 1 1", "start 16 6", "unit infantry 0 8 6");
         sim.Issue(new BuildCommand(0, "tower", new Cell(8, 3)));
         RunSeconds(sim, TestMaps.Tower.BuildTime + 0.2f);
+
         var tower = sim.Buildings.Single(b => b.Type.Id == "tower");
         var raider = sim.SpawnUnit("infantry", 1, new Vector2(9.3f, 3.5f));
         sim.Issue(new AttackCommand(1, new[] { raider.Id }, tower.Id));
@@ -90,9 +93,11 @@ public class CombatTests
     {
         var sim = EmptySim();
         sim.SpawnUnit("archer", 0, new Vector2(2.5f, 2.5f));
+
         var dummy = sim.SpawnUnit("dummy", 1, new Vector2(5.5f, 2.5f));
 
         bool sawProjectile = false;
+
         for (int i = 0; i < 20; i++)
         {
             sim.Step();
@@ -114,12 +119,15 @@ public class CombatTests
 
         for (int i = 0; i < 20; i++)
             sim.Step();
+
         var events = sim.TakeEvents();
 
         Assert.That(events.OfType<ProjectileFired>().First().FactionId, Is.EqualTo(0));
+
         var arrow = events.OfType<AttackLanded>().First(e => e.Ranged);
         Assert.That(arrow, Is.Not.TypeOf<StoneLanded>());
         Assert.That((arrow.AttackerId, arrow.TargetId, arrow.TargetFactionId), Is.EqualTo((archer.Id, dummy.Id, 1)));
+
         var blow = events.OfType<AttackLanded>().First(e => !e.Ranged);
         Assert.That((blow.AttackerId, blow.TargetId), Is.EqualTo((soldier.Id, other.Id)));
     }
@@ -129,7 +137,9 @@ public class CombatTests
     {
         var sim = EmptySim();
         sim.SpawnUnit("archer", 0, new Vector2(2.5f, 2.5f));
+
         var dummy = sim.SpawnUnit("dummy", 1, new Vector2(6.5f, 2.5f));
+
         while (sim.Projectiles.Count == 0)
             sim.Step();
 

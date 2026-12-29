@@ -12,11 +12,13 @@ public sealed partial class Simulation
     public int CountBuildings(int factionId, string buildingTypeId)
     {
         int count = 0;
+
         foreach (var b in _buildings)
         {
             if (b.FactionId == factionId && b.IsAlive && b.Type.Id == buildingTypeId)
                 count++;
         }
+
         return count;
     }
 
@@ -31,6 +33,7 @@ public sealed partial class Simulation
     {
         if (!Rules.HasBuildingType(buildingTypeId))
             return BuildError.UnknownType;
+
         var type = Rules.GetBuildingType(buildingTypeId);
         if (!(type.IsBuildable || MayBuildOutpost(factionId, type)) || GetFaction(factionId) is not { IsEliminated: false } faction)
             return BuildError.NotBuildable;
@@ -65,6 +68,7 @@ public sealed partial class Simulation
 
         var center = Building.CenterOf(anchor, type.Size);
         bool fortification = type.Attack != null && !type.IsCapital || type.LightRadius > 0;
+
         if (!HasUnitNear(factionId, center, Rules.BuildRadius)
             && !(fortification && AlliedBuildersNear(factionId, center)))
             return BuildError.NoUnitsNearby;
@@ -81,6 +85,7 @@ public sealed partial class Simulation
             if (deposit.Contains(cell))
                 return deposit;
         }
+
         return null;
     }
 
@@ -94,6 +99,7 @@ public sealed partial class Simulation
             if (!apart)
                 return true;
         }
+
         return false;
     }
 
@@ -101,11 +107,13 @@ public sealed partial class Simulation
     private bool HasUnitNear(int factionId, Vector2 point, float radius)
     {
         float radiusSq = radius * radius;
+
         foreach (var u in _units)
         {
             if (u.FactionId == factionId && !u.IsCaravan && u.Borrower < 0 && u.IsAlive && Vector2.DistanceSquared(u.Position, point) <= radiusSq)
                 return true;
         }
+
         return false;
     }
 
@@ -114,6 +122,7 @@ public sealed partial class Simulation
         foreach (var other in _factions)
             if (CanHelp(factionId, other.Id) && HasUnitNear(other.Id, center, Rules.BuildRadius))
                 return true;
+
         return false;
     }
 
@@ -123,16 +132,19 @@ public sealed partial class Simulation
             throw new ArgumentException($"The map has {starts.Count} start positions, not enough for {setup.FactionCount} factions.");
 
         var order = starts.ToList();
+
         if (setup.StartOrder is { } positions)
         {
             if (positions.Count != setup.FactionCount || positions.Distinct().Count() != positions.Count ||
                 positions.Any(i => i < 0 || i >= starts.Count))
                 throw new ArgumentException("Invalid start positions.");
+
             order = positions.Select(i => starts[i]).ToList();
         }
         else if (setup.ShuffleStarts)
         {
             var rng = new Random(setup.Seed);
+
             for (int i = order.Count - 1; i > 0; i--)
             {
                 int j = rng.Next(i + 1);
@@ -141,15 +153,19 @@ public sealed partial class Simulation
         }
 
         var capitalType = Rules.Capital;
+
         for (int factionId = 0; factionId < setup.FactionCount; factionId++)
         {
             var anchor = order[factionId];
+
             foreach (var cell in Building.FootprintOf(anchor, capitalType.Size))
             {
                 if (!Map.IsWalkable(cell) || DepositAt(cell) != null)
                     throw new ArgumentException($"A {capitalType.Name} does not fit at start position {anchor}.");
             }
+
             var typeAtStart = capitalType;
+
             if (Options.Preset == MatchPreset.Siege)
             {
                 if (setup.TeamOf(factionId) == DefendingTeam)
@@ -157,6 +173,7 @@ public sealed partial class Simulation
                 else
                     GetFaction(factionId)!.Treasury.Add(400);
             }
+
             var capital = AddBuilding(typeAtStart, factionId, anchor, constructionTicks: 0, invested: BuildCost(capitalType, factionId));
             GetFaction(factionId)!.CapitalId = capital.Id;
 
@@ -173,26 +190,32 @@ public sealed partial class Simulation
     private Building AddBuilding(BuildingType type, int factionId, Cell anchor, int constructionTicks, int invested)
     {
         var deposit = type.IsMine ? DepositAt(anchor) : null;
-        var building = new Building(_nextEntityId++, type, factionId, anchor, constructionTicks, deposit) {
+        var building = new Building(_nextEntityId++, type, factionId, anchor, constructionTicks, deposit)
+        {
             Invested = invested,
             DemolitionLockTicks = Rules.DemolitionLockSeconds * TicksPerSecond,
         };
         _buildings.Add(building);
         _entitiesById.Add(building.Id, building);
+
         if (deposit != null)
             deposit.MineId = building.Id;
+
         Map.SetOccupied(building.Anchor, type.Size, true);
         Map.ClearWoods(building.Anchor, type.Size); // the trees on the site are felled
         MakeRoomFor(building);
+
         return building;
     }
 
     private void ApplyBuild(BuildCommand build)
     {
         var error = CanBuild(build.FactionId, build.BuildingTypeId, build.Anchor);
+
         // Nobody near: the nearest free soldier is sent to build it.
         if (error == BuildError.NoUnitsNearby && TryPlanBuild(build))
             return;
+
         if (error != BuildError.None)
         {
             _events.Add(new BuildRejected(build.FactionId, build.BuildingTypeId, error));
@@ -214,7 +237,9 @@ public sealed partial class Simulation
         var building = AddBuilding(type, factionId, anchor, Ticks.AtLeastOne(ConstructionSeconds(type, factionId)), paid);
         if (type.IsCapital)
             GetFaction(factionId)!.CapitalId = building.Id; // a new outpost (Defense)
+
         _events.Add(new BuildingPlaced(factionId, building.Id));
+
         return building;
     }
 
@@ -237,6 +262,7 @@ public sealed partial class Simulation
             // Update the return point without interrupting combat or replacing a chase path.
             if (unit.Order == UnitOrder.None && building.Covers(Cell.FromPosition(unit.GuardPoint)))
                 unit.GuardPoint = FreePost(unit, unit.GuardPoint);
+
             if (unit.Order == UnitOrder.AttackMove && unit.Destination is { } slot && building.Covers(Cell.FromPosition(slot)))
             {
                 unit.Destination = FreePost(unit, slot);
@@ -260,18 +286,23 @@ public sealed partial class Simulation
     private static bool PathCrosses(Unit unit, Building building)
     {
         Vector2 from = unit.Position;
+
         for (int i = unit.PathIndex; i < unit.Path.Count; i++)
         {
             Vector2 to = unit.Path[i];
+
             // Sample the segment at quarter-tile steps; footprints are at least a tile wide.
             int steps = Math.Max(1, (int)(Vector2.Distance(from, to) * 4));
+
             for (int s = 0; s <= steps; s++)
             {
                 if (building.Covers(Cell.FromPosition(Vector2.Lerp(from, to, (float)s / steps))))
                     return true;
             }
+
             from = to;
         }
+
         return false;
     }
 
@@ -299,11 +330,13 @@ public sealed partial class Simulation
     private void ApplyUpgrade(UpgradeCommand upgrade)
     {
         var error = CanUpgrade(upgrade.FactionId, upgrade.BuildingId);
+
         if (error != UpgradeError.None)
         {
             _events.Add(new UpgradeRejected(upgrade.FactionId, upgrade.BuildingId, error));
             return;
         }
+
         var building = GetBuilding(upgrade.BuildingId)!;
         GetFaction(upgrade.FactionId)!.Treasury.TrySpend(building.Type.UpgradeCost);
         building.Invested += building.Type.UpgradeCost;

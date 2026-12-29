@@ -64,10 +64,13 @@ public partial class BuildPlacement : Node2D
         {
             if (_match.Sim.BuildPlans.Count > 0 || _match.Net?.Orders.Count > 0 || _hadPlans || _preview || _match.Selection.BuildingId != null)
                 QueueRedraw();
+
             _preview = _match.Selection.BuildingId != null;
             _hadPlans = _match.Sim.BuildPlans.Count > 0 || _match.Net?.Orders.Count > 0;
+
             return;
         }
+
         _anchor = AnchorUnderCursor(_type);
         CurrentError = _match.Sim.CanBuild(_match.LocalFactionId, _type.Id, _anchor);
         Builder = CurrentError == BuildError.NoUnitsNearby ? _match.Sim.FindBuilder(_match.LocalFactionId, _type.Id, _anchor) : null;
@@ -80,6 +83,7 @@ public partial class BuildPlacement : Node2D
     {
         if (_type == null)
             return;
+
         switch (@event)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } left:
@@ -87,13 +91,16 @@ public partial class BuildPlacement : Node2D
                 _match.Issue(new BuildCommand(_match.LocalFactionId, _type.Id, _anchor));
                 if (!left.ShiftPressed)
                     Cancel();
+
                 GetViewport().SetInputAsHandled();
                 break;
+
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }:
             case InputEventKey { PhysicalKeycode: Key.Escape, Pressed: true }:
                 Cancel();
                 GetViewport().SetInputAsHandled();
                 break;
+
             case InputEventMouseButton { ButtonIndex: MouseButton.Left }:
                 GetViewport().SetInputAsHandled(); // swallow the release so it does not select anything
                 break;
@@ -103,6 +110,7 @@ public partial class BuildPlacement : Node2D
     public override void _Draw()
     {
         DrawPlans();
+
         if (_type == null)
         {
             DrawNightRange();
@@ -111,6 +119,7 @@ public partial class BuildPlacement : Node2D
 
         int t = SimConvert.TileSize;
         var rect = new Rect2(_anchor.X * t, _anchor.Y * t, _type.Size * t, _type.Size * t);
+
         if (_type.IsMine)
         {
             foreach (var deposit in _match.Sim.Deposits)
@@ -118,11 +127,14 @@ public partial class BuildPlacement : Node2D
                     DrawArc(SimConvert.ToWorld(deposit.Center), t * 1.15f, 0, Mathf.Tau, 40,
                         _match.Lit(new Color("ffdb60")), 2f / _match.Camera.ZoomLevel);
         }
+
         if (_type.LightRadius > 0)
             DrawBeacon(rect.GetCenter(), _type.LightRadius * t);
+
         var color = CurrentError == BuildError.None ? Valid : Builder != null ? Planned : Invalid;
         DrawRect(rect, color);
         DrawRect(rect, color with { A = 0.9f }, filled: false, width: 1f / _match.Camera.ZoomLevel);
+
         if (Builder != null)
         {
             var start = SimConvert.ToWorld(Builder.Position);
@@ -133,9 +145,11 @@ public partial class BuildPlacement : Node2D
         // Show how far from own units one may build, around each nearby own unit.
         float radius = _match.Sim.Rules.BuildRadius * t;
         var center = rect.GetCenter();
+
         foreach (var unit in _match.Sim.Units)
         {
             var p = SimConvert.ToWorld(unit.Position);
+
             if ((unit.FactionId == _match.LocalFactionId || ((_type.Attack != null && !_type.IsCapital || _type.LightRadius > 0)
                 && _match.Sim.CanHelp(_match.LocalFactionId, unit.FactionId))) && !unit.IsCaravan && unit.Borrower < 0
                 && p.DistanceTo(center) < radius * 3f)
@@ -148,27 +162,34 @@ public partial class BuildPlacement : Node2D
     {
         int t = SimConvert.TileSize;
         float width = 1f / _match.Camera.ZoomLevel;
+
         if (_match.Net is { } net)
         {
             foreach (var order in net.Orders)
             {
-                if (order.Command is not BuildCommand build) continue;
+                if (order.Command is not BuildCommand build)
+                    continue;
+
                 var type = _match.Sim.Rules.GetBuildingType(build.BuildingTypeId);
                 var site = new Rect2(build.Anchor.X * t, build.Anchor.Y * t, type.Size * t, type.Size * t);
                 DrawRect(site, Planned);
                 DrawSite(type.Id, site, width);
+
                 var label = $"−{order.Price}";
                 var at = new Vector2(site.Position.X, site.End.Y - 4);
                 DrawStringOutline(ThemeDB.FallbackFont, at, label, HorizontalAlignment.Center, site.Size.X, 15, 5, UiPalette.Outline);
                 DrawString(ThemeDB.FallbackFont, at, label, HorizontalAlignment.Center, site.Size.X, 15, UiPalette.Gold);
             }
         }
+
         foreach (var plan in _match.Sim.BuildPlans)
         {
             if (plan.FactionId != _match.LocalFactionId)
                 continue;
+
             var rect = new Rect2(plan.Anchor.X * t, plan.Anchor.Y * t, plan.Type.Size * t, plan.Type.Size * t);
             DrawSite(plan.Type.Id, rect, width);
+
             if (_match.Sim.GetUnit(plan.BuilderId) is { } builder)
                 DrawDashedLine(SimConvert.ToWorld(builder.Position), rect.GetCenter(), PlanLine, width, 8f);
         }
@@ -178,6 +199,7 @@ public partial class BuildPlacement : Node2D
     {
         if (!_ghosts.TryGetValue(type, out var picture))
             _ghosts[type] = picture = Icons.Building(type, FactionColors.Get(_match.LocalFactionId));
+
         var origin = new Vector2(site.GetCenter().X - picture.GetWidth() * 0.5f, site.End.Y - picture.GetHeight());
         DrawTexture(picture, origin.Round(), new Color(1f, 1f, 1f, 0.48f));
         DrawRect(site, UiPalette.Outline with { A = 0.7f }, filled: false, width: width * 3);
@@ -187,14 +209,17 @@ public partial class BuildPlacement : Node2D
     private void DrawNightRange()
     {
         var sim = _match.Sim;
+
         if (_match.Selection.BuildingId is not { } id || sim.GetBuilding(id) is not { IsComplete: true } building
             || !_match.IsFriendly(building.FactionId))
             return;
+
         var center = SimConvert.ToWorld(building.Position);
         if (building.Type.LightRadius > 0)
             DrawBeacon(center, building.Type.LightRadius * SimConvert.TileSize);
         if (building.Type.Attack is not { } attack || !sim.IsNight && sim.SecondsToDayNightChange is not (> 0 and <= 30))
             return;
+
         bool lit = sim.IsLit(building);
         float radius = attack.Range * SimConvert.TileSize * (lit ? 1f : sim.Rules.NightTowerRangeFactor);
         DrawArc(center, radius, 0, Mathf.Tau, 96, _match.Lit(lit ? PlanLine : new Color("99cffb")), 1.5f / _match.Camera.ZoomLevel);
@@ -204,10 +229,12 @@ public partial class BuildPlacement : Node2D
     {
         DrawCircle(center, radius, new Color(1f, 0.82f, 0.25f, 0.08f));
         DrawArc(center, radius, 0, Mathf.Tau, 96, _match.Lit(PlanLine), 1.5f / _match.Camera.ZoomLevel);
+
         foreach (var building in _match.Sim.Buildings)
         {
             if (building.Type.Attack == null || !_match.IsFriendly(building.FactionId))
                 continue;
+
             var target = SimConvert.ToWorld(building.Position);
             if (center.DistanceSquaredTo(target) <= radius * radius)
                 DrawArc(target, building.Type.Size * SimConvert.TileSize * 0.55f, 0, Mathf.Tau, 48, _match.Lit(PlanLine), 2f / _match.Camera.ZoomLevel);
@@ -219,8 +246,10 @@ public partial class BuildPlacement : Node2D
         var cursor = Cell.FromPosition(SimConvert.ToSim(GetGlobalMousePosition()));
         if (type.IsMine && _match.Sim.DepositAt(cursor) is { } deposit)
             return deposit.Anchor;
+
         // Center the footprint on the cursor.
         int offset = (type.Size - 1) / 2;
+
         return new Cell(cursor.X - offset, cursor.Y - offset);
     }
 }

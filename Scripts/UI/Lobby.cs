@@ -14,6 +14,7 @@ public partial class Lobby : Control
 {
     private sealed record Seat(Label Name, OptionButton Kind, OptionButton Team, OptionButton Color,
         OptionButton Position, Label State, Label Ping);
+
     private readonly List<Seat> _seats = new();
     private readonly LobbyMap _map = new() { CustomMinimumSize = new Vector2(260, 260), SizeFlagsVertical = SizeFlags.ExpandFill };
     private readonly OptionButton _mode = new(), _preset = new();
@@ -36,8 +37,11 @@ public partial class Lobby : Control
     private static readonly string[] Presets = { "CLASSIC", "BLITZ", "GRAND", "DARK", "ROYALE", "SIEGE", "SANDBOX" };
     private static readonly string[] ColorsByName = { "BLUE", "RED", "GOLD_COLOR", "VIOLET", "GREEN", "ORANGE" };
     public event Action? LeaveRequested;
+
     public void Initialize(NetSession session) => _session = session;
+
     private int Own => _session.Slots.FindIndex(s => s.Kind == NetSlotKind.Human && s.PeerId == _session.LocalPeerId);
+
     public static string ModeKey(MatchMode mode) => mode == MatchMode.Defense ? "MODE_DEFENSE" : "MODE_VERSUS";
 
     public override void _Ready()
@@ -51,6 +55,7 @@ public partial class Lobby : Control
         rows.AddChild(body);
         rows.MoveChild(body, _hint.GetIndex());
         body.AddThemeConstantOverride("separation", 16);
+
         var left = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         left.AddThemeConstantOverride("separation", 8);
         body.AddChild(left);
@@ -71,10 +76,14 @@ public partial class Lobby : Control
     {
         var info = rows.GetNode<Label>("Info");
         info.Text = _session.IsHost ? string.Format(Tr("NET_HOST_ADDRESS"), string.Join(", ", LocalAddresses())) : "";
-        if (_session.IsHost && !_session.CanAnswerSearch) info.Text += " " + Tr("NET_NO_PROBES");
+
+        if (_session.IsHost && !_session.CanAnswerSearch)
+            info.Text += " " + Tr("NET_NO_PROBES");
+
         info.Visible = _session.IsHost;
         info.AddThemeFontSizeOverride("font_size", 14);
         _hint = rows.GetNode<Label>("Hint");
+
         var buttons = rows.GetNode<HBoxContainer>("Buttons");
         _start = buttons.GetNode<Button>("Start");
         _start.Visible = _session.IsHost;
@@ -89,8 +98,12 @@ public partial class Lobby : Control
     {
         var settings = new HBoxContainer();
         left.AddChild(settings);
-        foreach (var m in Enum.GetValues<MatchMode>()) _mode.AddItem(ModeKey(m));
-        foreach (var key in Presets) _preset.AddItem("PRESET_" + key);
+
+        foreach (var m in Enum.GetValues<MatchMode>())
+            _mode.AddItem(ModeKey(m));
+        foreach (var key in Presets)
+            _preset.AddItem("PRESET_" + key);
+
         _mode.ItemSelected += i => _session.SetMode((MatchMode)i);
         _preset.ItemSelected += i => _session.SetOptions(new MatchOptions((MatchPreset)i, _hidden.ButtonPressed, 500));
         _hidden.Toggled += value =>
@@ -127,9 +140,11 @@ public partial class Lobby : Control
         grid.AddThemeConstantOverride("h_separation", 8);
         grid.AddThemeConstantOverride("v_separation", 5);
         left.AddChild(grid);
+
         foreach (var name in new[] { "SCORE_PLAYER", "LOBBY_SEAT", "SCORE_TEAM", "LOBBY_COLOR", "LOBBY_POS", "SCORE_STATUS", "LOBBY_LINK" })
             grid.AddChild(new Label { Text = name, ThemeTypeVariation = "HeaderSmall" });
-        for (int i = 0; i < NetSession.MaxSlots; i++) _seats.Add(CreateSeat(grid, i));
+        for (int i = 0; i < NetSession.MaxSlots; i++)
+            _seats.Add(CreateSeat(grid, i));
     }
 
     private void AddChat(VBoxContainer left)
@@ -140,9 +155,11 @@ public partial class Lobby : Control
         _log.PushColor(UiPalette.TextMuted);
         _log.AddText(Tr("LOBBY_CHAT"));
         _log.Pop();
+
         var chat = new HBoxContainer();
         left.AddChild(chat);
         chat.AddChild(_line);
+
         var send = new Button { Text = "CHAT_SEND" };
         chat.AddChild(send);
         send.Pressed += SubmitChat;
@@ -154,6 +171,7 @@ public partial class Lobby : Control
         var right = new VBoxContainer();
         body.AddChild(right);
         right.AddChild(_map);
+
         var seedRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         right.AddChild(seedRow);
         seedRow.AddChild(new Label { Text = "MENU_SEED" });
@@ -185,7 +203,9 @@ public partial class Lobby : Control
 
     private void SetSeed()
     {
-        if (!_session.IsHost || _session.InMatch) return;
+        if (!_session.IsHost || _session.InMatch)
+            return;
+
         if (int.TryParse(_seed.Text, out int seed) && seed >= 0)
             _session.SetSeed(seed);
         else
@@ -223,7 +243,9 @@ public partial class Lobby : Control
 
     private void OnChat(string name, string text, bool _)
     {
-        if (_log.GetParagraphCount() > 64) _log.RemoveParagraph(0);
+        if (_log.GetParagraphCount() > 64)
+            _log.RemoveParagraph(0);
+
         _log.Newline();
         _log.PushColor(UiPalette.Highlight);
         _log.AddText(name + "   ");
@@ -239,8 +261,11 @@ public partial class Lobby : Control
 
     public override void _Process(double delta)
     {
-        if ((_untilPing -= delta) > 0) return;
+        if ((_untilPing -= delta) > 0)
+            return;
+
         _untilPing = 0.5;
+
         for (int i = 0; i < _session.Slots.Count; i++)
         {
             var slot = _session.Slots[i];
@@ -255,25 +280,35 @@ public partial class Lobby : Control
         var name = new Label { CustomMinimumSize = new Vector2(128, 0), ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var kind = new OptionButton();
         kind.AddItem("NET_SLOT_OPEN");
-        foreach (var difficulty in Difficulties.All) kind.AddItem(Difficulties.SlotKey(difficulty));
+
+        foreach (var difficulty in Difficulties.All)
+            kind.AddItem(Difficulties.SlotKey(difficulty));
+
         kind.AddItem("NET_SLOT_PLAYER");
         kind.SetItemDisabled(kind.ItemCount - 1, true);
         kind.ItemSelected += n => _session.SetSlot(i, n == 0 ? NetSlotKind.Empty : NetSlotKind.Bot,
             n == 0 ? BotDifficulty.Normal : Difficulties.All[n - 1]);
+
         var team = new OptionButton();
         var position = new OptionButton();
+
         for (int index = 1; index <= NetSession.MaxSlots; index++)
         {
             team.AddItem(index.ToString());
             position.AddItem(index.ToString());
         }
+
         team.ItemSelected += n =>
         {
-            if (_session.IsHost) _session.SetTeam(i, (int)n);
-            else _session.RequestTeam((int)n);
+            if (_session.IsHost)
+                _session.SetTeam(i, (int)n);
+            else
+                _session.RequestTeam((int)n);
         };
         position.ItemSelected += n => _session.SwapStart(i, (int)n);
+
         var color = new OptionButton { FitToLongestItem = false };
+
         for (int c = 0; c < ColorsByName.Length; c++)
         {
             using var swatch = Image.CreateEmpty(20, 16, false, Image.Format.Rgba8);
@@ -281,27 +316,35 @@ public partial class Lobby : Control
             color.AddIconItem(ImageTexture.CreateFromImage(swatch), "");
             color.GetPopup().SetItemTooltip(c, Tr("LOBBY_" + ColorsByName[c]));
         }
+
         color.ItemSelected += n => _session.Choose(LobbyChoice.Color, (int)n, i);
+
         var state = new Label();
         var ping = new Label { CustomMinimumSize = new Vector2(63, 0) };
+
         foreach (var item in new Control[] { name, kind, team, color, position, state, ping })
         {
             item.AddThemeFontSizeOverride("font_size", 15);
             grid.AddChild(item);
         }
+
         return new Seat(name, kind, team, color, position, state, ping);
     }
 
     private void Refresh()
     {
-        if (_session.InMatch || _session.Slots.Count != _seats.Count) return;
+        if (_session.InMatch || _session.Slots.Count != _seats.Count)
+            return;
+
         _refreshing = true;
+
         var slots = _session.Slots;
         var options = _session.Options;
         bool defense = _session.Mode == MatchMode.Defense;
         int own = Own, occupied = slots.Count(s => s.Kind != NetSlotKind.Empty);
         ShowOptions(options, defense);
         _map.ShowWorld(_session, occupied);
+
         for (int i = 0; i < _seats.Count; i++)
             ShowSeat(i, own, occupied);
 
@@ -318,11 +361,15 @@ public partial class Lobby : Control
         _preset.SetItemDisabled((int)MatchPreset.Siege, defense);
         _hidden.ButtonPressed = options.HideStarts;
         _rules.Text = Tr("PRESET_" + Presets[(int)options.Preset] + "_HINT");
-        if (defense) _rules.Text = Tr("LOBBY_COOP") + "  " + (options.Preset == MatchPreset.Classic ? "" : _rules.Text);
+
+        if (defense)
+            _rules.Text = Tr("LOBBY_COOP") + "  " + (options.Preset == MatchPreset.Classic ? "" : _rules.Text);
+
         _sandbox.Visible = options.Preset == MatchPreset.Sandbox;
         _gold.Value = options.SandboxGold;
         _cap.Value = options.ExtraCap;
         _free.ButtonPressed = options.FreeUpkeep;
+
         // A successful vote can replace the seed while the host is typing. Do not restore the old seed on blur.
         if (!_seed.HasFocus() || _shownSeed != _session.MapSeed)
         {
@@ -354,11 +401,16 @@ public partial class Lobby : Control
         row.Team.Disabled = empty || defense || royale || !(_session.IsHost || i == own);
         row.Position.Selected = empty || options.HideStarts ? -1 : slot.Position;
         row.Position.Disabled = empty || options.HideStarts || !_session.IsHost;
-        for (int j = 0; j < NetSession.MaxSlots; j++) row.Position.SetItemDisabled(j, j >= occupied);
+
+        for (int j = 0; j < NetSession.MaxSlots; j++)
+            row.Position.SetItemDisabled(j, j >= occupied);
+
         row.Color.Selected = empty ? -1 : slot.Color;
         row.Color.Disabled = empty || !(_session.IsHost || i == own);
+
         for (int j = 0; j < ColorsByName.Length; j++)
             row.Color.SetItemDisabled(j, slots.Any(s => s.Kind != NetSlotKind.Empty && s.Color == j && s != slot));
+
         row.State.Text = empty ? "" : Tr(slot.Ready ? "LOBBY_READY" : "LOBBY_WAIT");
         row.State.Modulate = slot.Ready ? UiPalette.Friendly : UiPalette.TextMuted;
     }

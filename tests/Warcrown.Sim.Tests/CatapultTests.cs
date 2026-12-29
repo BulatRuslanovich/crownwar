@@ -33,6 +33,7 @@ public class CatapultTests
     {
         var sim = CreateSim();
         BuildCatapult(sim);
+
         // The catapult (centre 7,4) reaches 5 tiles past its walls: a pack of three at x≈11.
         var pack = new[]
         {
@@ -65,6 +66,7 @@ public class CatapultTests
         Assert.That(catapult.Cost, Is.EqualTo(300));
         Assert.That(catapult.MaxTier, Is.EqualTo(3), "two upgrades");
         Assert.That(tower.Attack!.Range, Is.GreaterThan(7f), "archer towers reach further than before (7)");
+
         for (BuildingType? c = catapult, t = tower; c != null && t != null; c = c.NextTier, t = t.NextTier)
         {
             Assert.That(c.Attack!.IsSplash, Is.True);
@@ -72,6 +74,7 @@ public class CatapultTests
             Assert.That(c.Attack.Damage, Is.LessThan(t.Attack.Damage), $"level {c.Tier}: weaker hits");
             Assert.That(c.Attack.Range, Is.LessThan(t.Attack.Range), $"level {c.Tier}: shorter reach");
         }
+
         Assert.That(catapult.NextTier!.NextTier!.Attack!.SplashRadius, Is.GreaterThan(catapult.Attack!.SplashRadius));
     }
 }

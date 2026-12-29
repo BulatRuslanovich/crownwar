@@ -8,13 +8,16 @@ namespace Warcrown.Net;
 public sealed partial class NetMatchDriver
 {
     private double _frameMs = 1000.0 / 60;
+
     /// <summary>The input delay is raised at once when the link gets worse, but lowered only after this many good checks in a row.</summary>
     private const int LowerAfterChecks = 5;
+
     /// <summary>A delay raised because the match stalled is kept at least this many checks (seconds) per extra tick.</summary>
     private const int StallFloorChecks = 60;
     private double _sinceLinkCheck;
     private int _goodChecks;
     private int _stallsSinceCheck;
+
     /// <summary>Client: the input delay the stalls have shown to be needed, whatever the measured round trip says.</summary>
     private int _stallFloor = LockstepPeer.MinInputDelay;
     private int _checksSinceStall;
@@ -36,6 +39,7 @@ public sealed partial class NetMatchDriver
         // Limit this to one increase per check: a single hitch can starve several ticks.
         if (++_stallsSinceCheck != 1 || _host != null || (IsRejoin && !_caughtUpReported))
             return;
+
         _peer.InputDelay++;
         _stallFloor = _peer.InputDelay;
         _checksSinceStall = _goodChecks = 0;
@@ -51,10 +55,13 @@ public sealed partial class NetMatchDriver
     {
         int stalls = _stallsSinceCheck;
         _stallsSinceCheck = 0;
+
         if (LogChecksums)
             Godot.GD.Print($"[net] link: ping {PingMilliseconds:0} ±{JitterMilliseconds:0} ms, input delay {_peer.InputDelay}, stalls {stalls}");
+
         var links = (_host == null ? new[] { 1 } : _session.MatchPeers)
             .Select(id => _session.LinkTo(id)).OfType<(double RoundTrip, double Variance)>().ToList();
+
         if (links.Count > 0)
         {
             var worst = links.MaxBy(l => l.RoundTrip + 4 * l.Variance);
@@ -63,6 +70,7 @@ public sealed partial class NetMatchDriver
         }
         else
             PingMilliseconds = JitterMilliseconds = -1;
+
         if ((IsRejoin && !_caughtUpReported) || IsPausedByPlayer)
             return;
 
@@ -72,6 +80,7 @@ public sealed partial class NetMatchDriver
             _peer.InputDelay = links.Count == 0 ? 1 : 2;
             return;
         }
+
         if (stalls == 0 && ++_checksSinceStall >= StallFloorChecks && _stallFloor > LockstepPeer.MinInputDelay)
         {
             _stallFloor--;
@@ -79,6 +88,7 @@ public sealed partial class NetMatchDriver
         }
 
         int wanted = Math.Max(_stallFloor, LockstepPeer.TargetDelay(PingMilliseconds, JitterMilliseconds, _frameMs));
+
         if (wanted >= _peer.InputDelay)
         {
             _peer.InputDelay = wanted;

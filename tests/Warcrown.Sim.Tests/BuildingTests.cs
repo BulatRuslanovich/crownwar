@@ -75,6 +75,7 @@ public class BuildingPlacementTests
         Assert.That(tower.IsComplete, Is.False);
         Assert.That(tower.Health, Is.LessThan(tower.MaxHealth / 5), "a site starts nearly defenceless");
         Assert.That(sim.Map.IsWalkable(new Cell(10, 0)), Is.False, "buildings are solid");
+
         // 100 - 60 cost + the first tick's share of 10 g/s income (rounds down to 0).
         Assert.That(sim.GetFaction(0)!.Treasury.Gold, Is.EqualTo(40));
         Assert.That(sim.TakeEvents().OfType<BuildingPlaced>().Single().BuildingId, Is.EqualTo(tower.Id));
@@ -84,11 +85,14 @@ public class BuildingPlacementTests
     public void RejectedBuildKeepsGold()
     {
         var sim = CreateSim();
+
         // With no troops left at all there is nobody to send, so a far-off building is turned down.
         foreach (var unit in sim.Units.ToList())
             Warcrown.Sim.Combat.CombatSystem.ApplyDamage(unit, unit.MaxHealth, ranged: false, attackerFactionId: 1);
+
         sim.Step();
         sim.TakeEvents();
+
         int gold = sim.GetFaction(0)!.Treasury.Gold;
         sim.Issue(new BuildCommand(0, "barracks", new Cell(17, 8)));
         sim.Step();
@@ -119,6 +123,7 @@ public class BuildingPlacementTests
 
         for (int i = 0; i < (TestMaps.Tower.BuildTime + 0.2f) * Simulation.TicksPerSecond; i++)
             sim.Step();
+
         sim.Buildings.First(b => b.Type.Id == "tower").Health = 0;
         sim.Step();
         Assert.That(sim.CountBuildings(0, "tower"), Is.EqualTo(1));
@@ -157,8 +162,10 @@ public class BuildingPlacementTests
         sim.Issue(new BuildCommand(0, "barracks", new Cell(17, 8)));
         sim.Step();
         Assert.That(sim.BuildCost(barracks, 0), Is.EqualTo(270));
+
         for (int i = 0; i < 20 * Simulation.TicksPerSecond && sim.CountBuildings(0, "barracks") < 2; i++)
             sim.Step();
+
         Assert.That(sim.Buildings.Where(b => b.Type.Id == "barracks").Select(b => b.Invested), Is.EquivalentTo(new[] { 150, 200 }));
     }
 
@@ -206,6 +213,7 @@ public class BuildingPlacementTests
             sim.Step();
             Assert.That(sim.Map.IsWalkable(Cell.FromPosition(unit.Position)), Is.True, $"tick {sim.Tick}: inside a building");
         }
+
         Assert.That(Vector2.Distance(unit.Position, new Vector2(17.5f, 2.5f)), Is.LessThan(0.01f));
     }
 
@@ -227,8 +235,10 @@ public class BuildingPlacementTests
         sim.Step();
 
         Assert.That(sim.Buildings.Count(b => b.Type.Id == "barracks"), Is.EqualTo(1));
+
         foreach (var cell in Building.FootprintOf(new Cell(3, 2), 2))
             Assert.That(sim.Map.GetTerrain(cell), Is.EqualTo(Terrain.Grass), $"{cell}: felled for the site");
+
         Assert.That(sim.Map.GetTerrain(new Cell(5, 2)), Is.EqualTo(Terrain.Forest), "the woods around it stand");
         Assert.That(sim.Map.GetTerrain(new Cell(3, 1)), Is.EqualTo(Terrain.Forest));
     }
@@ -239,6 +249,7 @@ public class BuildingPlacementTests
         var sim = TestMaps.Sandbox(Woods, "gold 4 2");
         foreach (var cell in Building.FootprintOf(new Cell(4, 2), GoldDeposit.Size))
             Assert.That(sim.Map.GetTerrain(cell), Is.EqualTo(Terrain.Grass), $"{cell}: no trees on the ore");
+
         Assert.That(sim.Map.GetTerrain(new Cell(3, 2)), Is.EqualTo(Terrain.Forest));
     }
 }
@@ -277,6 +288,7 @@ public class ConstructionAndEconomyTests
         var sim = CreateSim();
         sim.Issue(new BuildCommand(0, "mine", new Cell(8, 1)));
         sim.Step();
+
         var mine = sim.Buildings.Single(b => b.Type.IsMine);
         Assert.That(sim.GetFaction(0)!.IncomePerSecond, Is.EqualTo(10), "a site earns nothing");
         Assert.That(sim.Deposits[0].MineId, Is.EqualTo(mine.Id));
@@ -295,6 +307,7 @@ public class ConstructionAndEconomyTests
         var sim = CreateSim();
         sim.Issue(new BuildCommand(0, "mine", new Cell(8, 1)));
         sim.Step();
+
         var mine = sim.Buildings.Single(b => b.Type.IsMine);
         Combat.CombatSystem.ApplyDamage(mine, 5, ranged: false, attackerFactionId: 1);
 
@@ -309,6 +322,7 @@ public class ConstructionAndEconomyTests
         var sim = CreateSim();
         sim.Issue(new BuildCommand(0, "mine", new Cell(8, 1)));
         RunTicks(sim, Ticks(TestMaps.Mine.BuildTime) + 1);
+
         var mine = sim.Buildings.Single(b => b.Type.IsMine);
 
         Combat.CombatSystem.ApplyDamage(mine, 1000, ranged: false, attackerFactionId: 1);
@@ -318,6 +332,7 @@ public class ConstructionAndEconomyTests
         Assert.That(sim.GetFaction(0)!.IncomePerSecond, Is.EqualTo(10));
         Assert.That(sim.Deposits[0].MineId, Is.Zero);
         Assert.That(sim.Map.IsWalkable(new Cell(8, 1)), Is.True, "the footprint is free again");
+
         var destroyed = sim.TakeEvents().OfType<BuildingDestroyed>().Single();
         Assert.That((destroyed.BuildingId, destroyed.KillerFactionId), Is.EqualTo((mine.Id, 1)));
         Assert.That(sim.CanBuild(0, "mine", new Cell(8, 1)), Is.EqualTo(BuildError.None), "the deposit can be mined again");
@@ -330,6 +345,7 @@ public class ConstructionAndEconomyTests
         sim.GetFaction(0)!.Treasury.Add(200);
         sim.Issue(new BuildCommand(0, "barracks", new Cell(10, 5)));
         sim.Step();
+
         var barracks = sim.Buildings.Single(b => b.Type.Id == "barracks");
         Assert.That(sim.CanRecruit(0, barracks.Id, "infantry"), Is.EqualTo(RecruitError.NotComplete));
 
@@ -372,8 +388,10 @@ public class RecruitmentTests
     public void CannotRecruitWithoutGold()
     {
         var sim = CreateSim();
+
         for (int i = 0; i < 3; i++)
             sim.Issue(new RecruitCommand(0, Capital(sim, 0), "infantry"));
+
         sim.Step();
 
         Assert.That(sim.GetBuilding(Capital(sim, 0))!.Queue, Has.Count.EqualTo(2));
@@ -409,18 +427,23 @@ public class RecruitmentTests
     {
         var sim = CreateSim();
         sim.GetFaction(0)!.Treasury.Add(1000);
+
         // Raise the cap well above the old queue limit of five.
         sim.SpawnUnit("dummy", 0, new Vector2(8.5f, 4.5f));
         sim.Issue(new BuildCommand(0, "barracks", new Cell(8, 6)));
+
         for (int i = 0; i < 3 * Simulation.TicksPerSecond; i++)
             sim.Step();
+
         sim.TakeEvents();
 
         var faction = sim.GetFaction(0)!;
         int room = faction.ArmyCap - faction.Population;
         Assume.That(room, Is.GreaterThan(5));
+
         for (int i = 0; i < room + 1; i++)
             sim.Issue(new RecruitCommand(0, Capital(sim, 0), "infantry"));
+
         sim.Step();
 
         Assert.That(sim.GetBuilding(Capital(sim, 0))!.Queue, Has.Count.EqualTo(room));
@@ -436,6 +459,7 @@ public class TreasuryTests
     public void IncomeAccruesExactlyPerSecond(int perSecond, int seconds, int expected)
     {
         var treasury = new Economy.Treasury(0);
+
         for (int i = 0; i < seconds * Simulation.TicksPerSecond; i++)
             treasury.AccrueTick(perSecond, Simulation.TicksPerSecond);
 

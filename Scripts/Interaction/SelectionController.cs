@@ -24,6 +24,7 @@ public partial class SelectionController : Node2D
 {
     /// <summary>How close (in tiles) a click must be to a unit's feet to pick it.</summary>
     private const float PickRadius = 0.6f;
+
     /// <summary>Screen pixels the mouse must travel before a click becomes a box selection.</summary>
     private const float DragThreshold = 5f;
     private const float MarkerDuration = 0.45f;
@@ -57,6 +58,7 @@ public partial class SelectionController : Node2D
     private void UpdateCursor()
     {
         bool attack = false;
+
         if (_match.Selection.Count > 0)
         {
             var world = GetGlobalMousePosition();
@@ -64,8 +66,10 @@ public partial class SelectionController : Node2D
                      || PickUnit(world, EnemyUnits()) != null
                      || PickBuilding(world) is { } building && _match.Sim.AreEnemies(_match.LocalFactionId, building.FactionId) && !_match.IsHidden(building);
         }
+
         if (attack == _attackCursor)
             return;
+
         _attackCursor = attack;
         Input.SetDefaultCursorShape(attack ? UI.Cursors.Attack : Input.CursorShape.Arrow);
     }
@@ -112,6 +116,7 @@ public partial class SelectionController : Node2D
 
     /// <summary>The units bound to each digit key (0–9). Client-side, like the selection itself.</summary>
     private readonly HashSet<int>[] _groups = Enumerable.Range(0, 10).Select(_ => new HashSet<int>()).ToArray();
+
     /// <summary>The last group recalled and when: pressing its key again soon after moves the camera to it.</summary>
     private (int Group, ulong AtMs) _lastRecall = (-1, 0);
     private const ulong DoubleTapMs = 400;
@@ -123,6 +128,7 @@ public partial class SelectionController : Node2D
     private void OnGroupKey(int group, bool bind, bool add)
     {
         var members = _groups[group];
+
         if (bind || add)
         {
             if (bind)
@@ -130,18 +136,23 @@ public partial class SelectionController : Node2D
             members.UnionWith(_match.Selection.Ids);
             return;
         }
+
         members.RemoveWhere(id => _match.Sim.GetUnit(id) is not { IsAlive: true } unit || !unit.ControlledBy(_match.LocalFactionId));
+
         if (members.Count == 0)
             return;
+
         ulong now = Time.GetTicksMsec();
         bool again = _lastRecall.Group == group && now - _lastRecall.AtMs < DoubleTapMs;
         _lastRecall = (group, now);
         _match.Selection.Select(members, additive: false);
+
         if (again)
         {
             var sum = System.Numerics.Vector2.Zero;
             foreach (int id in members)
                 sum += _match.Sim.GetUnit(id)!.Position;
+
             _match.Camera.CenterOn(SimConvert.ToWorld(sum / members.Count));
         }
     }
@@ -149,6 +160,7 @@ public partial class SelectionController : Node2D
     private void OnLeftButton(InputEventMouseButton e)
     {
         bool additive = e.ShiftPressed;
+
         if (e.Pressed)
         {
             if (e.DoubleClick)
@@ -157,31 +169,38 @@ public partial class SelectionController : Node2D
                 _leftDown = false;
                 return;
             }
+
             _leftDown = true;
             _boxActive = false;
             _pressScreen = e.Position;
             _pressWorld = GetGlobalMousePosition();
+
             return;
         }
 
         if (!_leftDown)
             return; // release of a double click, already handled
+
         _leftDown = false;
 
         if (_boxActive)
         {
             _boxActive = false;
             QueueRedraw();
+
             var box = new Rect2(_pressWorld, Vector2.Zero).Expand(GetGlobalMousePosition());
             _match.Selection.Select(OwnUnits().Where(u => box.HasPoint(SimConvert.ToWorld(u.Position))
                 || box.HasPoint(SimConvert.ToWorld(u.Position) - new Vector2(0, ArtLayout.FlightAltitude(u.Type.Id)))).Select(u => u.Id), additive);
+
             return;
         }
 
         var unit = PickUnit(GetGlobalMousePosition());
+
         if (unit == null)
         {
             var building = PickBuilding(GetGlobalMousePosition());
+
             if (building != null)
                 _match.Selection.SelectBuilding(building.Id);
             else if (!additive)
@@ -202,6 +221,7 @@ public partial class SelectionController : Node2D
         var clicked = PickUnit(GetGlobalMousePosition());
         if (clicked == null)
             return;
+
         var visible = _match.Camera.VisibleRect;
         _match.Selection.Select(OwnUnits()
             .Where(u => u.Type.Id == clicked.Type.Id && visible.HasPoint(SimConvert.ToWorld(u.Position)))
@@ -218,13 +238,16 @@ public partial class SelectionController : Node2D
         int player = _match.LocalFactionId;
         int[] ids = _match.Selection.Ids.ToArray();
         Entity? enemy = null;
+
         if (!advance)
         {
             enemy = PickUnit(world, EnemyUnits());
+
             if (enemy == null && PickBuilding(world) is { } building && _match.Sim.AreEnemies(player, building.FactionId)
                 && !_match.IsHidden(building))
                 enemy = building;
         }
+
         if (enemy != null)
         {
             _match.Issue(new AttackCommand(player, ids, enemy.Id));
@@ -240,6 +263,7 @@ public partial class SelectionController : Node2D
             _markerPosition = world;
             _markerColor = advance ? AttackMarkerColor : MarkerColor;
         }
+
         _markerTimeLeft = MarkerDuration;
     }
 
@@ -257,13 +281,16 @@ public partial class SelectionController : Node2D
     {
         RefreshOrder();
         UpdateCursor();
+
         if (_match.SelectedRallyBuilding() != null)
             QueueRedraw(); // the rally flag follows the selection
+
         // The box is anchored in the world, so it must follow the camera even without mouse motion.
         if (_boxActive)
             QueueRedraw();
         if (_markerTimeLeft <= 0f)
             return;
+
         _markerTimeLeft -= (float)delta;
         QueueRedraw();
     }
@@ -271,6 +298,7 @@ public partial class SelectionController : Node2D
     public override void _Draw()
     {
         DrawOrder();
+
         // The selected castle's or barracks' rally point: a dashed line from the door and a small flag.
         if (_match.SelectedRallyBuilding() is { RallyPoint: { } rally } producer)
         {
@@ -286,6 +314,7 @@ public partial class SelectionController : Node2D
         {
             var box = new Rect2(_pressWorld, Vector2.Zero).Expand(GetGlobalMousePosition());
             DrawRect(box, BoxFill);
+
             // Width 1 / zoom keeps the outline one screen pixel thick at every zoom level.
             DrawRect(box, BoxOutline, filled: false, width: 1f / _match.Camera.ZoomLevel);
         }
@@ -312,6 +341,7 @@ public partial class SelectionController : Node2D
     private Building? PickBuilding(Vector2 worldPoint)
     {
         var p = SimConvert.ToSim(worldPoint);
+
         foreach (var building in _match.Sim.Buildings)
         {
             float half = building.Type.Size / 2f;
@@ -319,6 +349,7 @@ public partial class SelectionController : Node2D
             if (MathF.Abs(p.X - c.X) <= half && p.Y <= c.Y + half && p.Y >= c.Y - half - building.Type.Size * 0.8f)
                 return building;
         }
+
         return null;
     }
 
@@ -329,6 +360,7 @@ public partial class SelectionController : Node2D
         var point = SimConvert.ToSim(worldPoint);
         Unit? best = null;
         float bestDistSq = PickRadius * PickRadius;
+
         foreach (var unit in candidates)
         {
             // Units are drawn upwards from their feet, so aim slightly above the position too (a flyer: up where it flies).
@@ -336,12 +368,14 @@ public partial class SelectionController : Node2D
             float distSq = MathF.Min(
                 System.Numerics.Vector2.DistanceSquared(body, point),
                 System.Numerics.Vector2.DistanceSquared(body - new System.Numerics.Vector2(0f, 0.4f), point));
+
             if (distSq <= bestDistSq)
             {
                 bestDistSq = distSq;
                 best = unit;
             }
         }
+
         return best;
     }
 }

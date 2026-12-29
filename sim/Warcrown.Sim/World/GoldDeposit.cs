@@ -22,6 +22,7 @@ public sealed class GoldDeposit
             throw new ArgumentOutOfRangeException(nameof(yield), "Deposit yield must be positive.");
         if (capacity < 0 || regenTicks < 0)
             throw new ArgumentOutOfRangeException(nameof(capacity), "Capacity and regeneration time cannot be negative.");
+
         Id = id;
         Anchor = anchor;
         Yield = yield;
@@ -61,20 +62,26 @@ public sealed class GoldDeposit
     {
         if (IsEndless || IsExhausted)
             return false;
+
         _mineRemainder += Yield;
         Reserve -= _mineRemainder / ticksPerSecond;
         _mineRemainder %= ticksPerSecond;
+
         if (Reserve > 0)
             return false;
+
         Reserve = 0;
         _mineRemainder = 0;
         RegenTicksLeft = Math.Max(1, RegenTicks);
+
         return true;
     }
 
     internal int RaidValue(int percent, int cap)
     {
-        if (IsEndless || IsExhausted) return 0;
+        if (IsEndless || IsExhausted)
+            return 0;
+
         int share = (int)((long)Reserve * percent / 100);
         return cap > 0 ? Math.Min(share, cap) : share;
     }
@@ -83,14 +90,18 @@ public sealed class GoldDeposit
     internal int Plunder(int percent, int cap = 0)
     {
         int taken = RaidValue(percent, cap);
-        if (taken == 0) return 0;
+        if (taken == 0)
+            return 0;
+
         Reserve -= taken;
+
         if (Reserve <= 0)
         {
             Reserve = 0;
             _mineRemainder = 0;
             RegenTicksLeft = Math.Max(1, RegenTicks);
         }
+
         return taken;
     }
 
@@ -99,10 +110,14 @@ public sealed class GoldDeposit
     {
         if (!IsExhausted)
             return false;
+
         RegenTicksLeft--;
+
         if (RegenTicksLeft > 0)
             return false;
+
         Reserve = Capacity;
+
         return true;
     }
 

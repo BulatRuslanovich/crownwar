@@ -23,12 +23,16 @@ public static class Names
             return TranslationServer.Translate(faction == defense.HordeFactionId ? "DEFENSE_HORDE" : "DEFENSE_GARRISON");
         if (faction >= slots.Count)
             return Faction(faction);
+
         var slot = slots[faction];
+
         if (slot.Kind == SlotKind.Bot)
         {
             return TranslationServer.Translate(Difficulties.SlotKey(slot.Difficulty));
         }
+
         string name = slot.Name.Length > 0 ? slot.Name : GameSettings.Instance?.PlayerName ?? "";
+
         return faction == match.LocalFactionId ? $"{name} {TranslationServer.Translate("NET_YOU")}".Trim() : name;
     }
 

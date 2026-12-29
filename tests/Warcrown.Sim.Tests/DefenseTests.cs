@@ -22,6 +22,7 @@ public class DefenseTests
         defense["waveIntervalSeconds"] = 10;
         defense["warningSeconds"] = 4;
         tune?.Invoke(defense);
+
         return GameRules.Parse(json.ToJsonString());
     }
 
@@ -31,11 +32,13 @@ public class DefenseTests
     private static List<SimEvent> Run(Simulation sim, float seconds)
     {
         var events = new List<SimEvent>();
+
         for (int i = 0; i < seconds * Simulation.TicksPerSecond && !sim.IsOver; i++)
         {
             sim.Step();
             events.AddRange(sim.TakeEvents());
         }
+
         return events;
     }
 
@@ -80,8 +83,10 @@ public class DefenseTests
 
         var started = Run(sim, 4f).OfType<WaveStarted>().Single();
         Assert.That(started.Wave, Is.EqualTo(1));
+
         var horde = Horde(sim).ToList();
         Assert.That(horde, Has.Count.EqualTo(started.Units).And.Count.GreaterThan(0));
+
         var middle = new Vector2(32f, 32f);
         Assert.That(horde.All(u => Vector2.Distance(u.Position, middle) > 20f), Is.True, "they come in from the edge");
         Assert.That(horde.All(u => u.Order == UnitOrder.AttackMove), Is.True, "and advance, fighting what they meet");
@@ -120,17 +125,21 @@ public class DefenseTests
     {
         var sim = Defense();
         Run(sim, 10.2f);
+
         int[] gold = Enumerable.Range(0, Players).Select(f => sim.GetFaction(f)!.Treasury.Gold).ToArray();
 
         foreach (var unit in Horde(sim).ToList())
             CombatSystem.ApplyDamage(unit, unit.MaxHealth, ranged: false, attackerFactionId: 0);
+
         var cleared = Run(sim, 0.1f).OfType<WaveCleared>().Single();
 
         var rules = sim.Rules.Defense;
         Assert.That(cleared.Wave, Is.EqualTo(1));
         Assert.That(cleared.Reward, Is.EqualTo(rules.RewardBase + rules.RewardPerWave));
+
         for (int f = 0; f < Players; f++)
             Assert.That(sim.GetFaction(f)!.Treasury.Gold, Is.GreaterThanOrEqualTo(gold[f] + cleared.Reward - 1), $"player {f} paid");
+
         Assert.That(sim.Defense!.WavesCleared, Is.EqualTo(1));
     }
 
@@ -141,6 +150,7 @@ public class DefenseTests
         var citadel = sim.GetBuilding(sim.Defense!.CitadelId)!;
 
         CombatSystem.ApplyDamage(citadel, citadel.MaxHealth, ranged: false, attackerFactionId: sim.Defense.HordeFactionId);
+
         var ended = Run(sim, 0.1f).OfType<MatchEnded>().Single();
 
         Assert.That(sim.IsOver, Is.True);
@@ -165,6 +175,7 @@ public class DefenseTests
         // A new outpost next to the troops, at the mode's price; the other player, who has one, may not build a second.
         var rules = sim.Rules.Defense;
         faction.Treasury.Add(rules.OutpostCost);
+
         int gold = faction.Treasury.Gold;
         var near = sim.Units.First(u => u.FactionId == 0).Position;
         var anchor = Enumerable.Range(-5, 11).SelectMany(dy => Enumerable.Range(-5, 11).Select(dx => new Cell((int)near.X + dx, (int)near.Y + dy)))
@@ -173,6 +184,7 @@ public class DefenseTests
 
         sim.Issue(new BuildCommand(0, sim.Rules.Capital.Id, anchor));
         Run(sim, 0.1f);
+
         var rebuilt = sim.GetBuilding(faction.CapitalId)!;
         Assert.That(rebuilt.Anchor, Is.EqualTo(anchor));
         Assert.That(rebuilt.IsComplete, Is.False, "an outpost takes time to build");
@@ -205,11 +217,13 @@ public class DefenseTests
         var sim = Defense(QuickRules(d => d["firstWaveSeconds"] = 600));
         var faction = sim.GetFaction(0)!;
         var bot = new AI.BotBrain(sim, 0, AI.BotDifficulty.Normal, 1);
+
         for (int i = 0; i < Simulation.TicksPerSecond * 3; i++)
         {
             sim.Step();
             bot.Update();
         }
+
         var outpost = sim.GetBuilding(faction.CapitalId)!;
         CombatSystem.ApplyDamage(outpost, outpost.MaxHealth, ranged: false, attackerFactionId: sim.Defense!.HordeFactionId);
         faction.Treasury.Add(sim.Rules.Defense.OutpostCost);
@@ -247,22 +261,27 @@ public class DefenseTests
         }));
         var boss = sim.Rules.Defense.BossUnit;
         bool seen = false;
+
         for (int i = 0; i < 52 * Simulation.TicksPerSecond && !sim.IsOver && !seen; i++)
         {
             sim.Step();
+
             foreach (var e in sim.TakeEvents().OfType<WaveStarted>())
             {
                 bool has = Horde(sim).Any(u => u.Type.Id == boss);
+
                 if (e.Wave < 10)
                     Assert.That(has, Is.False, $"wave {e.Wave} has no warlord");
                 else
                     seen = has;
             }
+
             // Keep the field clear so the waves can be told apart.
             if (sim.Tick % Simulation.TicksPerSecond == 0)
                 foreach (var unit in Horde(sim).Where(u => u.Type.Id != boss).ToList())
                     CombatSystem.ApplyDamage(unit, unit.MaxHealth, ranged: false, attackerFactionId: 0);
         }
+
         Assert.That(seen, Is.True, "the tenth wave is led by a warlord");
     }
 
@@ -294,11 +313,13 @@ public class DefenseTests
     {
         var a = Defense(seed: 4);
         var b = Defense(seed: 4);
+
         for (int i = 0; i < 40 * Simulation.TicksPerSecond; i++)
         {
             a.Step();
             b.Step();
         }
+
         Assert.That(b.ComputeChecksum(), Is.EqualTo(a.ComputeChecksum()));
         Assert.That(a.Defense!.WavesLaunched, Is.EqualTo(4));
     }

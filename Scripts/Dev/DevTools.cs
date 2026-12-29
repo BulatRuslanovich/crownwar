@@ -31,6 +31,7 @@ public static class DevTools
     {
         if (!Has(args, "--demo-defense") && Arg(args, "--demo-defense") is null)
             return MatchConfig.Default with { Seed = Seed(args) };
+
         int sides = Arg(args, "--demo-defense") is { } n ? int.Parse(n, CultureInfo.InvariantCulture) : 1;
         return MatchConfig.Single(sides - 1, Sim.AI.BotDifficulty.Normal, Seed(args)) with { Mode = MatchMode.Defense };
     }
@@ -54,26 +55,33 @@ public static class DevTools
             DemoUpgrade(match);
         if (Arg(args, "--demo-gold") is { } gold)
             match.Sim.GetFaction(match.LocalFactionId)!.Treasury.Add(int.Parse(gold, CultureInfo.InvariantCulture));
+
         int siege = int.TryParse(Arg(args, "--demo-siege"), out int guns) ? Math.Clamp(guns, 1, 4)
             : Has(args, "--demo-siege") ? 4 : 0;
+
         if (Arg(args, "--demo-kingdom") is { } stage)
             DemoKingdom(match, int.Parse(stage, CultureInfo.InvariantCulture));
         else if (siege > 0)
             DemoKingdom(match, siege < 4 ? 3 : 2);
+
         if (args.Contains("--demo-night") || args.Contains("--demo-sunset"))
         {
             var sim = match.Sim;
             int until = (int)((sim.Rules.DaySeconds + (args.Contains("--demo-night") ? 8f : -7f)) * Simulation.TicksPerSecond);
+
             while (!sim.IsOver && sim.Tick < until)
                 sim.Step();
+
             sim.TakeEvents();
         }
+
         if (Arg(args, "--demo-doctrine") is { } doctrine)
         {
             match.Sim.Issue(new ChooseDoctrineCommand(match.LocalFactionId, doctrine));
             match.Sim.Step();
             match.Sim.TakeEvents();
         }
+
         if (args.Contains("--demo-build"))
             DemoBuild(match);
         if (siege > 0)
@@ -82,45 +90,57 @@ public static class DevTools
             DemoFarBuild(match);
         if (Arg(args, "--demo-recruit") is { } recruit)
             DemoRecruit(match, int.Parse(recruit, CultureInfo.InvariantCulture));
+
         if (Arg(args, "--demo-camera") is { } camera)
         {
             var xy = camera.Split(',');
             match.Camera.CenterOn(SimConvert.ToWorld(new SimVector2(float.Parse(xy[0], CultureInfo.InvariantCulture), float.Parse(xy[1], CultureInfo.InvariantCulture))));
         }
+
         if (Arg(args, "--demo-move") is { } move)
             DemoMove(match, move);
+
         if (Arg(args, "--demo-army") is { } army)
             DemoArmy(match, int.Parse(army, CultureInfo.InvariantCulture));
         else if (Arg(args, "--demo-march") is { } march)
             DemoArmy(match, int.Parse(march, CultureInfo.InvariantCulture), marchOnly: true);
+
         if (args.Contains("--demo-lineup") && match.Sim.GetFaction(match.LocalFactionId) is { } player
             && match.Sim.GetBuilding(player.CapitalId) is { } castle)
         {
             string[] kinds = { "infantry", "archer", "heavy", "cavalry", "crossbowman", "monk", "ram", "trebuchet",
                 "spearman", "standard", "engineer", "guard", "caravan" };
+
             for (int i = 0; i < kinds.Length; i++)
             {
                 var at = castle.Position + new SimVector2((i - (kinds.Length - 1) / 2f) * 1.4f, 5.5f);
                 var map = match.Sim.Map;
                 var cell = Cell.FromPosition(at);
+
                 if (!map.IsWalkable(cell))
                 {
                     if (map.FindNearestInComponent(cell, TileGrid.AnyComponent, 8) is not { } nearby)
                         continue;
+
                     at = nearby.Center;
                 }
+
                 match.Sim.SpawnUnit(kinds[i], player.Id, at);
             }
+
             match.Camera.CenterOn(SimConvert.ToWorld(castle.Position + SimVector2.UnitY * 2));
         }
+
         if (args.Contains("--demo-flyers"))
             DemoFlyers(match);
         if (args.Contains("--pause"))
             match.SetPaused(true);
+
         if (Arg(args, "--demo-end") is { } end)
         {
             // After a while of play (game time), so the end screen has a match to show.
             double delay = Arg(args, "--demo-end-delay") is { } d ? double.Parse(d, CultureInfo.InvariantCulture) : 0;
+
             void ShowResult() => match.GetNode<UI.EndScreen>("EndScreen")
                 .OnSimEvent(new MatchEnded(end == "victory" ? match.LocalTeam : -1));
 
@@ -133,6 +153,7 @@ public static class DevTools
                         ShowResult();
                 };
         }
+
         if (args.Contains("--debug-hud"))
             match.GetNode<Godot.CanvasLayer>("DebugHud").Visible = true;
         if (Arg(args, "--perf-log") is { } perf)
@@ -172,19 +193,24 @@ public static class DevTools
         var enemy = sim.Factions.FirstOrDefault(f => sim.AreEnemies(match.LocalFactionId, f.Id));
         if (target == null || enemy == null)
             return;
+
         var origin = Cell.FromPosition(target.Position - new SimVector2(6, 0));
         if (sim.Map.FindNearestInComponent(origin, TileGrid.AnyComponent, 8) is not { } site)
             return;
+
         var guns = Sim.Units.Formation.ComputeSlots(sim.Map, site.Center, count, 0.6f)
             .Select(p => sim.SpawnUnit("trebuchet", enemy.Id, p).Id).ToArray();
         match.Issue(new AttackCommand(enemy.Id, guns, target.Id));
+
         if (repair)
         {
             var worksite = Cell.FromPosition(target.Position + new SimVector2(0, 2));
+
             if (sim.Map.FindNearestInComponent(worksite, TileGrid.AnyComponent, 5) is { } crew)
                 foreach (var slot in Sim.Units.Formation.ComputeSlots(sim.Map, crew.Center, 4, 0.4f))
                     sim.SpawnUnit("engineer", match.LocalFactionId, slot);
         }
+
         match.Camera.CenterOn(SimConvert.ToWorld(count < 4 ? target.Position : (target.Position + site.Center) / 2));
     }
 
@@ -194,22 +220,27 @@ public static class DevTools
         var castle = PlayerCapital(match);
         int id = castle.FactionId;
         sim.GetFaction(id)!.Treasury.Add(3000);
+
         int count = stage switch { 2 => 2, 3 => 5, _ => 0 };
         var options = from y in Enumerable.Range(castle.Anchor.Y - 6, 12)
                       from x in Enumerable.Range(castle.Anchor.X - 6, 12)
                       let cell = new Cell(x, y)
                       orderby y, Math.Abs(x - castle.Anchor.X) descending
                       select cell;
+
         for (int n = 0; n < count; n++)
         {
             var site = options.FirstOrDefault(c => sim.CanBuild(id, "barracks", c) == BuildError.None);
             if (site == default)
                 break;
+
             sim.Issue(new BuildCommand(id, "barracks", site));
             sim.Step();
         }
+
         for (int t = 0; t < 25 * Simulation.TicksPerSecond; t++)
             sim.Step();
+
         sim.TakeEvents();
         Godot.GD.Print($"Kingdom preview, {sim.CountBuildings(id, "barracks")} barracks");
         match.Camera.CenterOn(SimConvert.ToWorld(castle.Position));
@@ -219,6 +250,7 @@ public static class DevTools
     {
         var capital = PlayerCapital(match);
         match.Selection.SelectBuilding(capital.Id);
+
         for (int i = 0; i < count; i++)
             match.Issue(new RecruitCommand(match.LocalFactionId, capital.Id, capital.Type.Recruits[0]));
     }
@@ -229,9 +261,11 @@ public static class DevTools
         var sim = match.Sim;
         var capital = PlayerCapital(match);
         var taken = new HashSet<Cell>();
+
         foreach (string type in new[] { "barracks", "tower", "watchtower", "catapult" })
         {
             int size = sim.Rules.GetBuildingType(type).Size;
+
             for (int r = 3; r < 8; r++)
             {
                 var anchor = Enumerable.Range(-r, 2 * r + 1)
@@ -240,7 +274,9 @@ public static class DevTools
                                          && !Building.FootprintOf(c, size).Any(taken.Contains));
                 if (anchor == default)
                     continue;
+
                 match.Issue(new BuildCommand(match.LocalFactionId, type, anchor));
+
                 // Keep a one-tile gap so the second building does not clip the first one's footprint.
                 for (int y = -1; y <= size; y++)
                     for (int x = -1; x <= size; x++)
@@ -255,6 +291,7 @@ public static class DevTools
     {
         var sim = match.Sim;
         var capital = PlayerCapital(match);
+
         for (int r = 11; r < 16; r++)
         {
             var anchor = Enumerable.Range(-r, 2 * r + 1)
@@ -264,8 +301,10 @@ public static class DevTools
                                      && sim.FindBuilder(match.LocalFactionId, "barracks", c) != null);
             if (anchor == default)
                 continue;
+
             match.Issue(new BuildCommand(match.LocalFactionId, "barracks", anchor));
             match.Camera.CenterOn(SimConvert.ToWorld(new SimVector2((anchor.X + capital.Anchor.X) / 2f, (anchor.Y + capital.Anchor.Y) / 2f)));
+
             return;
         }
     }
@@ -275,11 +314,13 @@ public static class DevTools
     {
         if (!Godot.GodotObject.IsInstanceValid(match) || !match.IsInsideTree())
             return;
+
         foreach (var building in match.Sim.Buildings)
         {
             if (match.Sim.CanUpgrade(match.LocalFactionId, building.Id) == UpgradeError.None)
                 match.Issue(new UpgradeCommand(match.LocalFactionId, building.Id));
         }
+
         match.GetTree().CreateTimer(0.5).Timeout += () => DemoUpgrade(match);
     }
 
@@ -288,17 +329,20 @@ public static class DevTools
     {
         var sim = match.Sim;
         var center = SimConvert.ToSim(match.Camera.Position); // where the camera is going, even before it has moved
+
         // A mixed army: twice as many infantry as anything else, and one of every other kind in turn.
         var types = sim.Rules.Units.All.Where(t => t.Id != "caravan").SelectMany(t => t.Id == "infantry" ? new[] { t.Id, t.Id } : new[] { t.Id }).ToArray();
         var west = sim.Map.FindNearestInComponent(Cell.FromPosition(center + new SimVector2(-8f, 0f)), TileGrid.AnyComponent, 12)!.Value.Center;
         var east = sim.Map.FindNearestInComponent(Cell.FromPosition(center + new SimVector2(8f, 0f)), TileGrid.AnyComponent, 12)!.Value.Center;
         var a = Sim.Units.Formation.ComputeSlots(sim.Map, west, perSide, 0.36f)
             .Select((p, i) => sim.SpawnUnit(types[i % types.Length], match.LocalFactionId, p).Id).ToList();
+
         if (marchOnly)
         {
             match.Issue(new MoveCommand(match.LocalFactionId, a, east));
             return;
         }
+
         int enemy = sim.Factions.First(f => f.Id != match.LocalFactionId).Id;
         var b = Sim.Units.Formation.ComputeSlots(sim.Map, east, perSide, 0.36f)
             .Select((p, i) => sim.SpawnUnit(types[i % types.Length], enemy, p).Id).ToList();

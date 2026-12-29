@@ -42,12 +42,15 @@ public class FortAndNightTests
         var fort = FortOf(sim);
         var soldiers = Enumerable.Range(0, 6).Select(i => sim.SpawnUnit("infantry", faction, from + new Vector2(0f, i * 0.7f))).ToList();
         sim.Issue(new AttackCommand(faction, soldiers.Select(u => u.Id).ToList(), fort.Id));
+
         var events = new List<SimEvent>();
+
         for (int i = 0; i < 60 * Simulation.TicksPerSecond && fort.FactionId != faction; i++)
         {
             sim.Step();
             events.AddRange(sim.TakeEvents());
         }
+
         return events;
     }
 
@@ -60,6 +63,7 @@ public class FortAndNightTests
         var fort = FortOf(sim);
 
         Assert.That(fort.FactionId, Is.EqualTo(Simulation.NeutralFactionId));
+
         var guard = sim.Units.Where(u => u.FactionId == Simulation.NeutralFactionId).ToList();
         Assert.That(guard, Has.Count.EqualTo(2));
         Assert.That(guard.All(u => fort.SurfaceDistance(u.Position) < 3f), "the guard stands by the gate");
@@ -106,6 +110,7 @@ public class FortAndNightTests
         var sim = CreateSim();
         var fort = FortOf(sim);
         Storm(sim, 0, new Vector2(10.5f, 5f));
+
         int health = fort.Health;
 
         CapitalOf(sim, 0).Health = 0;
@@ -125,6 +130,7 @@ public class FortAndNightTests
         var sim = CreateSim("unit infantry 0 6 10", "unit dummy 0 2 8"); // the dummy stays put: the beacon is built by it
         sim.Issue(new BuildCommand(0, "tower", new Cell(6, 12)));
         RunSeconds(sim, TestMaps.Tower.BuildTime + 0.2f);
+
         var tower = sim.Buildings.Single(b => b.Type.Id == "tower");
         var range = TestMaps.Tower.Attack!.Range;
 
@@ -152,6 +158,7 @@ public class FortAndNightTests
         sim.Issue(new BuildCommand(0, "tower", new Cell(6, 12)));
         sim.Issue(new BuildCommand(1, "watchtower", new Cell(9, 9)));
         RunSeconds(sim, 2.5f);
+
         var tower = sim.Buildings.Single(b => b.Type.Id == "tower");
 
         Assert.That(sim.IsLit(tower), Is.False);

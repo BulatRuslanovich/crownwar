@@ -35,6 +35,7 @@ public partial class SettingsPanel : Control
 
         foreach (float scale in GameSettings.UiScales)
             _uiScale.AddItem($"{scale * 100:0}%");
+
         _language.AddItem("SETTINGS_LANGUAGE_SYSTEM");
         _language.AddItem("English");
         _language.AddItem("Русский");
@@ -42,11 +43,13 @@ public partial class SettingsPanel : Control
         _volume.ValueChanged += _ => Changed();
         _music.ValueChanged += _ => Changed();
         _sounds.ValueChanged += _ => Changed();
+
         if (GameSettings.Instance is { } settings)
         {
             _fullscreen.Toggled += settings.SetFullscreen;
             settings.FullscreenChanged += _fullscreen.SetPressedNoSignal;
         }
+
         _uiScale.ItemSelected += _ => Changed();
         _edgePan.Toggled += _ => Changed();
         _shake.ValueChanged += _ => Changed();
@@ -82,6 +85,7 @@ public partial class SettingsPanel : Control
     {
         if (GameSettings.Instance is not { } s)
             return;
+
         _loading = true;
         _volume.Value = s.MasterVolume;
         _music.Value = s.MusicVolume;
@@ -98,6 +102,7 @@ public partial class SettingsPanel : Control
     {
         if (_loading || GameSettings.Instance is not { } s)
             return;
+
         s.MasterVolume = (float)_volume.Value;
         s.MusicVolume = (float)_music.Value;
         s.SoundVolume = (float)_sounds.Value;

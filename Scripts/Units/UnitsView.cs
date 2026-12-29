@@ -35,6 +35,7 @@ public partial class UnitsView : Node2D
         _match = match;
         _sounds = match.GetNode<Audio.MatchSounds>("Sounds");
         _dust = match.GetNode<World.EffectsView>("GroundEffects");
+
         var actors = GetParent();
         Air = new Node2D { Name = "AirUnits", YSortEnabled = true };
         actors.GetParent().AddChild(Air);
@@ -45,56 +46,72 @@ public partial class UnitsView : Node2D
     }
 
     private readonly List<UnitView> _visible = new();
+
     /// <summary>The visible unit views, including the margin for shadows.</summary>
     public IReadOnlyList<UnitView> Views => _visible;
 
     public override void _Process(double delta)
     {
         bool overview = !_match.IsShowcase && _match.Camera.ZoomLevel <= 0.25f;
+
         // Keep individual selection rings interleaved with their sprites while issuing orders.
         bool batch = overview && _match.Selection.Count == 0;
         if (batch)
             _batches ??= new OverviewBatches(this, GetNode<Buildings.BuildingsView>("../BuildingsView"));
+
         bool hadGroups = _groups.Count > 0;
         _groups.Clear();
         _density.Clear();
+
         bool distant = _match.Camera.ZoomLevel <= 0.5f;
         _hoofTime += (float)delta;
+
         bool stride = _hoofTime >= 0.2f;
         if (stride)
             _hoofTime %= 0.2f;
+
         var viewport = _match.Camera.VisibleRect;
+
         // Include a dragon's altitude, a promotion bounce and shadows at sunset.
         var bounds = viewport.Grow(160);
         int horses = 0;
         var gallop = System.Numerics.Vector2.Zero;
         float nearest = float.MaxValue;
         _visible.Clear();
+
         float alpha = _match.InterpolationAlpha;
+
         foreach (var unit in _match.Sim.Units)
         {
             var position = InterpolatedPosition(unit, alpha);
+
             if (!bounds.HasPoint(position) || _match.IsHidden(unit))
             {
                 if (_views.TryGetValue(unit.Id, out var hidden))
                     hidden.Cull();
                 continue;
             }
+
             if (!_views.TryGetValue(unit.Id, out var view))
             {
                 view = new UnitView { Name = $"Unit{unit.Id}" };
                 view.Initialize(unit, _match.UnitSheets, showOverlay: !_match.IsShowcase);
                 _views.Add(unit.Id, view);
                 (unit.Type.IsFlying ? Air : this).AddChild(view);
+
                 if (_started && _newcomers.Contains(unit.Id))
                     view.Pop(); // a recruit (the armies there from the start just stand)
             }
+
             bool grouped = batch && !unit.Type.IsFlying;
             view.Animate(position, (float)delta, grouped);
+
             if (grouped)
                 _batches!.Add(view);
+
             _visible.Add(view);
             view.Selected = _match.Selection.Contains(unit.Id);
+
             if (!distant)
             {
                 if (stride && unit.Type.Id == "cavalry" && unit.State == UnitState.Moving && viewport.HasPoint(view.Feet))
@@ -102,41 +119,52 @@ public partial class UnitsView : Node2D
                     var step = SimConvert.ToWorld(unit.Position - unit.PreviousPosition);
                     if (horses++ < 36 && step.LengthSquared() >= 0.01f)
                         _dust.HoofDust(view.Feet, step);
+
                     float distance = viewport.GetCenter().DistanceSquaredTo(view.Feet);
+
                     if (distance < nearest)
                     {
                         nearest = distance;
                         gallop = unit.Position;
                     }
                 }
+
                 var cell = (Vector2I)(view.Feet / 64f);
                 _density[cell] = _density.GetValueOrDefault(cell) + 1;
             }
+
             if (overview && viewport.HasPoint(view.Feet))
                 CountVisible(unit.FactionId, view.Feet);
         }
 
         if (horses > 0 && !_match.IsShowcase)
             _sounds.Gallop(gallop, horses);
+
         var light = Colors.White.Lerp(_match.LightBoost, 0.68f);
+
         foreach (var view in _visible)
         {
             bool compact = distant || _density.GetValueOrDefault((Vector2I)(view.Feet / 64f)) >= 3;
             view.UpdateAppearance(compact, light);
         }
+
         _batches?.Flush(light);
+
         if (overview || hadGroups)
             _markers.QueueRedraw();
 
         _newcomers.Clear();
+
         if (_lastCleanup != (_match.Sim.Tick, _match.Selection.Version))
             RemoveLostUnits();
 
         // The routes of selected marching units follow them every frame; once none marches, one more draw clears them.
         _started = true;
+
         bool routes = AnySelectedMarching();
         if (routes || _drewRoutes)
             QueueRedraw();
+
         _drewRoutes = routes;
     }
 
@@ -174,14 +202,18 @@ public partial class UnitsView : Node2D
     private void CountVisible(int faction, Vector2 position)
     {
         const float reach = 5 * SimConvert.TileSize;
+
         for (int i = 0; i < _groups.Count; i++)
         {
             var group = _groups[i];
             if (group.Faction != faction || group.Center.DistanceSquaredTo(position) > reach * reach)
                 continue;
+
             _groups[i] = (faction, group.Center.Lerp(position, 1f / (group.Count + 1)), group.Count + 1);
+
             return;
         }
+
         _groups.Add((faction, position, 1));
     }
 
@@ -195,15 +227,20 @@ public partial class UnitsView : Node2D
         {
             if (count < 2)
                 continue;
+
             var point = center - new Vector2(0, 76);
+
             for (int i = 0; i < _placed.Count; i++)
             {
                 if (point.DistanceSquaredTo(_placed[i]) >= 96 * 96)
                     continue;
+
                 point.Y -= 96;
                 i = -1;
             }
+
             _placed.Add(point);
+
             var team = _match.Lit(FactionColors.Get(faction));
             _markers.DrawLine(center, point, team, 5);
             _match.Disc.Draw(_markers, point, 46, new Color("20192b"));
@@ -216,6 +253,7 @@ public partial class UnitsView : Node2D
 
     private bool _drewRoutes;
     private (int Tick, int Selection) _lastCleanup = (-1, -1);
+
     /// <summary>The first frame is over: units appearing from now on are newcomers.</summary>
     private bool _started;
     private readonly HashSet<int> _newcomers = new();
@@ -234,6 +272,7 @@ public partial class UnitsView : Node2D
             if (_match.Sim.GetUnit(id) is { State: UnitState.Moving, Target: null })
                 return true;
         }
+
         return false;
     }
 
@@ -248,8 +287,10 @@ public partial class UnitsView : Node2D
             veteran.Promote();
         if (e is not Sim.Core.AttackLanded hit)
             return;
+
         if (!hit.Ranged && _views.TryGetValue(hit.AttackerId, out var attacker) && attacker.OnScreen)
             attacker.Lunge(SimConvert.ToWorld(hit.Position) - attacker.Feet);
+
         if (_views.TryGetValue(hit.TargetId, out var target) && target.OnScreen)
         {
             // Staggered away from whoever dealt the blow (an archer far off, a tower, a soldier in its face).
@@ -261,6 +302,7 @@ public partial class UnitsView : Node2D
     public override void _Draw()
     {
         float alpha = _match.InterpolationAlpha;
+
         foreach (int id in _match.Selection.Ids)
         {
             // Only marches: chase routes change every tick and would just flicker.
@@ -269,8 +311,10 @@ public partial class UnitsView : Node2D
 
             _pathPoints.Clear();
             _pathPoints.Add(InterpolatedPosition(unit, alpha));
+
             for (int i = unit.PathIndex; i < unit.Path.Count; i++)
                 _pathPoints.Add(SimConvert.ToWorld(unit.Path[i]));
+
             if (_pathPoints.Count < 2)
                 continue;
 

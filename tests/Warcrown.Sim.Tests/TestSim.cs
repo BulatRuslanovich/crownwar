@@ -42,6 +42,7 @@ internal static class TestSim
     public static void StepWithBots(Simulation sim, IReadOnlyList<BotBrain> bots)
     {
         sim.Step();
+
         foreach (var bot in bots)
             bot.Update();
     }

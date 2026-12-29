@@ -31,7 +31,10 @@ public partial class Scoreboard : MenuFrame
 
         foreach (string header in new[] { "", "SCORE_PLAYER", "SCORE_TEAM", "SCORE_STANCE", "SCORE_STATUS", "SCORE_ARMY", "SCORE_BUILDINGS" })
             _grid.AddChild(new Label { Text = header, ThemeTypeVariation = "HeaderSmall" });
-        if (_match.Net != null) _grid.AddChild(new Label { Text = "LOBBY_LINK", ThemeTypeVariation = "HeaderSmall" });
+
+        if (_match.Net != null)
+            _grid.AddChild(new Label { Text = "LOBBY_LINK", ThemeTypeVariation = "HeaderSmall" });
+
         foreach (var faction in _match.Sim.Factions.Where(f => f.CapitalId != 0))
         {
             var swatch = new ColorRect { Color = FactionColors.Get(faction.Id), CustomMinimumSize = new Vector2(14, 14), SizeFlagsVertical = SizeFlags.ShrinkCenter };
@@ -43,6 +46,7 @@ public partial class Scoreboard : MenuFrame
             _grid.AddChild(row.Item5);
             _grid.AddChild(row.Item6);
             _grid.AddChild(row.Item7);
+
             if (_match.Net != null)
             {
                 var link = new Label();
@@ -50,8 +54,10 @@ public partial class Scoreboard : MenuFrame
                 _grid.AddChild(link);
                 _links[faction.Id] = link;
             }
+
             _rows.Add(row);
         }
+
         Visible = false;
         UiMotion.FitOverlay(this);
     }
@@ -64,10 +70,12 @@ public partial class Scoreboard : MenuFrame
         Visible = Pinned || Input.IsPhysicalKeyPressed(Key.Tab);
         if (!Visible)
             return;
+
         int localTeam = _match.LocalTeam;
         foreach (var (_, name, team, stance, status, army, buildings, id) in _rows)
         {
             var faction = _match.Sim.GetFaction(id)!;
+
             if (_match.Net is { } net && _links.TryGetValue(id, out var link))
             {
                 var state = net.Session.LinkStatus(id);
@@ -77,6 +85,7 @@ public partial class Scoreboard : MenuFrame
                     : state is { Ping: >= 0 } ? string.Format(Tr("LINK_DETAIL"), state.Ping, state.Jitter, state.Delay * 50) : "…";
                 link.Modulate = state is { Ping: > 180 } or { Silence: > 1000 } ? UiPalette.Problem : UiPalette.Text;
             }
+
             bool known = faction.Team == localTeam || _match.Fog.RevealedAll;
             name.Text = Names.Player(_match, id);
             (stance.Text, stance.Modulate) = id == _match.LocalFactionId ? ("", Colors.White) : DiplomacyPanel.Describe(_match, id);

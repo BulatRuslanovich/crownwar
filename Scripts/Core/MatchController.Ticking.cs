@@ -57,12 +57,14 @@ public partial class MatchController
     {
         _accumulator += delta;
         int steps = 0;
+
         while (_accumulator >= Simulation.TickDuration && steps < MaxStepsPerFrame)
         {
             StepOnce();
             _accumulator -= Simulation.TickDuration;
             steps++;
         }
+
         if (_accumulator >= Simulation.TickDuration)
             _accumulator = 0; // drop the backlog after a hitch instead of fast-forwarding
     }
@@ -86,14 +88,17 @@ public partial class MatchController
     private void StepNetworked(NetMatchDriver net, double delta)
     {
         _replayedThisFrame = false;
+
         if (net.IsPausedByPlayer && !CatchingUp)
         {
             // Everyone stands still; do not bank the time, nor take the silence for a slow link.
             _accumulator = 0;
             WaitingForPlayers = false;
             _starving = false;
+
             return;
         }
+
         if (Sim.IsOver || net.IsDesynced)
             return;
 
@@ -103,21 +108,28 @@ public partial class MatchController
             _replayedThisFrame = true;
             WaitingForPlayers = false;
             _accumulator = 0;
+
             long start = Stopwatch.GetTimestamp();
+
             // Only the decided past is replayed silently: a host resuming its save must send input for its first new
             // ticks, or it would wait for itself forever.
             while (net.HasFrame(Sim.Tick + 1) && Sim.Tick < net.SilentReplayLimit
                    && Stopwatch.GetElapsedTime(start).TotalMilliseconds < ReplayBudgetMilliseconds)
                 ApplyFrame(net, net.TakeFrame(Sim.Tick + 1), replaying: true);
+
             return;
         }
+
         CatchingUp = false;
+
         // A returning player who has caught up asks for their faction back (once).
         if (net.IsRejoin && Sim.Tick > 0 && net.LatestFrameTick - Sim.Tick <= 2)
             net.ReportCaughtUp(Sim.Tick);
 
         _accumulator += delta;
+
         int steps = 0;
+
         while (steps < MaxStepsPerFrame && net.HasFrame(Sim.Tick + 1)
                && (_accumulator >= Simulation.TickDuration || net.HasFrame(Sim.Tick + 1 + LockstepCatchUpThreshold)))
         {
@@ -125,14 +137,18 @@ public partial class MatchController
             _accumulator = Math.Max(0, _accumulator - Simulation.TickDuration);
             steps++;
         }
+
         // A stall: a whole tick overdue and still no frame (a few ms late is only clocks drifting apart).
         bool starving = !net.HasFrame(Sim.Tick + 1) && _accumulator >= Simulation.TickDuration * 2;
+
         if (starving && !_starving)
         {
             NetStalls++;
             net.ReportStall();
         }
+
         _starving = starving;
+
         // While waiting for others, do not bank time to burst through later.
         _accumulator = Math.Min(_accumulator, Simulation.TickDuration * 4);
         WaitingForPlayers = !net.HasFrame(Sim.Tick + 1) && _accumulator >= Simulation.TickDuration * 4;
@@ -149,14 +165,17 @@ public partial class MatchController
 
         foreach (var command in frame.Commands)
             Sim.Issue(command);
+
         foreach (int faction in frame.Takeovers)
         {
             if (_bots.Any(b => b.FactionId == faction && b.CommandSink == null))
                 continue;
+
             AddBot(faction, BotDifficulty.Normal);
             if (!replaying)
                 _hud.ShowNotice(string.Format(Tr("NET_PLAYER_LEFT"), Names.Faction(faction)));
         }
+
         StepOnce();
         net.AfterStep(Sim.Tick, Sim, sendInput: !replaying);
     }
@@ -165,14 +184,17 @@ public partial class MatchController
     {
         foreach (var ret in frame.Returns)
             _returnAt[ret.Faction] = ret.FromTick;
+
         foreach (var (faction, _) in _returnAt.Where(r => r.Value == frame.Tick).ToList())
         {
             // Only the stand-in that plays the faction on every machine; a bot that sends its commands through
             // the network (dev autoplay) is a player, not part of the simulation.
             _bots.RemoveAll(b => b.FactionId == faction && b.CommandSink == null);
             _returnAt.Remove(faction);
+
             if (net.LogChecksums)
                 GD.Print($"[net] faction {faction} back under player control at tick {frame.Tick}");
+
             if (!replaying)
                 _hud.ShowNotice(faction == LocalFactionId
                     ? Tr("NET_YOU_RETURNED")
@@ -184,9 +206,11 @@ public partial class MatchController
     {
         long start = Stopwatch.GetTimestamp();
         Sim.Step();
+
         // Bots decide right after a tick, like a player reacting to what they see.
         foreach (var bot in _bots)
             bot.Update();
+
         double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         StepMilliseconds = StepMilliseconds * 0.9 + ms * 0.1;
     }

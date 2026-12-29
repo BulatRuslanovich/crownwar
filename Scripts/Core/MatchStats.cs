@@ -54,14 +54,17 @@ public sealed class MatchStats
             case UnitRecruited r:
                 Of(r.FactionId).Trained++;
                 break;
+
             case UnitDied d:
                 Of(d.FactionId).Lost++;
                 if (d.KillerFactionId >= 0 && d.KillerFactionId != d.FactionId)
                     Of(d.KillerFactionId).Killed++;
                 break;
+
             case BuildingCompleted c:
                 Of(c.FactionId).Built++;
                 break;
+
             case BuildingDestroyed b:
                 Of(b.FactionId).BuildingsLost++;
                 var type = sim.Rules.GetBuildingType(b.BuildingTypeId);
@@ -69,7 +72,9 @@ public sealed class MatchStats
                     _losses.Add(new Loss(sim.Tick / Simulation.TicksPerSecond, b.FactionId, type.Id, type.IsCapital));
                 if (b.KillerFactionId >= 0 && b.KillerFactionId != b.FactionId)
                     Of(b.KillerFactionId).Razed++;
+
                 break;
+
             case GoldLooted loot:
                 Of(loot.FactionId).GoldLooted += loot.Amount;
                 break;
@@ -85,11 +90,14 @@ public sealed class MatchStats
         int second = sim.Tick / Simulation.TicksPerSecond;
         if (_samples.Count == 0)
             Take(sim, 0);
+
         while (_countedSecond < second)
         {
             _countedSecond++;
+
             foreach (var faction in sim.Factions.Where(f => !f.IsEliminated))
                 Of(faction.Id).GoldEarned += faction.IncomePerSecond;
+
             if (_countedSecond % SampleSeconds == 0)
                 Take(sim, _countedSecond);
         }
@@ -106,15 +114,19 @@ public sealed class MatchStats
     private void Take(Simulation sim, int seconds)
     {
         var sides = new Dictionary<int, (int, int, int)>();
+
         foreach (var faction in sim.Factions.Where(f => f.CapitalId != 0))
         {
             int army = 0;
+
             foreach (var unit in sim.Units)
                 if (unit.FactionId == faction.Id && unit.IsAlive)
                     army += unit.Type.Cost;
+
             int buildings = sim.Buildings.Count(b => b.FactionId == faction.Id && b.IsAlive);
             sides[faction.Id] = (army, faction.IsEliminated ? 0 : faction.IncomePerSecond, buildings);
         }
+
         _samples.Add(new Sample(seconds, sides));
     }
 }

@@ -37,6 +37,7 @@ public class TeamTests
         var sim = CreateSim(new[] { 0, 0, 1 }, "start 1 1", "start 20 8", "start 20 1", "unit dummy 0 6 6");
         sim.Issue(new BuildCommand(0, "tower", new Cell(6, 4)));
         RunSeconds(sim, TestMaps.Tower.BuildTime + 0.2f);
+
         var ally = sim.SpawnUnit("dummy", 1, new Vector2(8.5f, 4.5f));
         var enemy = sim.SpawnUnit("dummy", 2, new Vector2(8.5f, 3.5f));
 
@@ -109,6 +110,7 @@ public class LockstepDeterminismTests
             if (i % Simulation.TicksPerSecond == 0)
                 Assert.That(b.ComputeChecksum(), Is.EqualTo(a.ComputeChecksum()), $"desync at tick {a.Tick}");
         }
+
         Assert.That(b.Units.Count, Is.EqualTo(a.Units.Count));
     }
 
@@ -117,9 +119,11 @@ public class LockstepDeterminismTests
     {
         var (a, botsA) = CreateBotMatch(seed: 9);
         var (b, botsB) = CreateBotMatch(seed: 9);
+
         var unit = b.Units.First(u => u.FactionId == 0);
 
         b.Issue(new MoveCommand(0, new[] { unit.Id }, unit.Position + new Vector2(3f, 0f)));
+
         for (int i = 0; i < 10; i++)
         {
             TestSim.StepWithBots(a, botsA);

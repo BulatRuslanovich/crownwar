@@ -24,6 +24,7 @@ public partial class UiSounds : Node
     public override void _ExitTree()
     {
         GetTree().NodeAdded -= OnNodeAdded;
+
         foreach (var player in new[] { _click, _hover })
         {
             player.Stop();
@@ -44,12 +45,15 @@ public partial class UiSounds : Node
     {
         if (node is not BaseButton button)
             return;
+
         button.Pressed += () => _click.Play();
+
         if (button is Button pressable)
         {
             pressable.ButtonDown += () => UI.UiMotion.Squeeze(pressable, down: true);
             pressable.ButtonUp += () => UI.UiMotion.Squeeze(pressable, down: false);
         }
+
         button.MouseEntered += () =>
         {
             if (!button.Disabled)

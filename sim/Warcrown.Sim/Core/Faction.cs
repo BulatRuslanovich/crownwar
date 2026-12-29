@@ -38,7 +38,9 @@ public sealed class Faction
 
     internal void UpdateMorale(int grace)
     {
-        if (grace == 0 || !IsContender) return;
+        if (grace == 0 || !IsContender)
+            return;
+
         UnpaidTicks = NetPerMinute < 0 && Treasury.Gold == 0
             ? Math.Min(UnpaidTicks + 1, grace * 4)
             : Math.Max(0, UnpaidTicks - 2);

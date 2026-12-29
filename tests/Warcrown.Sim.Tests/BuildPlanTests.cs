@@ -38,6 +38,7 @@ public class BuildPlanTests
         Assert.That(Spearman(sim).State, Is.EqualTo(UnitState.Moving));
 
         int before = 0;
+
         for (int i = 0; i < 20 * Simulation.TicksPerSecond && sim.BuildPlans.Count > 0; i++)
         {
             before = sim.GetFaction(0)!.Treasury.Gold;
@@ -103,8 +104,10 @@ public class BuildPlanTests
     {
         var rules = TestSim.RealRules();
         var sim = new Simulation(TestMaps.Parse(TestMaps.Field(30, 12), "start 1 1"), rules, new MatchSetup(1, ShuffleStarts: false));
+
         foreach (var unit in sim.Units.ToList())
             CombatSystem.ApplyDamage(unit, unit.MaxHealth, ranged: false, attackerFactionId: 1);
+
         sim.Step();
         sim.SpawnUnit("ram", 0, new Vector2(4.5f, 8.5f));
 

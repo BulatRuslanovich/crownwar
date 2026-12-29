@@ -20,9 +20,11 @@ public sealed class LockstepHost
     private readonly Dictionary<int, Dictionary<int, IReadOnlyList<Command>>> _inputs = new();
     private readonly List<int> _pendingTakeovers = new();
     private readonly List<FactionReturn> _pendingReturns = new();
+
     /// <summary>Returning factions: their input is needed only from this tick on (the bot plays until then).</summary>
     private readonly Dictionary<int, int> _returnAt = new();
     private int _nextFrameTick;
+
     /// <summary>
     /// Ticks up to here need no input: nobody could have sent any yet (the first ticks of a match, or of a match
     /// resumed from a save, since inputs are always addressed <see cref="InputDelay"/> ticks ahead).
@@ -58,8 +60,10 @@ public sealed class LockstepHost
             return;
         if (_returnAt.TryGetValue(faction, out int from) && input.Tick < from)
             return; // still the bot's turn
+
         if (!_inputs.TryGetValue(input.Tick, out var byFaction))
             _inputs[input.Tick] = byFaction = new Dictionary<int, IReadOnlyList<Command>>();
+
         byFaction.TryAdd(faction, input.Commands.Select(c => c with { FactionId = faction }).ToList());
     }
 
@@ -78,6 +82,7 @@ public sealed class LockstepHost
     {
         if (_humans.Contains(faction))
             return;
+
         fromTick = Math.Max(fromTick, _nextFrameTick + 1);
         _humans.Add(faction);
         _returnAt[faction] = fromTick;
@@ -88,10 +93,12 @@ public sealed class LockstepHost
     public List<FrameMessage> CollectReadyFrames()
     {
         var frames = new List<FrameMessage>();
+
         while (true)
         {
             int tick = _nextFrameTick;
             _inputs.TryGetValue(tick, out var byFaction);
+
             bool ready = tick <= _freeUntil || _humans.All(f =>
                 (_returnAt.TryGetValue(f, out int from) && tick < from) || (byFaction != null && byFaction.ContainsKey(f)));
             if (!ready)
@@ -99,21 +106,27 @@ public sealed class LockstepHost
 
             // Fixed order: by faction, then in the order the player issued them.
             var commands = new List<Command>();
+
             if (byFaction != null)
             {
                 foreach (int faction in byFaction.Keys.Order())
                     commands.AddRange(byFaction[faction]);
             }
+
             frames.Add(new FrameMessage(tick, commands, _pendingTakeovers.ToList(), _pendingReturns.ToList()));
             _pendingTakeovers.Clear();
             _pendingReturns.Clear();
+
             foreach (int done in _returnAt.Where(r => r.Value <= tick).Select(r => r.Key).ToList())
                 _returnAt.Remove(done);
+
             _inputs.Remove(tick);
             _nextFrameTick++;
+
             if (frames.Count >= MaxTicksAhead)
                 break;
         }
+
         return frames;
     }
 }
@@ -133,12 +146,14 @@ public sealed class LockstepPeer
     {
         if (pingMs < 0 || jitterMs < 0)
             return LockstepHost.InputDelay;
+
         double budget = pingMs + 4 * jitterMs + 2 * frameMs + 5;
         return Math.Clamp((int)Math.Ceiling(budget / (Simulation.TickDuration * 1000)), MinInputDelay, MaxInputDelay);
     }
 
     private readonly Dictionary<int, FrameMessage> _frames = new();
     private readonly List<Command> _local = new();
+
     /// <summary>The last tick an input was sent for; ticks up to the host's delay need none.</summary>
     private int _lastInputTick = LockstepHost.InputDelay;
     private int _inputDelay = LockstepHost.InputDelay;
@@ -186,10 +201,13 @@ public sealed class LockstepPeer
         int target = currentTick + _inputDelay;
         if (target <= _lastInputTick)
             return inputs;
+
         while (_lastInputTick < target - 1)
             inputs.Add(new InputMessage(++_lastInputTick, Array.Empty<Command>()));
+
         inputs.Add(new InputMessage(++_lastInputTick, _local.ToList()));
         _local.Clear();
+
         return inputs;
     }
 }
@@ -216,9 +234,12 @@ public sealed class ChecksumTracker
     {
         if (_reference.TryGetValue(tick, out ulong own))
             return own != value;
+
         if (!_pending.TryGetValue(tick, out var list))
             _pending[tick] = list = new List<ulong>();
+
         list.Add(value);
+
         return false;
     }
 }

@@ -25,18 +25,24 @@ public partial class UnitView : Node2D
     private const float FlashDuration = 0.1f;
     private const float KnockDuration = 0.14f;
     private const float KnockDistance = 3f;
+
     /// <summary>Frames of the stride a second on the march.</summary>
     private const float StepsPerSecond = 16f;
+
     /// <summary>Frames of the slow wing beat a second of a hovering flyer, and how far it rises and sinks with them.</summary>
     private const float HoverBeatsPerSecond = 7f;
     private const float HoverBob = 3f;
+
     /// <summary>How long before its blow a fighter winds up (a melee swing, a ram drawing back its log).</summary>
     private const float WindupSeconds = 0.35f;
+
     /// <summary>How long before the shot an archer draws the bow, and how long the bow quivers after it.</summary>
     private const float DrawSeconds = 0.55f;
     private const float ReleaseSeconds = 0.22f;
+
     /// <summary>After the bow quivers, the archer settles back for this long.</summary>
     private const float RecoverSeconds = 0.18f;
+
     /// <summary>A breath every few seconds while standing.</summary>
     private const float BreathPeriod = 2.6f;
 
@@ -44,6 +50,7 @@ public partial class UnitView : Node2D
     private static readonly Color BarBack = new(0f, 0f, 0f, 0.7f);
 
     private Unit _unit = null!;
+
     /// <summary>The soldier in his faction's colour (see <see cref="UnitSheets"/>).</summary>
     private Sprite2D _sprite = null!;
     private Node2D _overlay = null!;
@@ -56,11 +63,13 @@ public partial class UnitView : Node2D
     private Vector2 _lungeDirection;
     private float _lungeTime;
     private float _flashTime;
+
     /// <summary>Picked as the target of an attack order: a red pulse, for this long.</summary>
     private const float MarkSeconds = 0.5f;
     private static readonly Color MarkTint = new(1.8f, 0.5f, 0.45f);
     private static readonly Color HitFlash = new(1.9f, 1.7f, 1.55f);
     private float _markTime;
+
     /// <summary>Just promoted: a golden glow fading for this long.</summary>
     private const float PromoteSeconds = 0.8f;
     private static readonly Color PromoteTint = new(2f, 1.7f, 0.6f);
@@ -76,6 +85,7 @@ public partial class UnitView : Node2D
     /// <summary>The frame shown (column in the sheet), for the shadow.</summary>
     public int Frame { get; private set; }
     public bool FacingLeft => _facingLeft;
+
     /// <summary>Where the sprites are drawn relative to the feet (lunges and knock-backs move them).</summary>
     public Vector2 SpriteOffset { get; private set; }
 
@@ -93,6 +103,7 @@ public partial class UnitView : Node2D
         _art = ArtLayout.UnitArtOf(unit.Type.Id);
         _altitude = ArtLayout.FlightAltitude(unit.Type.Id);
         _drawnHealth = unit.Health;
+
         // Every soldier breathes in his own time.
         _idleTime = unit.Id * 0.73f % BreathPeriod;
         _sprite = MakeSprite(sheets.For(FactionColors.Get(unit.FactionId), _art.Big));
@@ -151,6 +162,7 @@ public partial class UnitView : Node2D
         {
             if (_selected == value)
                 return;
+
             _selected = value;
             QueueRedraw();
             _overlay.QueueRedraw();
@@ -169,6 +181,7 @@ public partial class UnitView : Node2D
     {
         if (!_onScreen)
             return;
+
         _onScreen = false;
         Visible = false;
         _lungeTime = _flashTime = _knockTime = _markTime = _promoteTime = 0;
@@ -185,18 +198,22 @@ public partial class UnitView : Node2D
             _batched = batched;
             _sprite.Visible = !batched;
         }
+
         if (!_onScreen)
         {
             _onScreen = true;
             Visible = true;
         }
+
         if (Feet != feet)
             Position = Feet = feet;
+
         _lungeTime = Mathf.Max(0f, _lungeTime - dt);
         _flashTime = Mathf.Max(0f, _flashTime - dt);
         _knockTime = Mathf.Max(0f, _knockTime - dt);
         _markTime = Mathf.Max(0f, _markTime - dt);
         _promoteTime = Mathf.Max(0f, _promoteTime - dt);
+
         var tint = Colors.White.Lerp(PromoteTint, _promoteTime / PromoteSeconds);
         if (_flashTime > 0)
             tint = tint.Lerp(HitFlash, _flashTime / FlashDuration * (_compact ? 0.65f : 1f));
@@ -207,6 +224,7 @@ public partial class UnitView : Node2D
 
         // Face the way we walk, or the enemy we fight.
         float dx = _unit.Position.X - _unit.PreviousPosition.X;
+
         if (Mathf.Abs(dx) > 0.001f)
             _facingLeft = dx < 0;
         else if (_unit.Target is { } target && Mathf.Abs(target.Position.X - _unit.Position.X) > 0.05f)
@@ -214,6 +232,7 @@ public partial class UnitView : Node2D
 
         var offset = Vector2.Zero;
         Frame = PickFrame(dt, ref offset);
+
         if (_lungeTime > 0f && _lungeTime <= LungeDuration)
         {
             float t = 1f - _lungeTime / LungeDuration;
@@ -221,9 +240,12 @@ public partial class UnitView : Node2D
                 : LungeDistance * Mathf.Sin(Mathf.Pi * Mathf.Min(1f, 1.6f * t));
             offset += _lungeDirection * thrust;
         }
+
         if (_knockTime > 0f)
             offset += _knockDirection * KnockDistance * (_knockTime / KnockDuration);
+
         SpriteOffset = offset.Round();
+
         if (_altitude > 0f)
         {
             // Rises on the down-stroke, sinks on the up-stroke.
@@ -232,16 +254,20 @@ public partial class UnitView : Node2D
                 : 0.25f;
             float previousLift = Lift;
             Lift = Mathf.Round(_altitude + HoverBob * (0.5f + 0.5f * Mathf.Sin(phase * Mathf.Tau)));
+
             if (Lift != previousLift)
                 _overlay.Position = new Vector2(0, -Lift);
         }
+
         if (!batched && Frame != _lastFrame)
         {
             _lastFrame = Frame;
             _sprite.Frame = _art.Row * ArtLayout.UnitFrames + Frame;
         }
+
         if (!batched && _lastFlip != _facingLeft)
             _sprite.FlipH = _lastFlip = _facingLeft;
+
         var spritePosition = SpriteOffset - new Vector2(0, Lift);
         if (!batched && _lastOffset != spritePosition)
             _sprite.Position = _lastOffset = spritePosition;
@@ -254,6 +280,7 @@ public partial class UnitView : Node2D
             _badgeFrame = Frame;
             _overlay.QueueRedraw();
         }
+
         if (_unit.Health != _drawnHealth || _unit.Rank != _drawnRank)
         {
             _drawnHealth = _unit.Health;
@@ -271,11 +298,14 @@ public partial class UnitView : Node2D
     {
         if (_lungeTime > 0f)
             return Attack(LungeDuration - _lungeTime);
+
         bool fighting = _unit.State == UnitState.Attacking;
+
         if (fighting)
         {
             float due = _unit.AttackCooldownTicks / (float)Simulation.TicksPerSecond;
             float since = Mathf.Max(0, _unit.LastSwingTicks - _unit.AttackCooldownTicks) / (float)Simulation.TicksPerSecond;
+
             if (_unit.Type.IsRanged)
             {
                 if (since < ReleaseSeconds + RecoverSeconds)
@@ -291,20 +321,25 @@ public partial class UnitView : Node2D
                     var toward = new Vector2(target.Position.X - _unit.Position.X, target.Position.Y - _unit.Position.Y).Normalized();
                     offset -= toward * 4f * (1f - due / WindupSeconds);
                 }
+
                 return ArtLayout.FrameAttack + (due > WindupSeconds / 2f ? ArtLayout.AttackWindup : ArtLayout.AttackWindup + 1);
             }
         }
+
         if (_knockTime > 0f)
             return ArtLayout.FrameHurt;
+
         if (_unit.State == UnitState.Moving)
         {
             // Marching steps (wing beats), quicker for the quick.
             _walkTime += dt * StepsPerSecond * Mathf.Clamp(_unit.Type.Speed / 3.4f, 0.6f, 1.3f);
             return ArtLayout.FrameWalk + (int)_walkTime % ArtLayout.WalkFrames;
         }
+
         // Standing, breathing; a flyer hovering on slow beats.
         float rate = _altitude > 0f ? HoverBeatsPerSecond : ArtLayout.IdleFrames / BreathPeriod;
         _idleTime += dt * rate;
+
         return ArtLayout.FrameIdle + (int)_idleTime % ArtLayout.IdleFrames;
 
         // The frames after a blow, by the time since it: the strike, the follow-through, settling back.
@@ -316,6 +351,7 @@ public partial class UnitView : Node2D
     {
         if (!_selected)
             return;
+
         // A flattened ring on the ground under the sprites (under a flyer's shadow too).
         float ring = _unit.Type.Radius * SimConvert.TileSize + 4f;
         DrawSetTransform(new Vector2(0, 1f), 0f, new Vector2(1f, 0.5f));
@@ -330,6 +366,7 @@ public partial class UnitView : Node2D
     {
         if (!_batched && _light != light)
             _sprite.SelfModulate = _light = light;
+
         if (compact != _compact)
         {
             _compact = compact;
@@ -350,16 +387,21 @@ public partial class UnitView : Node2D
             float yBadge = _unit.Type.Id == "cavalry" ? -23f : _unit.Type.IsSiege ? -15f : -14f;
             if (_badgeFrame >= ArtLayout.FrameWalk && _badgeFrame < ArtLayout.FrameAttack && _badgeFrame % 2 == 0)
                 yBadge -= 1f;
+
             Vector2 point = _badgeOffset + new Vector2(side * 3, yBadge);
             _overlay.DrawRect(new Rect2(point - new Vector2(2, 1), new Vector2(5, 3)), new Color("8d5327"));
             _overlay.DrawRect(new Rect2(point - new Vector2(2, 1), new Vector2(4, 2)), StarColor);
+
             if (_unit.Rank > 1)
                 _overlay.DrawLine(point + new Vector2(-1, 2), point + new Vector2(-side * 5, 6), new Color("ffe189"), 1.4f);
         }
+
         float y = -_height - 4;
         DrawStars(y - 6);
+
         if (_unit.Health >= _unit.MaxHealth && !_selected)
             return;
+
         float fraction = Mathf.Clamp((float)_unit.Health / _unit.MaxHealth, 0f, 1f);
         var fill = UiPalette.Health(fraction);
         _overlay.DrawRect(new Rect2(-12, y, 24, 6), BarBack);
@@ -372,13 +414,16 @@ public partial class UnitView : Node2D
         int stars = _compact && !_selected ? Mathf.Min(1, _unit.Rank) : _unit.Rank;
         if (stars <= 0)
             return;
+
         const int spacing = 9;
         float x0 = -(stars - 1) * spacing / 2f;
+
         for (int pass = 0; pass < 2; pass++) // all the rims first, so a neighbour's rim never cuts into a star
         {
             for (int i = 0; i < stars; i++)
             {
                 var c = new Vector2(Mathf.Floor(x0 + i * spacing), y);
+
                 if (pass == 0)
                 {
                     _overlay.DrawRect(new Rect2(c.X - 4, c.Y - 2, 8, 4), StarOutline);

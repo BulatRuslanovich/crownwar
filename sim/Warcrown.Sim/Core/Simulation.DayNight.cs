@@ -20,8 +20,10 @@ public sealed partial class Simulation
         {
             if (NightTicks <= 0)
                 return 0f;
+
             int phase = Tick % (DayTicks + NightTicks);
             int left = phase < DayTicks ? DayTicks - phase : DayTicks + NightTicks - phase;
+
             return left / (float)TicksPerSecond;
         }
     }
@@ -56,6 +58,7 @@ public sealed partial class Simulation
                 && Vector2.Distance(beacon.Position, building.Position) <= beacon.Type.LightRadius)
                 return true;
         }
+
         return false;
     }
 }

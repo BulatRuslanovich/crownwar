@@ -38,6 +38,7 @@ public class UpkeepAndDepositTests
         RunSeconds(sim, TestMaps.Mine.BuildTime + 0.05f);
         Assert.That(sim.Buildings.Single(b => b.Type.IsMine).IsComplete, Is.True);
         sim.TakeEvents();
+
         return sim.Deposits[0];
     }
 
@@ -116,6 +117,7 @@ public class UpkeepAndDepositTests
         var sim = CreateSim();
         var deposit = BuildMine(sim);
         RunSeconds(sim, ReserveSeconds / 2f);
+
         int reserve = deposit.Reserve;
 
         Combat.CombatSystem.ApplyDamage(sim.Buildings.Single(b => b.Type.IsMine), 1000, ranged: false, attackerFactionId: 1);
@@ -134,6 +136,7 @@ public class UpkeepAndDepositTests
             rules, new MatchSetup(2, ShuffleStarts: false));
         var deposit = BuildMine(sim);
         RunSeconds(sim, ReserveSeconds / 2f);
+
         int reserve = deposit.Reserve;
 
         Combat.CombatSystem.ApplyDamage(sim.Buildings.Single(b => b.Type.IsMine), 1000, ranged: false, attackerFactionId: 1);
@@ -157,6 +160,7 @@ public class UpkeepAndDepositTests
 
         foreach (var unit in sim.Units.Take(2).ToList())
             Combat.CombatSystem.ApplyDamage(unit, 1000, ranged: false, attackerFactionId: 1);
+
         sim.Step();
         Assert.That(faction.UpkeepSurchargePercent, Is.Zero);
         Assert.That(faction.ArmyUpkeepPerMinute, Is.EqualTo(2 * 120));
@@ -205,6 +209,7 @@ public class UpkeepAndDepositTests
         // The army is gone: income flows again from zero, with no debt to repay first.
         foreach (var porter in sim.Units.Where(u => u.Type == Porter).ToList())
             Combat.CombatSystem.ApplyDamage(porter, 1000, ranged: false, attackerFactionId: 1);
+
         RunSeconds(sim, 2.05f);
         Assert.That(faction.UpkeepPerMinute, Is.Zero);
         Assert.That(faction.Treasury.Gold, Is.EqualTo(20));
@@ -221,6 +226,7 @@ public class UpkeepAndDepositTests
 
         for (int i = 0; i < Simulation.TicksPerSecond; i++)
             a.Deposits[0].Mine(Simulation.TicksPerSecond); // one second of mining on one side only
+
         Assert.That(a.ComputeChecksum(), Is.Not.EqualTo(b.ComputeChecksum()));
     }
 }
@@ -231,6 +237,7 @@ public class TreasuryAccrualTests
     public void NegativeRateDrainsExactlyPerPeriod()
     {
         var treasury = new Economy.Treasury(100);
+
         for (int i = 0; i < 2 * 1200; i++)
             treasury.AccrueTick(-30, 1200);
 
@@ -241,6 +248,7 @@ public class TreasuryAccrualTests
     public void FullTreasuryLosesIncomeAndFillsAgainAfterSpending()
     {
         var treasury = new Economy.Treasury(4990, capacity: 5000);
+
         for (int i = 0; i < 20 * 10; i++)
             treasury.AccrueTick(3, 20); // 10 s at 3 gold/s: 30 offered, room for 10
 
@@ -248,8 +256,10 @@ public class TreasuryAccrualTests
         Assert.That(treasury.IsFull, Is.True);
 
         Assert.That(treasury.TrySpend(100), Is.True);
+
         for (int i = 0; i < 20 * 10; i++)
             treasury.AccrueTick(3, 20);
+
         Assert.That(treasury.Gold, Is.EqualTo(4930));
     }
 
@@ -277,6 +287,7 @@ public class TreasuryAccrualTests
     public void GoldNeverGoesNegative()
     {
         var treasury = new Economy.Treasury(5);
+
         for (int i = 0; i < 100; i++)
             treasury.AccrueTick(-10, 20);
 

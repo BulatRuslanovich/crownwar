@@ -48,6 +48,7 @@ public partial class DiplomacyPanel : MenuFrame
         SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
         GrowHorizontal = GrowDirection.Both;
         Position = new Vector2(Position.X, 90);
+
         var rows = new VBoxContainer();
         rows.AddThemeConstantOverride("separation", 10);
         AddChild(rows);
@@ -64,9 +65,12 @@ public partial class DiplomacyPanel : MenuFrame
             rows.AddChild(line);
             line.AddChild(new ColorRect
             {
-                Color = FactionColors.Get(faction.Id), CustomMinimumSize = new Vector2(14, 14),
-                SizeFlagsVertical = SizeFlags.ShrinkCenter, SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
+                Color = FactionColors.Get(faction.Id),
+                CustomMinimumSize = new Vector2(14, 14),
+                SizeFlagsVertical = SizeFlags.ShrinkCenter,
+                SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
             });
+
             var row = new Row(faction.Id, new Label { CustomMinimumSize = new Vector2(170, 0) }, new Label { CustomMinimumSize = new Vector2(250, 0) },
                 MakeButton(), MakeButton());
             line.AddChild(row.Name);
@@ -81,14 +85,18 @@ public partial class DiplomacyPanel : MenuFrame
         rows.AddChild(_aid);
         _aid.AddChild(new HSeparator());
         _aid.AddChild(_recipient);
+
         var gold = new HBoxContainer();
         var soldiers = new HBoxContainer();
         _aid.AddChild(gold);
         _aid.AddChild(soldiers);
+
         for (int value = 50; value <= Simulation.MaxShipment; value += 50)
             _amount.AddItem($"{value} {Tr("HUD_GOLD_SHORT")}", value);
+
         _amount.Selected = 1;
         gold.AddChild(_amount);
+
         foreach (var kind in System.Enum.GetValues<AidKind>())
         {
             var button = MakeButton();
@@ -99,10 +107,12 @@ public partial class DiplomacyPanel : MenuFrame
             (kind <= AidKind.Caravan ? gold : soldiers).AddChild(button);
             _aidButtons[kind] = button;
         }
+
         _borrowed.Pressed += SelectBorrowed;
         _aid.AddChild(_borrowed);
         _delivery.AddThemeFontSizeOverride("font_size", 14);
         _aid.AddChild(_delivery);
+
         var help = new Label { Text = "AID_BUILD_HINT", AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = UiPalette.TextMuted };
         help.AddThemeFontSizeOverride("font_size", 14);
         _aid.AddChild(help);
@@ -125,6 +135,7 @@ public partial class DiplomacyPanel : MenuFrame
     public void Toggle()
     {
         Visible = !Visible && HasCounterparts;
+
         if (Visible)
         {
             int first = _rows.Select(r => r.Faction).FirstOrDefault(f => _match.Sim.CanHelp(_match.LocalFactionId, f), -1);
@@ -155,7 +166,9 @@ public partial class DiplomacyPanel : MenuFrame
     {
         int me = _match.LocalFactionId;
         var units = _match.Sim.Units.Where(u => u.FactionId == _ally && u.Borrower == me).ToList();
-        if (units.Count == 0) return;
+        if (units.Count == 0)
+            return;
+
         _match.Selection.Select(units.Select(u => u.Id), additive: false);
         _match.Camera.CenterOn(SimConvert.ToWorld(units[0].Position));
         Visible = false;
@@ -168,6 +181,7 @@ public partial class DiplomacyPanel : MenuFrame
         int me = match.LocalFactionId;
         if (sim.GetFaction(faction) is { IsEliminated: true })
             return (TranslationServer.Translate("SCORE_FALLEN"), Colors.Gray);
+
         var stance = sim.StanceBetween(me, faction);
         if (stance == Stance.Ally)
             return (TranslationServer.Translate("DIPLO_ALLY"), AllyColor);
@@ -187,13 +201,16 @@ public partial class DiplomacyPanel : MenuFrame
         UpdatePopup();
         if (!Visible)
             return;
+
         var sim = _match.Sim;
         int me = _match.LocalFactionId;
         _hint.Visible = sim.Defense == null && sim.Options.Diplomacy;
         _hint.Text = string.Format(Tr("DIPLO_HINT"), Mathf.RoundToInt(sim.Rules.WarWarningSeconds));
         _aid.Visible = sim.CanHelp(me, _ally);
+
         if (_aid.Visible)
             UpdateAid(sim, me);
+
         foreach (var row in _rows)
         {
             row.Name.Text = Names.Player(_match, row.Faction);
@@ -201,6 +218,7 @@ public partial class DiplomacyPanel : MenuFrame
             var (first, second) = Actions(row.Faction);
             Show(row.First, HasRequest(row.Faction) ? string.Format(Tr("AID_ASKED"), _requests[row.Faction].Amount) : first);
             Show(row.Second, second);
+
             if (_match.IsBotControlled(row.Faction) && sim.StanceBetween(me, row.Faction) == Stance.War
                 && sim.GetFaction(row.Faction) is { IsEliminated: false })
                 row.Status.Text = Tr("DIPLO_BOT");
@@ -219,33 +237,45 @@ public partial class DiplomacyPanel : MenuFrame
         int amount = _amount.GetSelectedId();
         if (_aidTick == sim.Tick && _aidAlly == _ally && _aidAmount == amount && _aidSelected == _match.Selection.Count)
             return;
+
         (_aidTick, _aidAlly, _aidAmount, _aidSelected) = (sim.Tick, _ally, amount, _match.Selection.Count);
+
         int troops = _match.Selection.Ids.Count(i => sim.GetUnit(i) is { } unit && unit.FactionId == me
             && unit.ControlledBy(me) && !sim.BuildPlans.Any(plan => plan.BuilderId == i));
         int lent = 0, borrowed = 0, outgoing = 0, expires = int.MaxValue;
+
         foreach (var unit in sim.Units)
         {
-            if (unit.FactionId == me && unit.Recipient == _ally) outgoing += unit.Cargo;
-            if (unit.FactionId == me && unit.Borrower == _ally) lent++;
-            if (unit.FactionId != _ally || unit.Borrower != me) continue;
+            if (unit.FactionId == me && unit.Recipient == _ally)
+                outgoing += unit.Cargo;
+            if (unit.FactionId == me && unit.Borrower == _ally)
+                lent++;
+            if (unit.FactionId != _ally || unit.Borrower != me)
+                continue;
+
             borrowed++;
             expires = System.Math.Min(expires, unit.LoanEnds);
         }
+
         var sender = sim.GetFaction(me)!;
         _recipient.Text = string.Format(Tr("AID_TARGET"), Names.Player(_match, _ally), troops, lent);
         _delivery.Text = string.Format(Tr("AID_DELIVERY"), amount * (100 - Simulation.TransferFeePercent) / 100, amount, outgoing);
         _borrowed.Visible = borrowed > 0;
+
         if (borrowed > 0)
             _borrowed.Text = string.Format(Tr("AID_SELECT_LOAN"), borrowed, TimeFormat.MinSecLeft((expires - sim.Tick) / (float)Simulation.TicksPerSecond));
+
         void Cooldown(AidKind kind, int end, bool bot = false)
         {
             var button = _aidButtons[kind];
             int left = (end - sim.Tick + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond;
             button.Disabled = left > 0 || bot;
+
             string key = "AID_" + kind.ToString().ToUpperInvariant();
             button.Text = Tr(key) + (left > 0 ? $" ({left})" : "");
             button.TooltipText = Tr(bot ? "AID_BOT" : key + "_HINT");
         }
+
         Cooldown(AidKind.Request, sender.NextRequestTick, _match.IsBotControlled(_ally));
         Cooldown(AidKind.Caravan, sender.NextShipmentTick);
         _aidButtons[AidKind.Reinforce].Disabled = _aidButtons[AidKind.Lend].Disabled = troops == 0;
@@ -259,6 +289,7 @@ public partial class DiplomacyPanel : MenuFrame
         int me = _match.LocalFactionId;
         if (sim.GetFaction(faction) is not { IsEliminated: false } || sim.GetFaction(me) is not { IsEliminated: false })
             return (null, null);
+
         var stance = sim.StanceBetween(me, faction);
         if (sim.CanHelp(me, faction))
             return ("AID_OPEN", null);
@@ -275,11 +306,13 @@ public partial class DiplomacyPanel : MenuFrame
     {
         int me = _match.LocalFactionId;
         var (firstAction, secondAction) = Actions(row.Faction);
+
         if (firstAction == "AID_OPEN")
         {
             PickAlly(row.Faction);
             return;
         }
+
         Command? command = (first ? firstAction : secondAction) switch
         {
             "DIPLO_OFFER_PEACE" => new ProposePeaceCommand(me, row.Faction),
@@ -300,15 +333,18 @@ public partial class DiplomacyPanel : MenuFrame
         _popup.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
         _popup.GrowHorizontal = GrowDirection.Both;
         _popup.Position = new Vector2(_popup.Position.X, 90);
+
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 12);
         _popup.AddChild(row);
         _popupText = new Label { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         row.AddChild(_popupText);
+
         var accept = MakeButton();
         accept.Text = "DIPLO_ACCEPT";
         accept.Pressed += () => Answer(true);
         row.AddChild(accept);
+
         var refuse = MakeButton();
         refuse.Text = "DIPLO_REFUSE";
         refuse.Pressed += () => Answer(false);
@@ -321,6 +357,7 @@ public partial class DiplomacyPanel : MenuFrame
         int me = _match.LocalFactionId;
         _popupFaction = Visible ? -1 : _rows.Select(r => r.Faction).FirstOrDefault(f => sim.HasPeaceOffer(f, me), -1);
         _popup.Visible = _popupFaction >= 0 && !_match.IsShowcase;
+
         if (_popup.Visible)
             _popupText.Text = string.Format(Tr("DIPLO_POPUP"), Names.Player(_match, _popupFaction), TimeFormat.MinSecLeft(sim.PeaceOfferSecondsLeft(_popupFaction, me)));
     }

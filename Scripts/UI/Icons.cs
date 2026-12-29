@@ -40,10 +40,12 @@ public static class Icons
             _ => new Color("deb264"),
         };
         using var image = Image.CreateEmpty(9, 9, false, Image.Format.Rgba8);
+
         for (int y = 0; y < 9; y++)
             for (int x = 0; x < 9; x++)
                 if (pixels[y][x] != '.')
                     image.SetPixel(x, y, pixels[y][x] == '+' ? new Color("fff1bb") : ink);
+
         return Scaled(image, 2);
     }
 
@@ -57,11 +59,15 @@ public static class Icons
             .Intersection(new Rect2I(Vector2I.Zero, source.GetSize()));
         using var bust = source.GetRegion(crop);
         bust.Resize(42 * crop.Size.X / side, 42 * crop.Size.Y / side, Image.Interpolation.Nearest);
+
         using var image = Image.CreateEmpty(46, 46, false, Image.Format.Rgba8);
         image.Fill(new Color("ae884d"));
+
         for (int y = 1; y < 45; y++)
             image.FillRect(new Rect2I(1, y, 44, 1), new Color("131821").Lerp(team, y / 98f));
+
         image.BlendRect(bust, new Rect2I(Vector2I.Zero, bust.GetSize()), (image.GetSize() - bust.GetSize()) / 2);
+
         return ImageTexture.CreateFromImage(image);
     }
 
@@ -106,13 +112,18 @@ public static class Icons
         using var art = source.GetRegion(source.GetUsedRect());
         float scale = Mathf.Min(30f / art.GetWidth(), 38f / art.GetHeight());
         art.Resize(Mathf.RoundToInt(art.GetWidth() * scale), Mathf.RoundToInt(art.GetHeight() * scale), Image.Interpolation.Lanczos);
+
         using var image = Image.CreateEmpty(32, 40, false, Image.Format.Rgba8);
         image.Fill(new Color("897046"));
+
         var sky = new Color("202633");
         var horizon = new Color("9a886a");
+
         for (int y = 1; y < 39; y++)
             image.FillRect(new Rect2I(1, y, 30, 1), y < 33 ? sky.Lerp(horizon, y / 33f) : new Color("414239"));
+
         image.BlendRect(art, new Rect2I(Vector2I.Zero, art.GetSize()), new Vector2I((32 - art.GetWidth()) / 2, 39 - art.GetHeight()));
+
         return ImageTexture.CreateFromImage(image);
     }
 
@@ -124,6 +135,7 @@ public static class Icons
         var shine = new Color("fff1a8");
         var shade = new Color("c99418");
         using var image = Image.CreateEmpty(12, 12, false, Image.Format.Rgba8);
+
         for (int y = 0; y < 12; y++)
         {
             for (int x = 0; x < 12; x++)
@@ -131,12 +143,15 @@ public static class Icons
                 float dx = x - 5.5f, dy = y - 5.5f, d = Mathf.Sqrt(dx * dx + dy * dy);
                 if (d > 5.6f)
                     continue;
+
                 var c = d > 4.6f ? rim : dx + dy < -3f ? shine : dx + dy > 3f ? shade : face;
                 if (x == 6 && y >= 3 && y <= 8)
                     c = shade; // the stamp on the coin
+
                 image.SetPixel(x, y, c);
             }
         }
+
         return Scaled(image, scale);
     }
 
@@ -156,6 +171,7 @@ public static class Icons
 
         var r = region ?? new Rect2I(0, 0, baseImage.GetWidth() / frames, baseImage.GetHeight());
         var image = Image.CreateEmpty(r.Size.X, r.Size.Y, false, Image.Format.Rgba8);
+
         for (int y = 0; y < r.Size.Y; y++)
         {
             for (int x = 0; x < r.Size.X; x++)

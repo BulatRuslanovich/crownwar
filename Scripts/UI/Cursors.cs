@@ -69,6 +69,7 @@ public static class Cursors
         var outline = UiPalette.Outline;
         int w = rows[0].Length + 2, h = rows.Length + 2;
         var image = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
+
         for (int y = 0; y < rows.Length; y++)
         {
             for (int x = 0; x < rows[y].Length; x++)
@@ -86,13 +87,17 @@ public static class Cursors
                     image.SetPixel(x + 1, y + 1, c);
             }
         }
+
         // A dark rim around every drawn pixel keeps the cursor readable on grass and sand alike.
         var rim = (Image)image.Duplicate();
+
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
                 if (image.GetPixel(x, y).A == 0 && Neighbour(image, x, y))
                     rim.SetPixel(x, y, outline);
+
         rim.Resize(w * scale, h * scale, Image.Interpolation.Nearest);
+
         return ImageTexture.CreateFromImage(rim);
     }
 

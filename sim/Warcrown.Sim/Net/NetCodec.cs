@@ -31,51 +31,122 @@ public static class NetCodec
     {
         using var stream = new MemoryStream();
         using var w = new BinaryWriter(stream, Encoding.UTF8);
+
         switch (message)
         {
-            case HelloMessage m: w.Write((byte)Tag.Hello); WriteString(w, m.Version); WriteString(w, m.Name); WriteString(w, m.RejoinToken); break;
-            case RejectMessage m: w.Write((byte)Tag.Reject); WriteString(w, m.Reason); break;
+            case HelloMessage m:
+                w.Write((byte)Tag.Hello);
+                WriteString(w, m.Version);
+                WriteString(w, m.Name);
+                WriteString(w, m.RejoinToken);
+                break;
+
+            case RejectMessage m:
+                w.Write((byte)Tag.Reject);
+                WriteString(w, m.Reason);
+                break;
+
             case LobbyMessage m:
-                w.Write((byte)Tag.Lobby); WriteSlots(w, m.Slots); w.Write((byte)m.Mode);
-                w.Write(m.Seed); w.Write(m.Countdown); w.Write(m.Revision); WriteOptions(w, m.Options, m.Slots);
+                w.Write((byte)Tag.Lobby);
+                WriteSlots(w, m.Slots);
+                w.Write((byte)m.Mode);
+                w.Write(m.Seed);
+                w.Write(m.Countdown);
+                w.Write(m.Revision);
+                WriteOptions(w, m.Options, m.Slots);
                 break;
+
             case LobbyChoiceMessage m:
-                w.Write((byte)Tag.LobbyChoice); w.Write((byte)m.Choice); w.Write(m.Value); w.Write(m.Revision);
+                w.Write((byte)Tag.LobbyChoice);
+                w.Write((byte)m.Choice);
+                w.Write(m.Value);
+                w.Write(m.Revision);
                 break;
+
             case ChatMessage m:
-                w.Write((byte)Tag.Chat); w.Write(m.Sender); WriteString(w, m.Text); w.Write(m.Team);
+                w.Write((byte)Tag.Chat);
+                w.Write(m.Sender);
+                WriteString(w, m.Text);
+                w.Write(m.Team);
                 break;
+
             case LinkMessage m:
-                w.Write((byte)Tag.Link); w.Write(m.Faction); w.Write(m.Ping); w.Write(m.Jitter); w.Write(m.Delay);
-                w.Write(m.Silence); w.Write(m.Returning);
+                w.Write((byte)Tag.Link);
+                w.Write(m.Faction);
+                w.Write(m.Ping);
+                w.Write(m.Jitter);
+                w.Write(m.Delay);
+                w.Write(m.Silence);
+                w.Write(m.Returning);
                 break;
-            case SetTeamMessage m: w.Write((byte)Tag.SetTeam); w.Write(m.Team); break;
+
+            case SetTeamMessage m:
+                w.Write((byte)Tag.SetTeam);
+                w.Write(m.Team);
+                break;
+
             case StartMessage m:
-                w.Write((byte)Tag.Start); w.Write(m.Seed); WriteSlots(w, m.Slots); w.Write(m.YourFaction);
-                WriteString(w, m.RejoinToken); w.Write(m.Rejoin); w.Write((byte)m.Mode);
+                w.Write((byte)Tag.Start);
+                w.Write(m.Seed);
+                WriteSlots(w, m.Slots);
+                w.Write(m.YourFaction);
+                WriteString(w, m.RejoinToken);
+                w.Write(m.Rejoin);
+                w.Write((byte)m.Mode);
+
                 if (m.Options != default || m.Slots.Any(s => s.Color != byte.MaxValue || s.Position != byte.MaxValue || s.Ready || s.Reroll))
                     WriteOptions(w, m.Options, m.Slots);
+
                 break;
-            case InputMessage m: w.Write((byte)Tag.Input); w.Write(m.Tick); WriteCommands(w, m.Commands); break;
+
+            case InputMessage m:
+                w.Write((byte)Tag.Input);
+                w.Write(m.Tick);
+                WriteCommands(w, m.Commands);
+                break;
+
             case FrameMessage m:
                 w.Write((byte)Tag.Frame);
                 w.Write(m.Tick);
                 WriteCommands(w, m.Commands);
                 WriteIds(w, m.Takeovers);
                 WriteCount(w, m.Returns.Count);
+
                 foreach (var ret in m.Returns)
                 {
                     w.Write(ret.Faction);
                     w.Write(ret.FromTick);
                 }
                 break;
-            case CaughtUpMessage m: w.Write((byte)Tag.CaughtUp); w.Write(m.Tick); break;
-            case PauseMessage m: w.Write((byte)Tag.Pause); w.Write(m.Paused); WriteString(w, m.By); break;
-            case ChecksumMessage m: w.Write((byte)Tag.Checksum); w.Write(m.Tick); w.Write(m.Value); break;
-            case DesyncMessage m: w.Write((byte)Tag.Desync); w.Write(m.Tick); break;
-            default: throw new NotSupportedException($"Cannot encode {message.GetType().Name}.");
+
+            case CaughtUpMessage m:
+                w.Write((byte)Tag.CaughtUp);
+                w.Write(m.Tick);
+                break;
+
+            case PauseMessage m:
+                w.Write((byte)Tag.Pause);
+                w.Write(m.Paused);
+                WriteString(w, m.By);
+                break;
+
+            case ChecksumMessage m:
+                w.Write((byte)Tag.Checksum);
+                w.Write(m.Tick);
+                w.Write(m.Value);
+                break;
+
+            case DesyncMessage m:
+                w.Write((byte)Tag.Desync);
+                w.Write(m.Tick);
+                break;
+
+            default:
+                throw new NotSupportedException($"Cannot encode {message.GetType().Name}.");
         }
+
         w.Flush();
+
         return stream.ToArray();
     }
 
@@ -83,6 +154,7 @@ public static class NetCodec
     {
         if (data.Length == 0 || data.Length > MaxMessageBytes)
             throw new FormatException("Bad message size.");
+
         try
         {
             using var r = new BinaryReader(new MemoryStream(data), Encoding.UTF8);
@@ -116,32 +188,46 @@ public static class NetCodec
 
     private static void WriteOptions(BinaryWriter w, MatchOptions options, IReadOnlyList<NetSlot> slots)
     {
-        w.Write((byte)options.Preset); w.Write(options.HideStarts); w.Write(options.SandboxGold);
-        w.Write(options.ExtraCap); w.Write(options.FreeUpkeep);
+        w.Write((byte)options.Preset);
+        w.Write(options.HideStarts);
+        w.Write(options.SandboxGold);
+        w.Write(options.ExtraCap);
+        w.Write(options.FreeUpkeep);
+
         foreach (var slot in slots)
         {
-            w.Write(slot.Color); w.Write(slot.Position); w.Write(slot.Ready); w.Write(slot.Reroll);
+            w.Write(slot.Color);
+            w.Write(slot.Position);
+            w.Write(slot.Ready);
+            w.Write(slot.Reroll);
         }
     }
 
     private static MatchOptions ReadOptions(BinaryReader r, List<NetSlot> slots, MatchMode mode)
     {
         var options = new MatchOptions(ReadEnum<MatchPreset>(r), r.ReadBoolean(), r.ReadInt32(), r.ReadByte(), r.ReadBoolean());
-        if (!options.AllowedIn(mode)) throw new FormatException("Invalid match options.");
+        if (!options.AllowedIn(mode))
+            throw new FormatException("Invalid match options.");
+
         for (int i = 0; i < slots.Count; i++)
         {
             byte color = r.ReadByte(), position = r.ReadByte();
-            if (color is >= 6 and < 255 || position is >= 4 and < 255) throw new FormatException("Invalid slot.");
+            if (color is >= 6 and < 255 || position is >= 4 and < 255)
+                throw new FormatException("Invalid slot.");
+
             slots[i] = slots[i] with { Color = color, Position = position, Ready = r.ReadBoolean(), Reroll = r.ReadBoolean() };
         }
+
         // Open seats may keep a preferred colour. Occupied seats either have a complete
         // permutation or use the legacy/random sentinel for every start.
         var players = slots.Where(s => s.Kind != NetSlotKind.Empty).ToArray();
         var colors = players.Where(s => s.Color != byte.MaxValue).Select(s => s.Color).ToArray();
+
         if (colors.Distinct().Count() != colors.Length ||
             players.Any(s => s.Position != byte.MaxValue) &&
             (players.Any(s => s.Position >= players.Length) || players.Select(s => s.Position).Distinct().Count() != players.Length))
             throw new FormatException("Duplicate colour or invalid start order.");
+
         return options;
     }
 
@@ -149,9 +235,12 @@ public static class NetCodec
     {
         var slots = ReadSlots(r);
         var mode = ReadOptionalMode(r);
-        if (r.BaseStream.Position == r.BaseStream.Length) return new LobbyMessage(slots, mode);
+        if (r.BaseStream.Position == r.BaseStream.Length)
+            return new LobbyMessage(slots, mode);
+
         int seed = r.ReadInt32(), countdown = r.ReadByte(), revision = r.ReadInt32();
-        if (countdown > 3) throw new FormatException("Invalid countdown.");
+        if (countdown > 3)
+            throw new FormatException("Invalid countdown.");
         return new LobbyMessage(slots, mode, seed, ReadOptions(r, slots, mode), (byte)countdown, revision);
     }
 
@@ -164,10 +253,13 @@ public static class NetCodec
         bool rejoin = r.ReadBoolean();
         var mode = ReadOptionalMode(r);
         var options = r.BaseStream.Position == r.BaseStream.Length ? default : ReadOptions(r, slots, mode);
+
         if (options.Preset == MatchPreset.Siege &&
             slots.Where(s => s.Kind != NetSlotKind.Empty).Select(s => s.Team).Distinct().Count() != 2)
             throw new FormatException("Siege requires two teams.");
-        if (faction < 0 || faction >= slots.Count) throw new FormatException("Invalid player.");
+
+        if (faction < 0 || faction >= slots.Count)
+            throw new FormatException("Invalid player.");
         return new StartMessage(seed, slots, faction, token, rejoin, mode, options);
     }
 
@@ -175,8 +267,10 @@ public static class NetCodec
     {
         int count = ReadCount(r);
         var list = new List<FactionReturn>(count);
+
         for (int i = 0; i < count; i++)
             list.Add(new FactionReturn(r.ReadInt32(), r.ReadInt32()));
+
         return list;
     }
 
@@ -185,6 +279,7 @@ public static class NetCodec
         var bytes = Encoding.UTF8.GetBytes(s);
         if (bytes.Length > MaxStringBytes)
             throw new ArgumentException("String too long for the network.");
+
         w.Write((byte)bytes.Length);
         w.Write(bytes);
     }
@@ -203,6 +298,7 @@ public static class NetCodec
     {
         if (count > MaxListLength)
             throw new ArgumentException("List too long for the network.");
+
         w.Write((ushort)count);
     }
 
@@ -217,6 +313,7 @@ public static class NetCodec
     private static void WriteSlots(BinaryWriter w, IReadOnlyList<NetSlot> slots)
     {
         WriteCount(w, slots.Count);
+
         foreach (var s in slots)
         {
             w.Write((byte)s.Kind);
@@ -230,15 +327,20 @@ public static class NetCodec
     private static List<NetSlot> ReadSlots(BinaryReader r)
     {
         int count = ReadCount(r);
-        if (count is < 1 or > 4) throw new FormatException("Invalid lobby size.");
+        if (count is < 1 or > 4)
+            throw new FormatException("Invalid lobby size.");
+
         var slots = new List<NetSlot>(count);
+
         for (int i = 0; i < count; i++)
         {
             var kind = (NetSlotKind)r.ReadByte();
             if (!Enum.IsDefined(kind))
                 throw new FormatException("Bad slot kind.");
+
             slots.Add(new NetSlot(kind, ReadString(r), r.ReadByte(), r.ReadByte(), r.ReadInt32()));
         }
+
         return slots;
     }
 
@@ -246,14 +348,17 @@ public static class NetCodec
     {
         int count = ReadCount(r);
         var list = new List<int>(count);
+
         for (int i = 0; i < count; i++)
             list.Add(r.ReadInt32());
+
         return list;
     }
 
     private static void WriteIds(BinaryWriter w, IReadOnlyList<int> ids)
     {
         WriteCount(w, ids.Count);
+
         foreach (int id in ids)
             w.Write(id);
     }
@@ -261,51 +366,99 @@ public static class NetCodec
     private static void WriteCommands(BinaryWriter w, IReadOnlyList<Command> commands)
     {
         WriteCount(w, commands.Count);
+
         foreach (var command in commands)
         {
             switch (command)
             {
                 case AidCommand c:
-                    w.Write((byte)CommandTag.Aid); w.Write(c.FactionId); w.Write(c.AllyId); w.Write((byte)c.Kind);
-                    w.Write(c.Amount); WriteIds(w, c.UnitIds);
+                    w.Write((byte)CommandTag.Aid);
+                    w.Write(c.FactionId);
+                    w.Write(c.AllyId);
+                    w.Write((byte)c.Kind);
+                    w.Write(c.Amount);
+                    WriteIds(w, c.UnitIds);
                     break;
+
                 case MoveCommand c:
-                    w.Write((byte)CommandTag.Move); w.Write(c.FactionId); WriteIds(w, c.UnitIds);
-                    w.Write(c.Target.X); w.Write(c.Target.Y); w.Write((byte)c.Mode);
+                    w.Write((byte)CommandTag.Move);
+                    w.Write(c.FactionId);
+                    WriteIds(w, c.UnitIds);
+                    w.Write(c.Target.X);
+                    w.Write(c.Target.Y);
+                    w.Write((byte)c.Mode);
                     break;
+
                 case AttackCommand c:
-                    w.Write((byte)CommandTag.Attack); w.Write(c.FactionId); WriteIds(w, c.UnitIds); w.Write(c.TargetId);
+                    w.Write((byte)CommandTag.Attack);
+                    w.Write(c.FactionId);
+                    WriteIds(w, c.UnitIds);
+                    w.Write(c.TargetId);
                     break;
+
                 case RecruitCommand c:
-                    w.Write((byte)CommandTag.Recruit); w.Write(c.FactionId); w.Write(c.BuildingId); WriteString(w, c.UnitTypeId);
+                    w.Write((byte)CommandTag.Recruit);
+                    w.Write(c.FactionId);
+                    w.Write(c.BuildingId);
+                    WriteString(w, c.UnitTypeId);
                     break;
+
                 case BuildCommand c:
-                    w.Write((byte)CommandTag.Build); w.Write(c.FactionId); WriteString(w, c.BuildingTypeId);
-                    w.Write(c.Anchor.X); w.Write(c.Anchor.Y);
+                    w.Write((byte)CommandTag.Build);
+                    w.Write(c.FactionId);
+                    WriteString(w, c.BuildingTypeId);
+                    w.Write(c.Anchor.X);
+                    w.Write(c.Anchor.Y);
                     break;
+
                 case UpgradeCommand c:
-                    w.Write((byte)CommandTag.Upgrade); w.Write(c.FactionId); w.Write(c.BuildingId);
+                    w.Write((byte)CommandTag.Upgrade);
+                    w.Write(c.FactionId);
+                    w.Write(c.BuildingId);
                     break;
+
                 case DemolishCommand c:
-                    w.Write((byte)CommandTag.Demolish); w.Write(c.FactionId); w.Write(c.BuildingId);
+                    w.Write((byte)CommandTag.Demolish);
+                    w.Write(c.FactionId);
+                    w.Write(c.BuildingId);
                     break;
+
                 case ProposePeaceCommand c:
-                    w.Write((byte)CommandTag.ProposePeace); w.Write(c.FactionId); w.Write(c.OtherFactionId);
+                    w.Write((byte)CommandTag.ProposePeace);
+                    w.Write(c.FactionId);
+                    w.Write(c.OtherFactionId);
                     break;
+
                 case AnswerPeaceCommand c:
-                    w.Write((byte)CommandTag.AnswerPeace); w.Write(c.FactionId); w.Write(c.OtherFactionId); w.Write(c.Accept);
+                    w.Write((byte)CommandTag.AnswerPeace);
+                    w.Write(c.FactionId);
+                    w.Write(c.OtherFactionId);
+                    w.Write(c.Accept);
                     break;
+
                 case DeclareWarCommand c:
-                    w.Write((byte)CommandTag.DeclareWar); w.Write(c.FactionId); w.Write(c.OtherFactionId);
+                    w.Write((byte)CommandTag.DeclareWar);
+                    w.Write(c.FactionId);
+                    w.Write(c.OtherFactionId);
                     break;
+
                 case ChooseDoctrineCommand c:
-                    w.Write((byte)CommandTag.ChooseDoctrine); w.Write(c.FactionId); WriteString(w, c.DoctrineId);
+                    w.Write((byte)CommandTag.ChooseDoctrine);
+                    w.Write(c.FactionId);
+                    WriteString(w, c.DoctrineId);
                     break;
+
                 case SetRallyCommand c:
-                    w.Write((byte)CommandTag.Rally); w.Write(c.FactionId); w.Write(c.BuildingId);
+                    w.Write((byte)CommandTag.Rally);
+                    w.Write(c.FactionId);
+                    w.Write(c.BuildingId);
                     w.Write(c.Point.HasValue);
-                    if (c.Point is { } point) { w.Write(point.X); w.Write(point.Y); }
+
+                    if (c.Point is { } point)
+                    { w.Write(point.X); w.Write(point.Y); }
+
                     break;
+
                 default:
                     throw new NotSupportedException($"Cannot encode {command.GetType().Name}.");
             }
@@ -316,6 +469,7 @@ public static class NetCodec
     {
         int count = ReadCount(r);
         var commands = new List<Command>(count);
+
         for (int i = 0; i < count; i++)
         {
             commands.Add((CommandTag)r.ReadByte() switch
@@ -335,6 +489,7 @@ public static class NetCodec
                 var tag => throw new FormatException($"Unknown command tag {(byte)tag}."),
             });
         }
+
         return commands;
     }
 
@@ -356,6 +511,7 @@ public static class NetCodec
     {
         if (r.BaseStream.Position == r.BaseStream.Length)
             return MatchMode.Versus;
+
         var mode = (MatchMode)r.ReadByte();
         return Enum.IsDefined(mode) ? mode : throw new FormatException("Bad match mode.");
     }

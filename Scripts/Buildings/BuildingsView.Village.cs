@@ -37,9 +37,11 @@ public partial class BuildingsView
         int frame = (int)(_villageTime * 10);
         if (frame == _villageFrame)
             return;
+
         _villageFrame = frame;
         _village.QueueRedraw();
         _villageLight.Visible = _match.NightAmount > 0.01f;
+
         if (_villageLight.Visible)
         {
             _villageLight.Modulate = _match.Lit(Colors.White) * _match.NightAmount;
@@ -52,15 +54,19 @@ public partial class BuildingsView
             var b = view.Building;
             if (!b.Type.IsCapital || !view.Visible || view.Ghost)
                 continue;
+
             int barracks = 0, investment = 0;
+
             foreach (var other in _match.Sim.Buildings)
             {
                 if (b.FactionId != other.FactionId || !other.IsComplete)
                     continue;
+
                 if (other.Type.UnlocksUnits)
                     barracks++;
                 investment += other.Invested;
             }
+
             int stage = barracks >= 3 && investment >= 950 ? 3 : barracks >= 1 && investment >= 250 ? 2 : 1;
             view.ShowCapital(stage);
         }
@@ -70,14 +76,18 @@ public partial class BuildingsView
     {
         _litPlots.Clear();
         _plots.Clear();
+
         if (_match.Camera.ZoomLevel < 0.5f)
             return;
+
         var bounds = _match.Camera.VisibleRect.Grow(220);
+
         foreach (var view in _views.Values)
         {
             var b = view.Building;
             if (!view.Visible || view.Ghost || !b.IsComplete || !bounds.HasPoint(view.Position))
                 continue;
+
             if (b.Type.IsCapital)
                 DrawTown(b, view.CapitalStage);
             else if (b.Type.IsMine && b.Deposit is { IsExhausted: false })
@@ -97,15 +107,18 @@ public partial class BuildingsView
         Plot(b, Prop.Fire, -1, 3);
         Plot(b, sacked ? Prop.Rubble : Prop.Cart, 3, 3);
         Plot(b, stage >= 2 ? Prop.Cottage : Prop.Tent, 4, 1);
+
         if (stage >= 2)
         {
             Plot(b, sacked ? Prop.Rubble : Prop.Cottage, -2, 2);
             Plot(b, Prop.Well, 3, 4);
             Plot(b, Prop.Market, -2, 4);
             Plot(b, Prop.Lamp, 2, 4);
+
             if (!sacked)
                 Plot(b, Prop.Mason, -1, 4);
         }
+
         if (stage == 3)
         {
             Plot(b, Prop.Statue, 0, 5);
@@ -114,6 +127,7 @@ public partial class BuildingsView
             Plot(b, sacked ? Prop.Rubble : Prop.Cottage, 4, 3);
             Plot(b, Prop.Market, 5, 2);
         }
+
         // Army size is private. Only one's own capital displays the mustering flags.
         if (b.FactionId == _match.LocalFactionId && _match.Sim.GetFaction(b.FactionId) is { Population: >= 20 })
         {
@@ -126,6 +140,7 @@ public partial class BuildingsView
     {
         var cell = new Cell(b.Anchor.X + dx, b.Anchor.Y + dy);
         var map = _match.Sim.Map;
+
         if (!map.InBounds(cell) || !_match.Fog.IsVisible(cell) || map.GetTerrain(cell) != Terrain.Grass
             || map.IsOccupied(cell) || _match.Sim.DepositAt(cell) != null || !_plots.Add(cell))
             return;
@@ -133,12 +148,15 @@ public partial class BuildingsView
         // A roof tucked under a wall would look like a second door on that wall.
         if (prop == Prop.Cottage && map.IsOccupied(new Cell(cell.X, cell.Y - 1)))
             return;
+
         int phase = b.Id + cell.X + 3 * cell.Y;
         var foot = SimConvert.ToWorld(cell.Center) + new Vector2(0, 10);
+
         if (prop != Prop.Mason)
         {
             _village.DrawTextureRect(_halo, new Rect2(foot - new Vector2(26, 13), new Vector2(52, 23)),
                 false, new Color(0.26f, 0.15f, 0.07f, 0.55f));
+
             // Worn ground around the small buildings. Stay inside the tile, clear of nearby roads.
             for (int i = 0; i < 12; i++)
             {
@@ -148,11 +166,13 @@ public partial class BuildingsView
                 _village.DrawRect(new Rect2(foot + new Vector2(dxStone, dyStone), new Vector2(4, 2)), color);
             }
         }
+
         if (prop == Prop.Mason)
         {
             float pace = Mathf.Sin(phase + _villageTime * 1.4f);
             foot += new Vector2(Mathf.Round(pace * 11), Mathf.Round(pace * 3));
         }
+
         int frame = (_villageFrame / 2 + phase) % ArtLayout.BuildingFrames;
         const int n = ArtLayout.VillageSize;
         var source = new Rect2(n * frame, (int)prop * n, n, n);
@@ -164,6 +184,7 @@ public partial class BuildingsView
         {
             Vector2 start = prop == Prop.Cottage ? foot + new Vector2(6, -32) : foot + Vector2.Up * 14;
             BuildingView.DrawPlume(_village, _halo, start, _match.Wind, _villageTime + phase, 2.8f);
+
             if (prop == Prop.Fire)
             {
                 for (int i = 0; i < 5; i++)
@@ -175,10 +196,15 @@ public partial class BuildingsView
                 }
             }
         }
+
         float glow = prop switch
         {
             Prop.Fire => 38 + 4 * Mathf.Sin(_villageTime * 8 + phase),
-            Prop.Lamp => 31, Prop.Cottage => 24, Prop.Rubble => 20, Prop.Tent => 16, _ => 0
+            Prop.Lamp => 31,
+            Prop.Cottage => 24,
+            Prop.Rubble => 20,
+            Prop.Tent => 16,
+            _ => 0
         };
         if (glow > 0)
             _litPlots.Add((rect, source, glow));

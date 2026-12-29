@@ -15,9 +15,11 @@ public class TranslationsTests
         var field = new StringBuilder();
         var record = new List<string>();
         bool quoted = false;
+
         for (int i = 0; i < text.Length; i++)
         {
             char c = text[i];
+
             if (quoted)
             {
                 if (c == '"' && i + 1 < text.Length && text[i + 1] == '"')
@@ -31,34 +33,42 @@ public class TranslationsTests
                     field.Append(c);
                 continue;
             }
+
             switch (c)
             {
                 case '"':
                     quoted = true;
                     break;
+
                 case ',':
                     record.Add(field.ToString());
                     field.Clear();
                     break;
+
                 case '\n':
                     record.Add(field.ToString());
                     field.Clear();
                     records.Add(record);
                     record = new List<string>();
                     break;
+
                 case '\r':
                     break;
+
                 default:
                     field.Append(c);
                     break;
             }
         }
+
         Assert.That(quoted, Is.False, "an unterminated quote at the end of the file");
+
         if (field.Length > 0 || record.Count > 0)
         {
             record.Add(field.ToString());
             records.Add(record);
         }
+
         return records;
     }
 
@@ -69,6 +79,7 @@ public class TranslationsTests
         var records = ReadCsv(text);
 
         Assert.That(records[0], Is.EqualTo(new[] { "keys", "en", "ru" }));
+
         foreach (var record in records)
         {
             Assert.That(record, Has.Count.EqualTo(3), $"record '{record[0]}' must have key, en and ru");
@@ -76,6 +87,7 @@ public class TranslationsTests
             Assert.That(record.Any(f => f.Contains('\n')), Is.False,
                 $"record '{record[0]}' spans several lines (a broken quote?); write line breaks as \\n");
         }
+
         var keys = records.Select(r => r[0]).ToList();
         Assert.That(keys.GroupBy(k => k).Where(g => g.Count() > 1).Select(g => g.Key), Is.Empty, "duplicate keys");
     }
@@ -85,6 +97,7 @@ public class TranslationsTests
     {
         string text = File.ReadAllText(Path.Combine(TestMaps.ProjectRoot(), "Translations", "strings.csv"));
         var placeholder = new Regex(@"\{(\d+)(:[^}]*)?\}");
+
         foreach (var record in ReadCsv(text).Skip(1))
         {
             var en = placeholder.Matches(record[1]).Select(m => m.Groups[1].Value).Distinct().Order();

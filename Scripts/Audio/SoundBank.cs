@@ -12,8 +12,10 @@ public enum Sound
     ArrowShot,
     ArrowHit,
     BuildingHit,
+
     /// <summary>A catapult's arm swings: a wooden creak, a whoosh and a thump.</summary>
     CatapultShot,
+
     /// <summary>A catapult's stone comes down: a heavy thud with grit.</summary>
     StoneImpact,
     UnitDeath,
@@ -24,18 +26,25 @@ public enum Sound
     Alert,
     Victory,
     Defeat,
+
     /// <summary>"Can't do that": a refused order (no gold, a blocked site, a full army).</summary>
     Deny,
+
     /// <summary>A soft acknowledgement of an order.</summary>
     Order,
+
     /// <summary>Coins clinking: gold taken from a fallen enemy building.</summary>
     Coin,
+
     /// <summary>A low war horn, two long notes: a wave of the horde is coming (Defense).</summary>
     Horn,
+
     /// <summary>A bright little fanfare: one of yours earned a veteran's rank.</summary>
     Promotion,
+
     /// <summary>A dragon breathes: a low growl swelling into a roaring rush of flame.</summary>
     DragonFire,
+
     /// <summary>Fire bursting over the ground: a soft thump and crackling.</summary>
     FireBurst,
 }
@@ -61,8 +70,10 @@ public sealed partial class SoundBank : IDisposable
                 _ => 1,
             };
             var takes = new AudioStreamWav[count];
+
             for (int i = 0; i < count; i++)
                 takes[i] = sound is Sound.Hooves or Sound.Deflection ? Percussion(sound) : Load(Name(sound, i));
+
             _takes.Add(sound, takes);
         }
     }
@@ -83,10 +94,12 @@ public sealed partial class SoundBank : IDisposable
         var takes = _takes[sound];
         if (takes.Length == 1)
             return takes[0];
+
         int index = _last.TryGetValue(sound, out int last)
             ? (last + 1 + _random.Next(takes.Length - 1)) % takes.Length
             : _random.Next(takes.Length);
         _last[sound] = index;
+
         return takes[index];
     }
 
@@ -113,6 +126,7 @@ public sealed partial class SoundBank : IDisposable
         foreach (var takes in _takes.Values)
             foreach (var take in takes)
                 take.Dispose();
+
         _takes.Clear();
     }
 }

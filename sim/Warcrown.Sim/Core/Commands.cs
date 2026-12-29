@@ -13,6 +13,7 @@ public enum MoveMode
 {
     /// <summary>Walk there ignoring enemies (retreat).</summary>
     Move,
+
     /// <summary>Walk there, fighting enemies met on the way.</summary>
     AttackMove,
 }

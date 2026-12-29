@@ -39,6 +39,7 @@ public partial class MatchController : Node2D
                 _hud.ShowNotice(Tr("HUD_DECLINED"));
                 return;
             }
+
             Net.QueueLocal(command, Sim);
         }
         else
@@ -102,6 +103,7 @@ public partial class MatchController : Node2D
     public System.Collections.Generic.IReadOnlyList<Biome>? MapBiomes { get; private set; }
 
     public Biome BiomeAt(Cell cell) => MapBiomes?[cell.Y * Sim.Map.Width + cell.X] ?? Biome.Meadow;
+
     public IReadOnlyList<BotBrain> Bots => _bots;
     public Selection Selection { get; } = new();
     public CameraController Camera { get; private set; } = null!;
@@ -113,8 +115,10 @@ public partial class MatchController : Node2D
     {
         _night = new CanvasModulate { Name = "Night", Color = Colors.White };
         AddChild(_night);
+
         var rules = GameRules.Parse(ReadText(RulesPath));
         ActualSeed = Config.Seed ?? (int)(GD.Randi() & int.MaxValue);
+
         // Every match is on a new map, sized and laid out for the sides at the start; the seed (the "map number" in the
         // menu) and their number reproduce it exactly, which is also how network players all get the same map.
         var map = MapGenerator.Generate(ActualSeed, Config.Slots.Count, Config.Mode, Config.Options.Preset);
@@ -127,6 +131,7 @@ public partial class MatchController : Node2D
         FactionColors.UseDefense(Sim.Defense?.GarrisonFactionId ?? -1, Sim.Defense?.HordeFactionId ?? -1);
         Stats = new MatchStats();
         Fog = new Visibility(Sim.Map.Width, Sim.Map.Height);
+
         if (IsShowcase)
             Fog.RevealAll();
         else
@@ -143,18 +148,22 @@ public partial class MatchController : Node2D
         {
             for (int i = 0; i < 65 * Simulation.TicksPerSecond && !Sim.IsOver; i++)
                 StepOnce();
+
             Sim.TakeEvents();
         }
 
         Camera = GetNode<CameraController>("Camera");
+
         var worldSize = new Vector2(Sim.Map.Width, Sim.Map.Height) * SimConvert.TileSize;
         Camera.SetBounds(new Rect2(Vector2.Zero, worldSize).Grow(SimConvert.TileSize * 2));
         Camera.CenterOn(StartingFocus() ?? worldSize / 2);
 
         Map = GetNode<MapView>("MapView");
         Map.Build(Sim.Map, MapBiomes, (GetParent() as Main)?.TerrainTiles);
+
         foreach (var deposit in Sim.Deposits)
             Map.ClearDecor(deposit.Anchor, GoldDeposit.Size);
+
         GetNode<DepositsView>("DepositsView").Initialize(this);
         _buildingsView = GetNode<BuildingsView>("Actors/BuildingsView");
         _buildingsView.Initialize(this);
@@ -186,6 +195,7 @@ public partial class MatchController : Node2D
         _sounds = GetNode<MatchSounds>("Sounds");
         _sounds.Initialize(this);
         GetNode<SelectionController>("SelectionController").Initialize(this);
+
         var placement = GetNode<BuildPlacement>("BuildPlacement");
         placement.Initialize(this);
         GetNode<DebugHud>("DebugHud").Initialize(this);
@@ -200,11 +210,13 @@ public partial class MatchController : Node2D
         _pauseMenu = PauseScene.Instantiate<PauseMenu>();
         AddChild(_pauseMenu);
         _pauseMenu.Initialize(this, placement);
+
         if (Net != null)
         {
             Net.DesyncDetected += _ => ShowNetworkProblem("NET_DESYNC");
             Net.PauseChanged += OnNetPauseChanged;
         }
+
         _alerts.Alerted += position =>
         {
             AttackAlerted?.Invoke(position);
@@ -251,6 +263,7 @@ public partial class MatchController : Node2D
             GetTree().Paused = paused;
         else
             Net.RequestPause(paused); // everyone stops (or goes on) together
+
         _pauseMenu.Visible = paused;
     }
 
@@ -276,32 +289,42 @@ public partial class MatchController : Node2D
             var home = SimConvert.ToWorld(capital.Position);
             if (IsShowcase)
                 return home;
+
             // Keep the first mine above the build bar, even with its placement hint open.
             var ore = home;
             float best = float.MaxValue;
+
             foreach (var deposit in Sim.Deposits)
             {
                 if (deposit.MineId != 0 || !Fog.IsAnyVisible(deposit.Anchor, GoldDeposit.Size))
                     continue;
+
                 var point = SimConvert.ToWorld(deposit.Center);
                 float distance = home.DistanceSquaredTo(point);
                 if (distance < best)
                     (ore, best) = (point, distance);
             }
+
             if (ore == home || best > Mathf.Pow(16 * SimConvert.TileSize, 2))
                 return home;
+
             var size = Camera.GetViewportRect().Size;
             var span = (ore - home).Abs();
             if (span.Y + 210 > size.Y || span.X + 160 > size.X)
                 Camera.SetZoomIndex(1);
+
             var focus = (home + ore) * 0.5f + Vector2.Down * (32f / Camera.ZoomLevel);
+
             // The resource bar, unlike the bottom row, stays full size on narrow viewports.
             focus.Y = Mathf.Min(focus.Y, ore.Y + (size.Y / 2f - 78f) / Camera.ZoomLevel);
+
             return focus;
         }
+
         foreach (var unit in Sim.Units)
             if (unit.FactionId == LocalFactionId)
                 return SimConvert.ToWorld(unit.Position);
+
         return null;
     }
 
@@ -310,6 +333,7 @@ public partial class MatchController : Node2D
     {
         if (IsShowcase)
             GetViewport().SizeChanged -= FrameShowcase;
+
         EndHitStop();
         Net?.Dispose();
         UnitSheets.Dispose();
@@ -337,6 +361,7 @@ public partial class MatchController : Node2D
     {
         if (Sim.Tick == _fogTick)
             return;
+
         _fogTick = Sim.Tick;
         Fog.Update(Sim, LocalTeam);
     }

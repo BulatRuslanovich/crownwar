@@ -9,14 +9,17 @@ public static class UiMotion
     public static void FitDialog(CenterContainer center)
     {
         var backdrop = center.GetParent<Control>();
+
         void Fit()
         {
             if (center.Size.X <= 0 || center.Size.Y <= 0 || backdrop.Size.X <= 12 || backdrop.Size.Y <= 12)
                 return;
+
             center.PivotOffset = center.Size / 2;
             var available = (backdrop.Size - Vector2.One * 12) / center.Size;
             center.Scale = Vector2.One * Mathf.Min(1f, Mathf.Min(available.X, available.Y));
         }
+
         backdrop.Resized += Fit;
         center.Resized += Fit;
         Fit();
@@ -26,15 +29,19 @@ public static class UiMotion
     public static void FitOverlay(Control panel, float anchor = 0.5f, float widthFraction = 1f)
     {
         var viewport = panel.GetViewport();
+
         void Fit()
         {
             var size = viewport.GetVisibleRect().Size;
             if (panel.Size.X <= 0 || panel.Size.Y <= 0 || size.X <= 16 || size.Y <= panel.Position.Y + 8)
                 return;
+
             panel.PivotOffset = new Vector2(panel.Size.X * anchor, 0);
+
             float scale = Mathf.Min((size.X - 16) * widthFraction / panel.Size.X, (size.Y - panel.Position.Y - 8) / panel.Size.Y);
             panel.Scale = Vector2.One * Mathf.Min(1, scale);
         }
+
         panel.Resized += Fit;
         viewport.SizeChanged += Fit;
         panel.TreeExiting += () => viewport.SizeChanged -= Fit;
@@ -53,6 +60,7 @@ public static class UiMotion
     {
         control.PivotOffset = control.Size / 2f;
         var tween = control.CreateTween();
+
         if (down)
             tween.TweenProperty(control, "scale", new Vector2(0.94f, 0.94f), 0.05).SetEase(Tween.EaseType.Out);
         else

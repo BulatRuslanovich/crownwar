@@ -22,18 +22,22 @@ public partial class MatchController
     private void BecomeShowcase()
     {
         Camera.UserControl = false;
+
         // Start on a castle with room for the menu on its left.
         var worldSize = new Vector2(Sim.Map.Width, Sim.Map.Height) * SimConvert.TileSize;
         Camera.SetBounds(new Rect2(Vector2.Zero, worldSize));
+
         var castle = Sim.Buildings.Where(b => b.Type.IsCapital).MaxBy(b => b.Position.X);
         _showcaseFocus = castle == null ? worldSize / 2 : SimConvert.ToWorld(castle.Position);
         GetViewport().SizeChanged += FrameShowcase;
         FrameShowcase();
         _showcaseRetarget = 6.0;
+
         foreach (string path in new[] { "DebugHud", "SelectionController", "BuildPlacement", "Sounds", "FogView" })
         {
             var node = GetNode(path);
             node.ProcessMode = ProcessModeEnum.Disabled;
+
             if (node is CanvasLayer layer)
                 layer.Visible = false;
             else if (node is CanvasItem item)
@@ -59,20 +63,26 @@ public partial class MatchController
     private void UpdateShowcase(double delta)
     {
         _showcaseRetarget -= delta;
+
         if (_showcaseRetarget <= 0)
         {
             _showcaseRetarget = 9.0;
+
             if (_lastFight is { } fight)
                 _showcaseFocus = SimConvert.ToWorld(fight);
             else if (Sim.Buildings.Where(b => b.Type.IsCapital).ToList() is { Count: > 0 } castles)
                 _showcaseFocus = SimConvert.ToWorld(castles[(int)(GD.Randi() % castles.Count)].Position);
+
             _lastFight = null;
         }
+
         Camera.GlideTowards(ShowcaseCenter(), 3f, delta);
 
         if (!Sim.IsOver)
             return;
+
         _showcaseOverFor += delta;
+
         if (_showcaseOverFor > 6.0)
         {
             _showcaseOverFor = double.NegativeInfinity; // ask once

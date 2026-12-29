@@ -81,6 +81,7 @@ public sealed class PixelCanvas
     public int Height { get; }
     public Image Base { get; }
     public Image Mask { get; }
+
     /// <summary>What shines at night (lit windows, fires): drawn over the building, additively, after dusk.</summary>
     public Image Glow { get; }
 
@@ -106,12 +107,14 @@ public sealed class PixelCanvas
     {
         if (!Inside(x, y, out x, out y) || color.A <= 0f)
             return;
+
         if (color.A < 1f)
         {
             // Translucent paint (a shadow) darkens what is under it.
             var under = Base.GetPixel(x, y);
             color = under.A > 0f ? new Color(under.Lerp(color with { A = 1f }, color.A), under.A) : color;
         }
+
         Base.SetPixel(x, y, color);
         Mask.SetPixel(x, y, Colors.Transparent);
         _occupied[y * Width + x] = solid;
@@ -128,6 +131,7 @@ public sealed class PixelCanvas
     {
         if (!Inside(x, y, out x, out y))
             return;
+
         Base.SetPixel(x, y, Colors.Transparent);
         Mask.SetPixel(x, y, Colors.Transparent);
         _occupied[y * Width + x] = false;
@@ -138,6 +142,7 @@ public sealed class PixelCanvas
     {
         if (!Inside(x, y, out x, out y))
             return;
+
         Base.SetPixel(x, y, Colors.Transparent);
         Mask.SetPixel(x, y, new Color(shade, shade, shade));
         _occupied[y * Width + x] = true;
@@ -160,7 +165,9 @@ public sealed class PixelCanvas
                 float k = 1f - (nx * nx + ny * ny);
                 if (k <= 0f || !Inside(x + i, y + j, out int px, out int py))
                     continue;
+
                 k = Mathf.Sqrt(k);
+
                 var lit = new Color(color.R * k, color.G * k, color.B * k);
                 var was = Glow.GetPixel(px, py);
                 Glow.SetPixel(px, py, new Color(Mathf.Max(was.R, lit.R), Mathf.Max(was.G, lit.G), Mathf.Max(was.B, lit.B)));
@@ -175,6 +182,7 @@ public sealed class PixelCanvas
             {
                 if (!Inside(x + i, y + j, out int px, out int py))
                     continue;
+
                 Glow.SetPixel(px, py, color);
                 HasGlow = true;
             }
@@ -201,6 +209,7 @@ public sealed class PixelCanvas
     public void Disc(int cx, int cy, float radius, Color color)
     {
         int r = (int)Mathf.Ceil(radius);
+
         for (int y = -r; y <= r; y++)
             for (int x = -r; x <= r; x++)
                 if (x * x + y * y <= radius * radius)
@@ -212,14 +221,18 @@ public sealed class PixelCanvas
         int dx = Mathf.Abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
         int dy = -Mathf.Abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
         int err = dx + dy;
+
         while (true)
         {
             Px(x0, y0, color);
             if (x0 == x1 && y0 == y1)
                 break;
+
             int e2 = 2 * err;
-            if (e2 >= dy) { err += dy; x0 += sx; }
-            if (e2 <= dx) { err += dx; y0 += sy; }
+            if (e2 >= dy)
+            { err += dy; x0 += sx; }
+            if (e2 <= dx)
+            { err += dx; y0 += sy; }
         }
     }
 
@@ -234,12 +247,15 @@ public sealed class PixelCanvas
         light = Mathf.Clamp(light, -2f, 2f);
         if (FlatShading)
             return Mathf.RoundToInt(light);
+
         int low = (int)Mathf.Floor(light);
         float frac = light - low;
         int ax = x + Origin.X, ay = y + Origin.Y;
         float threshold = Bayer[(ay & 3) * 4 + (ax & 3)];
+
         // Dither only in the middle of the step: wide flat bands with a thin stippled seam read cleaner.
         float t = Mathf.Clamp((frac - 0.5f) * 2.2f + 0.5f, 0f, 1f);
+
         return Math.Clamp(t > threshold ? low + 1 : low, -2, 2);
     }
 
@@ -259,6 +275,7 @@ public sealed class PixelCanvas
                 float d = nx * nx + ny * ny;
                 if (d > 1f)
                     continue;
+
                 Shade(x, y, ramp, BallLight(nx, ny, d, flat) + bias);
             }
     }
@@ -282,9 +299,11 @@ public sealed class PixelCanvas
         float nz = Mathf.Sqrt(Mathf.Max(0f, 1f - d));
         float lambert = -0.55f * nx - 0.62f * ny + 0.56f * nz; // the sun's direction (-0.55, -0.62, 0.56)
         lambert = Mathf.Lerp(lambert, 0.35f - 0.4f * ny, flat);
+
         float light = lambert * 3.2f - 0.9f;
         if (d > 0.72f && nx + ny > 0.9f)
             light += 0.6f; // bounce light on the shadowed rim
+
         return light;
     }
 
@@ -312,6 +331,7 @@ public sealed class PixelCanvas
         float across = horizontal ? (j + 0.5f) / h : (i + 0.5f) / w; // 0 at the lit side
         float light = 1.3f - 3.2f * Mathf.Abs(across - 0.3f) - (across > 0.3f ? 0.6f * (across - 0.3f) : 0f);
         float along = horizontal ? (i + 0.5f) / w : (j + 0.5f) / h;
+
         return light + (horizontal ? 0f : 0.35f - 0.5f * along);
     }
 
@@ -344,12 +364,15 @@ public sealed class PixelCanvas
         var ab = b - a;
         float len2 = Mathf.Max(ab.LengthSquared(), 1e-4f);
         var normal = new Vector2(-ab.Y, ab.X).Normalized();
+
         // Turn the normal to face the sun (up-left), so the lit side of the rod is that one.
         if (normal.X + normal.Y > 0f)
             normal = -normal;
+
         float rMax = Mathf.Max(w0, w1) / 2f;
         int minX = (int)Mathf.Floor(Mathf.Min(x0, x1) - rMax - 1), maxX = (int)Mathf.Ceil(Mathf.Max(x0, x1) + rMax + 1);
         int minY = (int)Mathf.Floor(Mathf.Min(y0, y1) - rMax - 1), maxY = (int)Mathf.Ceil(Mathf.Max(y0, y1) + rMax + 1);
+
         for (int y = minY; y <= maxY; y++)
             for (int x = minX; x <= maxX; x++)
             {
@@ -359,6 +382,7 @@ public sealed class PixelCanvas
                 float r = Mathf.Lerp(w0, w1, t) / 2f;
                 if (offset.Length() > r + 0.15f)
                     continue;
+
                 float side = r > 0.6f ? offset.Dot(normal) / r : 0f; // 1 on the lit side
                 Shade(x, y, ramp, side * 1.3f - 0.1f + bias);
             }
@@ -373,7 +397,9 @@ public sealed class PixelCanvas
         var normal = new Vector2(-ab.Y, ab.X).Normalized();
         if (normal.X + normal.Y > 0f)
             normal = -normal;
+
         float r = width / 2f;
+
         for (int y = (int)Mathf.Floor(Mathf.Min(y0, y1) - r - 1); y <= (int)Mathf.Ceil(Mathf.Max(y0, y1) + r + 1); y++)
             for (int x = (int)Mathf.Floor(Mathf.Min(x0, x1) - r - 1); x <= (int)Mathf.Ceil(Mathf.Max(x0, x1) + r + 1); x++)
             {
@@ -382,6 +408,7 @@ public sealed class PixelCanvas
                 var offset = p - (a + ab * t);
                 if (offset.Length() > r + 0.15f)
                     continue;
+
                 float side = r > 0.6f ? offset.Dot(normal) / r : 0f;
                 TeamLit(x, y, side * 1.3f - 0.1f + bias);
             }
@@ -394,16 +421,21 @@ public sealed class PixelCanvas
     public void Polygon(Vector2[] points, Ramp? ramp, Func<int, int, float> light)
     {
         float minY = float.MaxValue, maxY = float.MinValue, minX = float.MaxValue, maxX = float.MinValue;
+
         foreach (var p in points)
         {
-            minY = Mathf.Min(minY, p.Y); maxY = Mathf.Max(maxY, p.Y);
-            minX = Mathf.Min(minX, p.X); maxX = Mathf.Max(maxX, p.X);
+            minY = Mathf.Min(minY, p.Y);
+            maxY = Mathf.Max(maxY, p.Y);
+            minX = Mathf.Min(minX, p.X);
+            maxX = Mathf.Max(maxX, p.X);
         }
+
         for (int y = (int)Mathf.Floor(minY); y <= (int)Mathf.Ceil(maxY); y++)
             for (int x = (int)Mathf.Floor(minX); x <= (int)Mathf.Ceil(maxX); x++)
             {
                 if (!Contains(points, new Vector2(x + 0.5f, y + 0.5f)))
                     continue;
+
                 if (ramp is { } r)
                     Shade(x, y, r, light(x, y));
                 else
@@ -414,12 +446,14 @@ public sealed class PixelCanvas
     private static bool Contains(Vector2[] poly, Vector2 p)
     {
         bool inside = false;
+
         for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
         {
             if ((poly[i].Y > p.Y) != (poly[j].Y > p.Y)
                 && p.X < (poly[j].X - poly[i].X) * (p.Y - poly[i].Y) / (poly[j].Y - poly[i].Y) + poly[i].X)
                 inside = !inside;
         }
+
         return inside;
     }
 
@@ -435,6 +469,7 @@ public sealed class PixelCanvas
                     continue;
                 if (IsSolid(x, y))
                     continue;
+
                 Px(x, y, new Color(0.08f, 0.06f, 0.12f, strength * (d < 0.35f ? 1.25f : 1f)), solid: false);
             }
     }
@@ -458,35 +493,48 @@ public sealed class PixelCanvas
     {
         var r = area ?? new Rect2I(0, 0, Width, Height);
         var add = new System.Collections.Generic.List<(int Index, Color Color, bool Team)>();
+
         for (int y = r.Position.Y; y < r.End.Y; y++)
         {
             for (int x = r.Position.X; x < r.End.X; x++)
             {
                 if (_occupied[y * Width + x])
                     continue;
+
                 int source = -1;
                 bool below = false;
-                if (y > r.Position.Y && _occupied[(y - 1) * Width + x]) { source = (y - 1) * Width + x; below = true; }
-                else if (x > r.Position.X && _occupied[y * Width + x - 1]) source = y * Width + x - 1;
-                else if (x < r.End.X - 1 && _occupied[y * Width + x + 1]) source = y * Width + x + 1;
-                else if (y < r.End.Y - 1 && _occupied[(y + 1) * Width + x]) source = (y + 1) * Width + x;
+
+                if (y > r.Position.Y && _occupied[(y - 1) * Width + x])
+                { source = (y - 1) * Width + x; below = true; }
+                else if (x > r.Position.X && _occupied[y * Width + x - 1])
+                    source = y * Width + x - 1;
+                else if (x < r.End.X - 1 && _occupied[y * Width + x + 1])
+                    source = y * Width + x + 1;
+                else if (y < r.End.Y - 1 && _occupied[(y + 1) * Width + x])
+                    source = (y + 1) * Width + x;
+
                 if (source < 0)
                     continue;
+
                 if (flat != null || below)
                 {
                     add.Add((y * Width + x, flat?.Invoke(bottomColor) ?? bottomColor, false));
                     continue;
                 }
+
                 var mask = Mask.GetPixel(source % Width, source / Width);
+
                 if (mask.A > 0f)
                 {
                     add.Add((y * Width + x, new Color(0.3f, 0.3f, 0.3f), true));
                     continue;
                 }
+
                 var c = Base.GetPixel(source % Width, source / Width);
                 add.Add((y * Width + x, Darken(c), false));
             }
         }
+
         foreach (var (i, color, team) in add)
         {
             if (team)
@@ -498,6 +546,7 @@ public sealed class PixelCanvas
             {
                 Base.SetPixel(i % Width, i / Width, color);
             }
+
             _occupied[i] = true;
         }
     }
@@ -520,27 +569,34 @@ public sealed class PixelCanvas
     {
         var warm = catchLight ?? new Color("ffe4a0");
         var changes = new System.Collections.Generic.List<(int X, int Y, Color? Base, float Mask)>();
+
         bool Empty(int x, int y) => x < area.Position.X || y < area.Position.Y || x >= area.End.X || y >= area.End.Y
                                     || !_occupied[y * Width + x];
+
         for (int y = area.Position.Y; y < area.End.Y; y++)
             for (int x = area.Position.X; x < area.End.X; x++)
             {
                 if (!_occupied[y * Width + x])
                     continue;
+
                 bool back = Empty(x + 1, y);
                 bool front = Empty(x, y - 1) || Empty(x - 1, y);
                 if (!back && !front)
                     continue;
+
                 var mask = Mask.GetPixel(x, y);
+
                 if (mask.A > 0f)
                 {
                     changes.Add((x, y, null, back ? 1f : Mathf.Min(1f, mask.R + 0.15f)));
                     continue;
                 }
+
                 var c = Base.GetPixel(x, y);
                 var lit = back ? c.Lerp(rim, strength) : c.Lerp(warm, strength * 0.4f);
                 changes.Add((x, y, new Color(lit.R, lit.G, lit.B, c.A), 0f));
             }
+
         foreach (var (x, y, color, shade) in changes)
         {
             if (color is { } b)
@@ -559,22 +615,26 @@ public sealed class PixelCanvas
     {
         float span = to - from;
         int steps = (int)Mathf.Ceil(Mathf.Abs(span) * radius * 1.5f) + 2;
+
         for (int s = 0; s <= steps; s++)
         {
             float t = s / (float)steps;
             float a = from + span * t;
             float w = thickness * Mathf.Sin(t * Mathf.Pi);
+
             for (float r = radius - w; r <= radius + 0.01f; r += 0.5f)
             {
                 int x = (int)Mathf.Round(cx + Mathf.Cos(a) * r), y = (int)Mathf.Round(cy + Mathf.Sin(a) * r);
                 if (!Inside(x, y, out int ax, out int ay) || _occupied[ay * Width + ax])
                     continue;
+
                 float lead = (radius - r) / Mathf.Max(0.5f, w); // 0 at the outer, leading edge
                 var color = Colors.White.Lerp(tint, Mathf.Clamp(lead * 1.4f, 0f, 1f));
                 float fade = alpha * (0.35f + 0.65f * t) * (1f - lead * 0.5f);
                 var under = Base.GetPixel(ax, ay);
                 if (under.A > 0f)
                     continue;
+
                 Base.SetPixel(ax, ay, color with { A = fade });
             }
         }
@@ -584,12 +644,14 @@ public sealed class PixelCanvas
     public Image Composite(Color team)
     {
         var image = Image.CreateEmpty(Width, Height, false, Image.Format.Rgba8);
+
         for (int y = 0; y < Height; y++)
             for (int x = 0; x < Width; x++)
             {
                 var m = Mask.GetPixel(x, y);
                 image.SetPixel(x, y, m.A > 0 ? new Color(team.R * m.R, team.G * m.G, team.B * m.B) : Base.GetPixel(x, y));
             }
+
         return image;
     }
 

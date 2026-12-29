@@ -132,6 +132,7 @@ public partial class MainMenu : Control
         button.Icon = Icons.Glyph(symbol);
         button.IconAlignment = HorizontalAlignment.Left;
         button.AddThemeConstantOverride("h_separation", 10);
+
         return button;
     }
 

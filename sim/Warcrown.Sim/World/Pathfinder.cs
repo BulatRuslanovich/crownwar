@@ -26,6 +26,7 @@ public sealed class Pathfinder
     private readonly CellFrontier _open = new();
     private readonly List<Cell> _cells = new();
     private readonly List<Cell> _tail = new();
+
     /// <summary>Route fields of recent group orders, most recently used first (see <see cref="FindPathViaField"/>).</summary>
     private readonly List<RouteField> _fields = new();
     private const int KeptFields = 4;
@@ -63,6 +64,7 @@ public sealed class Pathfinder
         var slot = Cell.FromPosition(to);
         if (!_map.AreConnected(start, goal))
             return FindPath(from, to, radius);
+
         var field = FieldTowards(goal);
         int s = _map.Index(start.X, start.Y);
         if (!field.Reaches(s))
@@ -70,6 +72,7 @@ public sealed class Pathfinder
 
         var cells = _cells;
         cells.Clear();
+
         for (int i = s; i != -1; i = field.Next(i))
         {
             var cell = new Cell(i % _map.Width, i / _map.Width);
@@ -77,13 +80,16 @@ public sealed class Pathfinder
             if (cell == slot)
                 return Smooth(cells, from, to, radius); // the slot lies on the way: stop there
         }
+
         if (slot != goal)
         {
             if (!SearchCells(goal, slot, _tail))
                 return FindPath(from, to, radius);
+
             for (int i = 1; i < _tail.Count; i++)
                 cells.Add(_tail[i]);
         }
+
         return Smooth(cells, from, to, radius);
     }
 
@@ -112,6 +118,7 @@ public sealed class Pathfinder
 
         field.Reset(goal);
         _fields.Insert(0, field);
+
         return field;
     }
 
@@ -129,6 +136,7 @@ public sealed class Pathfinder
         path.Clear();
         if (!_map.AreConnected(start, goal))
             return false;
+
         if (start == goal)
         {
             path.Add(start);
@@ -151,12 +159,14 @@ public sealed class Pathfinder
         _parent[startIndex] = -1;
         _seenStamp[startIndex] = _stamp;
         _open.Enqueue(startIndex, Heuristic(start.X, start.Y, goal.X, goal.Y));
+
         int width = _map.Width, height = _map.Height;
 
         while (_open.TryDequeue(out int current))
         {
             if (_closedStamp[current] == _stamp)
                 continue; // stale duplicate entry
+
             if (current == goalIndex)
             {
                 Reconstruct(goalIndex, path);
@@ -165,6 +175,7 @@ public sealed class Pathfinder
 
                 return true;
             }
+
             _closedStamp[current] = _stamp;
 
             int cx = current % width, cy = current / width;
@@ -174,16 +185,20 @@ public sealed class Pathfinder
                 int nx = cx + dx, ny = cy + dy;
                 if ((uint)nx >= (uint)width || (uint)ny >= (uint)height)
                     continue;
+
                 int next = current + dy * width + dx;
                 if (!_map.IsWalkableAt(next))
                     continue;
+
                 bool diagonal = dx != 0 && dy != 0;
+
                 // Diagonal neighbours are in bounds here, so both side cells are too.
                 if (diagonal && (!_map.IsWalkableAt(current + dx) || !_map.IsWalkableAt(current + dy * width)))
                     continue;
 
                 if (_closedStamp[next] == _stamp)
                     continue;
+
                 float g = gCurrent + (diagonal ? DiagonalCost : 1f);
                 if (_seenStamp[next] == _stamp && g >= _g[next])
                     continue;
@@ -194,12 +209,14 @@ public sealed class Pathfinder
                 _open.Enqueue(next, g + Heuristic(nx, ny, goal.X, goal.Y));
             }
         }
+
         return false; // unreachable despite matching components would be a bug, but fail safely
     }
 
     private void Remember(Route route, List<Cell> path)
     {
         List<Cell> copy;
+
         if (_oldestFirst.Count == CachedRoutes)
         {
             var oldest = _oldestFirst.Dequeue();
@@ -230,33 +247,41 @@ public sealed class Pathfinder
     {
         var waypoints = _waypoints;
         waypoints.Clear();
+
         Vector2 anchor = from;
         int i = 1;
         int last = cells.Count - 1;
+
         while (i <= last)
         {
             // The farthest cell ahead the body can walk to in a straight line: gallop out (1, 2, 4, ... cells) while the
             // corridor is clear, then narrow down between the last clear and the first blocked look. Every waypoint
             // taken has had its corridor checked, so the straight walk to it is sound even past a blocked look between.
             int clear = i, blocked = -1;
+
             for (int step = 1; clear < last; step *= 2)
             {
                 int probe = Math.Min(last, i + step);
+
                 if (!_map.IsCorridorClear(anchor, PointOf(probe), radius))
                 {
                     blocked = probe;
                     break;
                 }
+
                 clear = probe;
             }
+
             while (blocked > clear + 1)
             {
                 int mid = (clear + blocked) / 2;
+
                 if (_map.IsCorridorClear(anchor, PointOf(mid), radius))
                     clear = mid;
                 else
                     blocked = mid;
             }
+
             anchor = PointOf(clear);
             waypoints.Add(anchor);
             i = clear + 1;
@@ -265,6 +290,7 @@ public sealed class Pathfinder
         // Same-cell move: the loop adds nothing, but we still want to reach the exact point.
         if (waypoints.Count == 0 && Vector2.DistanceSquared(from, to) > 1e-6f)
             waypoints.Add(to);
+
         return waypoints;
 
         // The last cell targets the exact requested point; intermediate cells target their centers.
@@ -282,6 +308,7 @@ public sealed class Pathfinder
     {
         for (int i = goalIndex; i != -1; i = _parent[i])
             path.Add(new Cell(i % _map.Width, i / _map.Width));
+
         path.Reverse();
     }
 

@@ -21,6 +21,7 @@ internal sealed class CellFrontier
             Array.Resize(ref _heap, _heap.Length * 2);
 
         int node = _count++;
+
         while (node > 0)
         {
             int parent = (node - 1) / 4;
@@ -44,6 +45,7 @@ internal sealed class CellFrontier
         }
 
         cell = _heap[0].Cell;
+
         var last = _heap[--_count];
         int node = 0;
 
@@ -66,6 +68,7 @@ internal sealed class CellFrontier
         }
 
         _heap[node] = last;
+
         return true;
     }
 }

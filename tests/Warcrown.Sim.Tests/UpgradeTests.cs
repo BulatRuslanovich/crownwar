@@ -12,19 +12,30 @@ public class UpgradeTests
 
     private static readonly BuildingType Tower3 = TestMaps.Tower with
     {
-        Tier = 3, MaxHealth = 300, Attack = TestMaps.Tower.Attack! with { Damage = 30, Range = 5f },
+        Tier = 3,
+        MaxHealth = 300,
+        Attack = TestMaps.Tower.Attack! with { Damage = 30, Range = 5f },
     };
     private static readonly BuildingType Tower2 = TestMaps.Tower with
     {
-        Tier = 2, MaxHealth = 200, Attack = TestMaps.Tower.Attack! with { Damage = 20 },
-        NextTier = Tower3, UpgradeCost = 80, UpgradeTime = UpgradeSeconds,
+        Tier = 2,
+        MaxHealth = 200,
+        Attack = TestMaps.Tower.Attack! with { Damage = 20 },
+        NextTier = Tower3,
+        UpgradeCost = 80,
+        UpgradeTime = UpgradeSeconds,
     };
     private static readonly BuildingType Tower = TestMaps.Tower with { NextTier = Tower2, UpgradeCost = 50, UpgradeTime = UpgradeSeconds };
 
     private static readonly BuildingType Mine3 = TestMaps.Mine with { Tier = 3, MaxHealth = 300, YieldBonus = 4 };
     private static readonly BuildingType Mine2 = TestMaps.Mine with
     {
-        Tier = 2, MaxHealth = 200, YieldBonus = 2, NextTier = Mine3, UpgradeCost = 80, UpgradeTime = UpgradeSeconds,
+        Tier = 2,
+        MaxHealth = 200,
+        YieldBonus = 2,
+        NextTier = Mine3,
+        UpgradeCost = 80,
+        UpgradeTime = UpgradeSeconds,
     };
     private static readonly BuildingType Mine = TestMaps.Mine with { NextTier = Mine2, UpgradeCost = 50, UpgradeTime = UpgradeSeconds };
 
@@ -52,10 +63,12 @@ public class UpgradeTests
     {
         sim.Issue(new BuildCommand(0, typeId, new Cell(x, y)));
         sim.Step();
+
         var building = sim.Buildings.Single(b => b.Type.Id == typeId && b.FactionId == 0);
         RunSeconds(sim, Rules.GetBuildingType(typeId).BuildTime + 0.1f);
         Assert.That(building.IsComplete, Is.True);
         sim.TakeEvents();
+
         return building;
     }
 
@@ -87,6 +100,7 @@ public class UpgradeTests
         Assert.That(tower.Type.Tier, Is.EqualTo(2));
         Assert.That(tower.IsUpgrading, Is.False);
         Assert.That((tower.MaxHealth, tower.Type.Attack!.Damage), Is.EqualTo((200, 20)));
+
         var done = sim.TakeEvents().OfType<BuildingUpgraded>().Single();
         Assert.That((done.BuildingId, done.Tier), Is.EqualTo((tower.Id, 2)));
     }
@@ -157,6 +171,7 @@ public class UpgradeTests
 
         sim.Issue(new BuildCommand(0, "tower", new Cell(13, 5)));
         sim.Step();
+
         var site = sim.Buildings.Single(b => b.Type.Id == "tower" && !b.IsComplete);
         Assert.That(sim.CanUpgrade(0, site.Id), Is.EqualTo(UpgradeError.NotComplete));
 

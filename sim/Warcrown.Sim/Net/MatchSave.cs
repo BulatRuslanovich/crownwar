@@ -68,6 +68,7 @@ public static class MatchSave
             stream.SetLength(validLength);
 
         stream.Position = validLength;
+
         return true;
     }
 
@@ -91,9 +92,11 @@ public static class MatchSave
                 return null;
 
             var players = new List<SavedPlayer>(count);
+
             for (int i = 0; i < count; i++)
             {
                 int faction = reader.ReadInt32();
+
                 if (faction < 0 || faction >= start.Slots.Count || start.Slots[faction].Kind != NetSlotKind.Human
                     || players.Any(player => player.Faction == faction))
                     return null;
@@ -137,6 +140,7 @@ public static class MatchSave
                 return null;
 
             var data = reader.ReadBytes(length);
+
             return data.Length == length ? NetCodec.Decode(data) : null;
         }
         catch (Exception e) when (e is EndOfStreamException or FormatException)

@@ -32,6 +32,7 @@ internal sealed class ShadowBatch
     public void Add(Vector2 center, Vector2 xAxis, Vector2 yAxis, int frame = 0, int row = 0, float opacity = 1f)
     {
         int i = _count * Stride;
+
         if (i == _buffer.Length)
         {
             int capacity = Math.Max(16, 2 * _count);

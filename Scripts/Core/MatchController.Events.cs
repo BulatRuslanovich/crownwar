@@ -18,6 +18,7 @@ public partial class MatchController
             // Replaying the match after a rejoin: count it, but no effects, sounds or messages for the past.
             foreach (var e in Sim.TakeEvents())
                 Stats.OnSimEvent(e, Sim);
+
             return;
         }
 
@@ -30,6 +31,7 @@ public partial class MatchController
                     _lastFight = hit.Position;
                 ShowWorldEvent(e);
             }
+
             UpdateShowcase(delta);
             return;
         }
@@ -38,25 +40,32 @@ public partial class MatchController
         {
             if (e is AttackLanded hit)
                 HeatUp(hit);
+
             Stats.OnSimEvent(e, Sim);
+
             if (Net is { LogChecksums: true } && e is PeaceOffered or PeaceRefused or PeaceMade or WarDeclared
                 or WarBegan or DiplomacyRejected or AidSent or AidRejected or CaravanEnded)
                 GD.Print($"[net] tick {Sim.Tick}: {e}");
+
             _hud.OnSimEvent(e);
             _alerts.OnSimEvent(e, Sim.Tick);
             _endScreen.OnSimEvent(e);
+
             // While an ally can still fight, an eliminated teammate retains only the team's sight.
             if (e is MatchEnded || e is FactionEliminated && Sim.GetFaction(LocalFactionId) is { IsEliminated: true }
                 && (Net == null || !Sim.Factions.Any(f => f.IsContender && f.Team == LocalTeam && !f.IsEliminated)))
                 Fog.RevealAll();
+
             if (e is MatchEnded)
                 Net?.DiscardSave(); // a finished match is not one to bring back
             if (!CanSee(e))
                 continue; // a fight in the fog makes no sparks or sounds
+
             ShakeFor(e);
             ShowWorldEvent(e);
             _sounds.OnSimEvent(e);
         }
+
         UpdateBattleMood();
     }
 
@@ -98,11 +107,13 @@ public partial class MatchController
         };
         if (amount <= 0f)
             return;
+
         // Fades with the distance from the middle of the screen: a far-off collapse is only felt a little.
         var screen = Camera.VisibleRect;
         float distance = SimConvert.ToWorld(at).DistanceTo(screen.GetCenter());
         float nearness = Mathf.Clamp(1f - distance / screen.Size.Length(), 0f, 1f);
         Camera.Shake(amount * nearness);
+
         // A castle falling in view freezes the moment: the world slows to a crawl for a breath (single player only:
         // in a network game every machine must keep stepping in time).
         if (e is BuildingDestroyed { Size: >= 3 } fallen && Sim.Rules.GetBuildingType(fallen.BuildingTypeId).IsCapital
@@ -119,6 +130,7 @@ public partial class MatchController
     {
         if (_timeScaleBeforeHitStop != null)
             return; // already frozen
+
         _timeScaleBeforeHitStop = Engine.TimeScale;
         Engine.TimeScale *= scale;
         await ToSignal(GetTree().CreateTimer(seconds, processAlways: true, processInPhysics: false, ignoreTimeScale: true),
@@ -130,6 +142,7 @@ public partial class MatchController
     {
         if (_timeScaleBeforeHitStop is not { } before)
             return;
+
         Engine.TimeScale = before;
         _timeScaleBeforeHitStop = null;
     }

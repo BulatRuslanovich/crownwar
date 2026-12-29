@@ -22,9 +22,11 @@ public sealed partial class NetMatchDriver
     public int PendingBuilds(string id)
     {
         int count = 0;
+
         foreach (var order in _orders)
             if (order.Command is BuildCommand build && build.BuildingTypeId == id)
                 count++;
+
         return count;
     }
 
@@ -47,8 +49,11 @@ public sealed partial class NetMatchDriver
     public int PendingRecruits(int id)
     {
         int count = 0;
+
         foreach (var order in _orders)
-            if (order.Command is RecruitCommand c && c.BuildingId == id) count++;
+            if (order.Command is RecruitCommand c && c.BuildingId == id)
+                count++;
+
         return count;
     }
 
@@ -61,8 +66,11 @@ public sealed partial class NetMatchDriver
     private void RetireOrders(int tick)
     {
         int consumed = 0;
+
         while (consumed < _orders.Count && _orders[consumed].Tick is > 0 && _orders[consumed].Tick <= tick)
             _reservedGold -= _orders[consumed++].Price;
-        if (consumed != 0) _orders.RemoveRange(0, consumed);
+
+        if (consumed != 0)
+            _orders.RemoveRange(0, consumed);
     }
 }

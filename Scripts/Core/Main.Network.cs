@@ -14,13 +14,16 @@ public partial class Main
     {
         if (_session != null)
             return _session;
+
         _session = new NetSession { Name = "NetSession" };
         AddChild(_session);
+
         // Session events can fire inside a button handler of the very screen they replace,
         // so screen switches are deferred to the end of the frame.
         _session.LobbyUpdated += () => Callable.From(OnLobbyUpdated).CallDeferred();
         _session.MatchStarting += start => Callable.From(() => StartNetworkMatch(start)).CallDeferred();
         _session.Failed += reason => Callable.From(() => OnSessionFailed(reason)).CallDeferred();
+
         return _session;
     }
 
@@ -28,6 +31,7 @@ public partial class Main
     {
         if (_session == null)
             return;
+
         _session.Close();
         _session.QueueFree();
         _session = null;
@@ -37,6 +41,7 @@ public partial class Main
     {
         GetTree().Paused = false;
         EnsureBackdrop();
+
         var menu = NetMenuScene.Instantiate<NetMenu>();
         menu.Initialize(Session(), problemKey);
 #if DEBUG
@@ -44,6 +49,7 @@ public partial class Main
 #endif
         menu.BackRequested += ShowMenu;
         Replace(menu);
+
         if (target != null)
             menu.BeginRetry(target);
     }
@@ -52,6 +58,7 @@ public partial class Main
     {
         if (_session == null || _session.InMatch)
             return;
+
         if (_screen is NetMenu)
         {
             var lobby = LobbyScene.Instantiate<Lobby>();
@@ -73,6 +80,7 @@ public partial class Main
     {
         if (_session == null || !_session.InMatch)
             return;
+
         var slots = start.Slots.Select(s => new SlotConfig(
             s.Kind == NetSlotKind.Bot ? SlotKind.Bot : SlotKind.Human, s.Name, (BotDifficulty)s.Difficulty, s.Team, s.Color, s.Position)).ToList();
         var driver = new NetMatchDriver(_session, start);
@@ -92,6 +100,7 @@ public partial class Main
             return;
         if (_screen is NetMenu menu && menu.RetryFailed(reasonKey))
             return;
+
         if (_screen is MatchController { Sim.IsOver: false } && reasonKey == "NET_HOST_LEFT"
             && _session.LostMatch is { } target)
         {

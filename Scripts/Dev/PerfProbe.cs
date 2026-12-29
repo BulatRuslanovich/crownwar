@@ -31,6 +31,7 @@ public partial class PerfProbe : Node
         parent.AddChild(probe);
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         Engine.MaxFps = 0;
+
         return probe;
     }
 
@@ -38,31 +39,41 @@ public partial class PerfProbe : Node
     {
         _elapsed += delta;
         long now = Stopwatch.GetTimestamp();
+
         if (!_measuring)
         {
             if (_elapsed < WarmUpSeconds)
                 return;
+
             _measuring = true;
             _elapsed = 0;
             _startUnits = _match.Sim.Units.Count;
             _startBytes = GC.GetAllocatedBytesForCurrentThread();
             _startCollections = GC.CollectionCount(0);
             _last = now;
+
             return;
         }
+
         _frames.Add(Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds);
         _drawCalls += Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
         _objects += Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame);
         _last = now;
+
         if (_elapsed < _seconds)
             return;
 
         long bytes = GC.GetAllocatedBytesForCurrentThread() - _startBytes;
         int collections = GC.CollectionCount(0) - _startCollections;
         _frames.Sort();
+
         double avg = 0;
-        foreach (double f in _frames) avg += f;
+
+        foreach (double f in _frames)
+            avg += f;
+
         avg /= _frames.Count;
+
         int withinBudget = _frames.FindLastIndex(static ms => ms <= 1000.0 / 60) + 1;
         GD.Print($"PERF frames {_frames.Count}: frame avg {avg:0.00} ms ({1000 / avg:0} fps), p99 {_frames[(int)(_frames.Count * 0.99)]:0.00} ms, " +
                  $"max {_frames[^1]:0.00} ms; within 60 fps budget {100.0 * withinBudget / _frames.Count:0.0}%; units {_startUnits} -> {_match.Sim.Units.Count}; " +

@@ -13,6 +13,7 @@ public sealed partial class SoundBank
         int frames = (int)(rate * (sound == Sound.Hooves ? 0.39 : 0.29));
         var pcm = new byte[frames * 2];
         var random = new Random(710);
+
         for (int i = 0; i < frames; i++)
         {
             double t = (double)i / rate;
@@ -26,6 +27,7 @@ public sealed partial class SoundBank
             pcm[i * 2] = (byte)value;
             pcm[i * 2 + 1] = (byte)(value >> 8);
         }
+
         return new AudioStreamWav { MixRate = rate, Format = AudioStreamWav.FormatEnum.Format16Bits, Data = pcm };
     }
 

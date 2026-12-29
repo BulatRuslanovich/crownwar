@@ -73,6 +73,7 @@ public class NetCodecTests
         var versus = NetCodec.Encode(new StartMessage(9, slots, 0, "tok"));
 
         Assert.That(((StartMessage)NetCodec.Decode(defense)).Mode, Is.EqualTo(MatchMode.Defense));
+
         // A start saved before the modes existed has no mode byte at the end.
         Assert.That(((StartMessage)NetCodec.Decode(versus[..^1])).Mode, Is.EqualTo(MatchMode.Versus));
         Assert.That(((LobbyMessage)NetCodec.Decode(NetCodec.Encode(new LobbyMessage(slots, MatchMode.Defense)))).Mode, Is.EqualTo(MatchMode.Defense));
@@ -85,8 +86,10 @@ public class NetCodecTests
     {
         var host = new NetSlot(NetSlotKind.Human, "Host", 0, 0, 1, Color: 3, Position: 1);
         var guest = new NetSlot(NetSlotKind.Human, "Guest", 0, 1, 2, Color: 1, Position: 0);
+
         static void Invalid(NetMessage message) =>
             Assert.Throws<FormatException>(() => NetCodec.Decode(NetCodec.Encode(message)));
+
         Invalid(new LobbyMessage([host, guest], Countdown: 4));
         Invalid(new LobbyMessage([host, guest with { Color = 3 }]));
         Invalid(new LobbyMessage([host, guest with { Position = 1 }]));
@@ -107,8 +110,10 @@ public class NetCodecTests
         Assert.Throws<FormatException>(() => NetCodec.Decode(new byte[] { 200, 1, 2 }), "unknown tag");
         Assert.Throws<FormatException>(() => NetCodec.Decode(good[..^2]), "truncated");
         Assert.Throws<FormatException>(() => NetCodec.Decode(good.Concat(new byte[] { 0 }).ToArray()), "trailing bytes");
+
         // Input with a list length far beyond the limit.
         Assert.Throws<FormatException>(() => NetCodec.Decode(new byte[] { 6, 0, 0, 0, 0, 0xFF, 0xFF }));
+
         var nan = NetCodec.Encode(new InputMessage(1, new Command[] { new MoveCommand(0, new[] { 1 }, new Vector2(float.NaN, 1f)) }));
         Assert.Throws<FormatException>(() => NetCodec.Decode(nan), "non-finite position");
     }
@@ -133,6 +138,7 @@ public class LockstepHostTests
         var host = new LockstepHost([0, 1, 2]);
         Assert.That(host.NeedsInput(1), Is.False);
         host.CollectReadyFrames();
+
         int tick = host.NextFrameTick;
         host.SubmitInput(0, new InputMessage(tick, []));
         host.SubmitInput(1, new InputMessage(tick + 1, []));
@@ -154,12 +160,14 @@ public class LockstepHostTests
     {
         var host = new LockstepHost(new[] { 0, 1 });
         host.CollectReadyFrames();
+
         int tick = LockstepHost.InputDelay + 1;
 
         host.SubmitInput(1, new InputMessage(tick, new Command[] { new RecruitCommand(1, 5, "archer") }));
         Assert.That(host.CollectReadyFrames(), Is.Empty, "faction 0 has not sent its input yet");
 
         host.SubmitInput(0, new InputMessage(tick, new Command[] { new RecruitCommand(0, 4, "infantry") }));
+
         var frame = host.CollectReadyFrames().Single();
         Assert.That(frame.Tick, Is.EqualTo(tick));
         Assert.That(frame.Commands.Select(c => c.FactionId), Is.EqualTo(new[] { 0, 1 }));
@@ -170,6 +178,7 @@ public class LockstepHostTests
     {
         var host = new LockstepHost(new[] { 0, 1 });
         host.CollectReadyFrames();
+
         int tick = LockstepHost.InputDelay + 1;
 
         // Faction 1 tries to move faction 0's units by forging the faction id.
@@ -184,10 +193,12 @@ public class LockstepHostTests
     {
         var host = new LockstepHost(new[] { 0, 1 });
         host.CollectReadyFrames();
+
         int tick = LockstepHost.InputDelay + 1;
 
         host.SubmitInput(0, new InputMessage(tick, Array.Empty<Command>()));
         host.DropFaction(1);
+
         var frame = host.CollectReadyFrames().Single();
 
         Assert.That(frame.Takeovers, Is.EqualTo(new[] { 1 }));
@@ -201,6 +212,7 @@ public class LockstepHostTests
     {
         var host = new LockstepHost(new[] { 0, 1 });
         host.CollectReadyFrames();
+
         int tick = LockstepHost.InputDelay + 1;
         host.DropFaction(1);
         host.SubmitInput(0, new InputMessage(tick, Array.Empty<Command>()));
@@ -210,6 +222,7 @@ public class LockstepHostTests
         host.SubmitInput(1, new InputMessage(tick + 1, new Command[] { new RecruitCommand(1, 1, "infantry") })); // too early: ignored
         host.SubmitInput(0, new InputMessage(tick + 1, Array.Empty<Command>()));
         host.SubmitInput(0, new InputMessage(tick + 2, Array.Empty<Command>()));
+
         var frames = host.CollectReadyFrames();
 
         Assert.That(frames.Select(f => f.Tick), Is.EqualTo(new[] { tick + 1, tick + 2 }), "the bot's ticks do not wait for the player");
@@ -227,6 +240,7 @@ public class LockstepHostTests
     {
         var host = new LockstepHost(new[] { 0 });
         host.CollectReadyFrames();
+
         int tick = LockstepHost.InputDelay + 1;
 
         host.SubmitInput(0, new InputMessage(1, new Command[] { new RecruitCommand(0, 1, "infantry") }));
@@ -255,8 +269,10 @@ public class LockstepEndToEndTests
         var map = TestSim.DefaultMap();
         var rules = TestSim.RealRules();
         var sim = new Simulation(map, rules, new MatchSetup(4, Seed: 21, Teams: new[] { 0, 1, 0, 1 }));
+
         // Factions 2 and 3 are bots on every machine.
         var bots = new List<BotBrain> { new(sim, 2, BotDifficulty.Normal, 23), new(sim, 3, BotDifficulty.Normal, 24) };
+
         return new Player { Faction = faction, Sim = sim, Bots = bots };
     }
 
@@ -265,18 +281,23 @@ public class LockstepEndToEndTests
     {
         foreach (var ret in frame.Returns)
             returnAt[ret.Faction] = ret.FromTick;
+
         foreach (var (faction, from) in returnAt.Where(r => r.Value == frame.Tick).ToList())
         {
             p.Bots.RemoveAll(b => b.FactionId == faction);
             returnAt.Remove(faction);
         }
+
         foreach (var command in frame.Commands)
             p.Sim.Issue(command);
         foreach (int faction in frame.Takeovers)
             p.Bots.Add(new BotBrain(p.Sim, faction, BotDifficulty.Normal, 100 + faction));
+
         p.Sim.Step();
+
         foreach (var bot in p.Bots)
             bot.Update();
+
         p.Checksums[p.Sim.Tick] = p.Sim.ComputeChecksum();
     }
 
@@ -292,6 +313,7 @@ public class LockstepEndToEndTests
         MatchSave.AppendFrames(stream, frames.Take(3));
         MatchSave.AppendFrames(stream, frames.Skip(3));
         stream.Position = 0;
+
         var save = MatchSave.Read(stream)!;
 
         Assert.That(save.Version, Is.EqualTo("1.0+x"));
@@ -333,40 +355,51 @@ public class LockstepEndToEndTests
                 a.Peer.ReceiveFrame(frame);
                 b.Peer.ReceiveFrame(frame);
             }
+
             foreach (var p in new[] { a, b })
             {
                 Play(p);
+
                 if (p.Peer.HasFrame(p.Sim.Tick + 1))
                 {
                     Apply(p, p.Peer.TakeFrame(p.Sim.Tick + 1), returns);
+
                     foreach (var input in p.Peer.TakeInputs(p.Sim.Tick))
                         host.SubmitInput(p.Faction, input);
                 }
             }
         }
+
         int savedTicks = history.Count;
         int crashTick = a.Sim.Tick;
 
         // The host's game crashes. Restarted, it replays the save and takes up from the frame after the last.
         var resumed = CreatePlayer(0);
         var resumedReturns = new Dictionary<int, int>();
+
         foreach (var frame in history)
         {
             Apply(resumed, frame, resumedReturns);
             resumed.Peer.TakeInputs(resumed.Sim.Tick); // the past is decided: nothing to send
         }
+
         Assert.That(resumed.Checksums[crashTick], Is.EqualTo(a.Checksums[crashTick]), "the replay reaches the same state");
 
         var newHost = new LockstepHost(new[] { 0, 1 }, savedTicks + 1);
         newHost.DropFaction(1); // the other player has not come back yet: a bot plays them
+
         for (int step = 0; step < 20 * Simulation.TicksPerSecond; step++)
         {
             foreach (var frame in newHost.CollectReadyFrames())
                 resumed.Peer.ReceiveFrame(frame);
+
             Play(resumed);
+
             if (!resumed.Peer.HasFrame(resumed.Sim.Tick + 1))
                 continue;
+
             Apply(resumed, resumed.Peer.TakeFrame(resumed.Sim.Tick + 1), resumedReturns);
+
             foreach (var input in resumed.Peer.TakeInputs(resumed.Sim.Tick))
                 newHost.SubmitInput(0, input);
         }
@@ -394,6 +427,7 @@ public class LockstepEndToEndTests
             {
                 history.Add(frame);
                 a.Peer.ReceiveFrame(frame);
+
                 if (b.Connected)
                     b.Peer.ReceiveFrame(frame);
                 if (frame.Returns.Count > 0)
@@ -405,11 +439,13 @@ public class LockstepEndToEndTests
                 b.Connected = false; // crash
                 host.DropFaction(1);
             }
+
             if (now == 60 * Simulation.TicksPerSecond)
             {
                 // The game is started again and rejoins: a fresh simulation that gets the whole history.
                 b = CreatePlayer(1);
                 returnsB.Clear();
+
                 foreach (var frame in history)
                     b.Peer.ReceiveFrame(frame);
             }
@@ -421,11 +457,14 @@ public class LockstepEndToEndTests
                     var army = p.Sim.Units.Where(u => u.FactionId == p.Faction).Select(u => u.Id).ToList();
                     p.Peer.QueueLocal(new MoveCommand(p.Faction, army, new Vector2(30 + rng.Next(30), 20 + rng.Next(20)), MoveMode.AttackMove));
                 }
+
                 // A catching-up player runs as many ticks as there are frames; the others one or two.
                 int budget = p == b && p.Peer.LatestFrameTick - p.Sim.Tick > 40 ? int.MaxValue : 2;
+
                 for (int step = 0; step < budget && p.Peer.HasFrame(p.Sim.Tick + 1); step++)
                 {
                     Apply(p, p.Peer.TakeFrame(p.Sim.Tick + 1), p == a ? returnsA : returnsB);
+
                     foreach (var input in p.Peer.TakeInputs(p.Sim.Tick))
                         host.SubmitInput(p.Faction, input);
                 }
@@ -441,10 +480,13 @@ public class LockstepEndToEndTests
         Assert.That(caughtUpReported, Is.True, "the rejoining player caught up");
         Assert.That(returnTick, Is.GreaterThan(60 * Simulation.TicksPerSecond));
         Assert.That(a.Sim.Tick, Is.GreaterThan(115 * Simulation.TicksPerSecond), "nobody stalled");
+
         var shared = a.Checksums.Keys.Intersect(b.Checksums.Keys).ToList();
         Assert.That(shared.Count, Is.GreaterThan(100 * Simulation.TicksPerSecond), "the replay covers the match from its start");
+
         foreach (int tick in shared)
             Assert.That(b.Checksums[tick], Is.EqualTo(a.Checksums[tick]), $"desync at tick {tick}");
+
         Assert.That(a.Bots.Any(bot => bot.FactionId == 1), Is.False, "after the return the faction is the player's again");
         Assert.That(b.Bots.Any(bot => bot.FactionId == 1), Is.False);
     }
@@ -455,6 +497,7 @@ public class LockstepEndToEndTests
         var peer = new LockstepPeer();
         var sent = new List<InputMessage>();
         int tick = 0;
+
         void Run(int ticks)
         {
             for (int i = 0; i < ticks; i++)
@@ -510,11 +553,13 @@ public class LockstepEndToEndTests
                 host.SubmitInput(m.Faction, m.Input);
                 toHost.Remove(m);
             }
+
             foreach (var m in toPeers.Where(m => m.DeliverAt <= now).ToList())
             {
                 m.Player.Peer.ReceiveFrame(m.Frame);
                 toPeers.Remove(m);
             }
+
             foreach (var frame in host.CollectReadyFrames())
                 foreach (var p in players.Where(p => p.Connected))
                     toPeers.Add((now + rng.Next(0, 2), p, frame));
@@ -546,10 +591,14 @@ public class LockstepEndToEndTests
                         p.Sim.Issue(command);
                     foreach (int faction in frame.Takeovers)
                         p.Bots.Add(new BotBrain(p.Sim, faction, BotDifficulty.Normal, 100 + faction));
+
                     p.Sim.Step();
+
                     foreach (var bot in p.Bots)
                         bot.Update();
+
                     p.Checksums[p.Sim.Tick] = p.Sim.ComputeChecksum();
+
                     foreach (var input in p.Peer.TakeInputs(p.Sim.Tick))
                         toHost.Add((now + rng.Next(0, 2), p.Faction, input));
                 }
@@ -559,10 +608,13 @@ public class LockstepEndToEndTests
         var a = players[0];
         var b = players[1];
         Assert.That(a.Sim.Tick, Is.GreaterThan(80 * Simulation.TicksPerSecond), "the remaining player must not stall after the disconnect");
+
         var shared = a.Checksums.Keys.Intersect(b.Checksums.Keys).ToList();
         Assert.That(shared.Count, Is.GreaterThan(30 * Simulation.TicksPerSecond));
+
         foreach (int tick in shared)
             Assert.That(b.Checksums[tick], Is.EqualTo(a.Checksums[tick]), $"desync at tick {tick}");
+
         Assert.That(a.Bots.Any(bot => bot.FactionId == 1), Is.True, "the dropped faction is played by a bot");
     }
 }

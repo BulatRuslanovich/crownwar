@@ -14,22 +14,27 @@ public class MatchPresetTests
     {
         var rules = RealRules();
         var options = new MatchOptions(preset);
+
         foreach (var mode in Enum.GetValues<MatchMode>())
         {
-            if (!options.AllowedIn(mode)) continue;
+            if (!options.AllowedIn(mode))
+                continue;
+
             for (int players = mode == MatchMode.Defense ? 1 : 2; players <= 4; players++)
-            for (int seed = 0; seed < 10; seed++)
-            {
-                var map = MapGenerator.Generate(seed, players, mode, preset);
-                var order = Enumerable.Range(0, players).Reverse().ToArray();
-                var setup = new MatchSetup(players, seed, Teams: [0, 1, 0, 1], Mode: mode, StartOrder: order, Options: options);
-                var sim = new Simulation(map, rules, setup);
-                for (int player = 0; player < players; player++)
-                    Assert.That(sim.GetBuilding(sim.GetFaction(player)!.CapitalId)!.Anchor, Is.EqualTo(map.StartPositions[order[player]]),
-                        $"{preset} {mode} {players} players, seed {seed}");
-                sim.Step();
-                Assert.That(sim.IsOver, Is.False);
-            }
+                for (int seed = 0; seed < 10; seed++)
+                {
+                    var map = MapGenerator.Generate(seed, players, mode, preset);
+                    var order = Enumerable.Range(0, players).Reverse().ToArray();
+                    var setup = new MatchSetup(players, seed, Teams: [0, 1, 0, 1], Mode: mode, StartOrder: order, Options: options);
+                    var sim = new Simulation(map, rules, setup);
+
+                    for (int player = 0; player < players; player++)
+                        Assert.That(sim.GetBuilding(sim.GetFaction(player)!.CapitalId)!.Anchor, Is.EqualTo(map.StartPositions[order[player]]),
+                            $"{preset} {mode} {players} players, seed {seed}");
+
+                    sim.Step();
+                    Assert.That(sim.IsOver, Is.False);
+                }
         }
     }
 
@@ -49,18 +54,24 @@ public class MatchPresetTests
         Assert.That((dark.Rules.DaySeconds, dark.Rules.NightSeconds), Is.EqualTo((120f, 300f)));
         Assert.That(blitz.GetFaction(0)!.Treasury.Gold, Is.EqualTo(gold + 300));
         Assert.That(blitz.ConstructionSeconds(rules.GetBuildingType("tower"), 0), Is.EqualTo(21f).Within(0.001));
+
         foreach (var sim in new[] { classic, blitz })
         {
             int castle = sim.GetFaction(0)!.CapitalId;
             sim.Issue(new RecruitCommand(0, castle, "infantry"));
             sim.Step();
+
             int ticks = sim.GetBuilding(castle)!.Queue.Single().TotalTicks;
             Assert.That(ticks, Is.EqualTo(Ticks.AtLeastOne(rules.Units.Get("infantry").BuildTime * (sim == blitz ? 0.7f : 1f))));
         }
+
         Assert.That(grand.GetFaction(0)!.ArmyCap, Is.EqualTo(classic.GetFaction(0)!.ArmyCap + 20));
         Assert.That(sandbox.GetFaction(0)!.Treasury.Gold, Is.EqualTo(3500));
         Assert.That(sandbox.GetFaction(0)!.ArmyCap, Is.EqualTo(classic.GetFaction(0)!.ArmyCap + 60));
-        for (int i = 0; i < 10; i++) sandbox.SpawnUnit("heavy", 0, new System.Numerics.Vector2(i + 1, 5));
+
+        for (int i = 0; i < 10; i++)
+            sandbox.SpawnUnit("heavy", 0, new System.Numerics.Vector2(i + 1, 5));
+
         RunSeconds(sandbox, 2);
         Assert.That(sandbox.GetFaction(0)!.ArmyUpkeepPerMinute, Is.Positive);
         Assert.That(sandbox.GetFaction(0)!.UpkeepPerMinute, Is.Zero);

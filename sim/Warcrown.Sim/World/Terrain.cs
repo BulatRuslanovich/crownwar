@@ -7,6 +7,7 @@ public enum Terrain : byte
     Road,
     Water,
     Mountain,
+
     /// <summary>A road across water: walkable like a road, but nothing can be built on it.</summary>
     Bridge,
 }
@@ -25,13 +26,33 @@ public static class TerrainInfo
     {
         switch (symbol)
         {
-            case '.': terrain = Terrain.Grass; return true;
-            case 'f': terrain = Terrain.Forest; return true;
-            case '=': terrain = Terrain.Road; return true;
-            case '~': terrain = Terrain.Water; return true;
-            case '^': terrain = Terrain.Mountain; return true;
-            case '#': terrain = Terrain.Bridge; return true;
-            default: terrain = default; return false;
+            case '.':
+                terrain = Terrain.Grass;
+                return true;
+
+            case 'f':
+                terrain = Terrain.Forest;
+                return true;
+
+            case '=':
+                terrain = Terrain.Road;
+                return true;
+
+            case '~':
+                terrain = Terrain.Water;
+                return true;
+
+            case '^':
+                terrain = Terrain.Mountain;
+                return true;
+
+            case '#':
+                terrain = Terrain.Bridge;
+                return true;
+
+            default:
+                terrain = default;
+                return false;
         }
     }
 }

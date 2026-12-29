@@ -4,6 +4,7 @@ public enum MatchMode
 {
     /// <summary>Everyone against everyone (or team against team): the last castle standing wins.</summary>
     Versus,
+
     /// <summary>All players on one team hold a shared citadel against endless waves (see <see cref="DefenseRules"/>).</summary>
     Defense,
 }
@@ -36,7 +37,8 @@ public sealed record MatchSetup(int FactionCount, int Seed = 0, bool ShuffleStar
     {
         if (Mode == MatchMode.Defense)
             return factionId == HordeFactionId ? HordeTeam : DefendersTeam;
-        if (Options.Preset == MatchPreset.Royale) return factionId;
+        if (Options.Preset == MatchPreset.Royale)
+            return factionId;
         return Teams != null && factionId >= 0 && factionId < Teams.Count ? Teams[factionId] : factionId;
     }
 }

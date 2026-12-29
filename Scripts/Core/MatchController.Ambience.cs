@@ -18,10 +18,13 @@ public partial class MatchController
     private float _battleHeat;
     public float BattleHeat => _battleHeat;
     private const float BattleHeatHalfLife = 4f;
+
     /// <summary>The heat at which the music rises to tension and battle, and at which it falls back from them.</summary>
     private const float TensionStarts = 3f, BattleStarts = 10f, BattleEnds = 5f, TensionEnds = 1.5f;
+
     /// <summary>A blow on a building of the local team counts this much more than one between units.</summary>
     private const float BuildingHitHeat = 3f;
+
     /// <summary>Caps the heat, so calm returns within some 15 seconds even after a huge battle.</summary>
     private const float BattleHeatMax = 15f;
 
@@ -31,6 +34,7 @@ public partial class MatchController
     private static readonly Color Sunset = new("ffa18a");
     public float EveningLight { get; private set; }
     public float MorningLight { get; private set; }
+
     /// <summary>How quickly dusk and dawn shade the world (per second).</summary>
     private const float DuskSpeed = 1.5f;
     private CanvasModulate _night = null!;
@@ -58,12 +62,14 @@ public partial class MatchController
         float dawn = 1f - Mathf.SmoothStep(0f, 0.21f, day);
         float dusk = Mathf.SmoothStep(0.78f, 1f, day);
         float fade = Smoothing.Factor(DuskSpeed, delta);
+
         // The last seconds of twilight and the first light of dawn straddle the gameplay transition.
         float edge = 1f - Mathf.SmoothStep(0f, 16f, Sim.SecondsToDayNightChange);
         float night = Sim.Rules.NightSeconds <= 0 ? 0f : Sim.IsNight ? 1f - 0.4f * edge : 0.42f * edge;
         NightAmount = Mathf.Lerp(NightAmount, night, fade);
         MorningLight = Mathf.Lerp(MorningLight, dawn, fade);
         EveningLight = Mathf.Lerp(EveningLight, Sim.IsNight ? 0 : dusk, fade);
+
         Color daylight = Sim.IsNight ? Dawn : Colors.White.Lerp(Dawn, dawn).Lerp(Sunset, dusk);
         _night.Color = _night.Color.Lerp(daylight.Lerp(NightTint, night), fade);
         LightBoost = new Color(1f / _night.Color.R, 1f / _night.Color.G, 1f / _night.Color.B);
@@ -77,7 +83,9 @@ public partial class MatchController
     {
         if (!IsFriendly(hit.FactionId) && !IsFriendly(hit.TargetFactionId))
             return;
+
         float heat = 1f;
+
         if (IsFriendly(hit.TargetFactionId) && Sim.GetBuilding(hit.TargetId) is { } building)
         {
             if (building.Type.IsCapital || building.Type.IsCitadel)
@@ -85,6 +93,7 @@ public partial class MatchController
             else
                 heat = BuildingHitHeat;
         }
+
         _battleHeat = MathF.Min(BattleHeatMax, _battleHeat + heat);
     }
 

@@ -31,16 +31,21 @@ public class MatchScenarioTests
 
         // Walk the starting army to the nearest deposit and put a mine on it.
         sim.Issue(new MoveCommand(0, starters, mine.Center + new Vector2(0f, 2f)));
+
         for (int i = 0; i < 20 * Simulation.TicksPerSecond && sim.CanBuild(0, "mine", mine.Anchor) != BuildError.None; i++)
             sim.Step();
+
         sim.Issue(new BuildCommand(0, "mine", mine.Anchor));
+
         for (int i = 0; i < 12 * Simulation.TicksPerSecond; i++)
             sim.Step();
+
         Assert.That(sim.GetFaction(0)!.IncomePerSecond, Is.EqualTo(3 + mine.Yield), "castle base income plus the mine");
 
         // Then storm the enemy capital. The castle is a fortress (8000 hp, shoots back): swords barely scratch it,
         // so it takes a real army with siege engines — 24 units, a quarter of them rams, the rest heavies and infantry.
         var enemyCapital = sim.GetBuilding(sim.GetFaction(1)!.CapitalId)!;
+
         // Capitals sit at random corners, so snap the staging area to open ground near the enemy.
         var staging = sim.Map.FindNearestInComponent(Cell.FromPosition(enemyCapital.Position + new Vector2(0f, 6f)),
             TileGrid.AnyComponent, 10)!.Value.Center;
@@ -48,6 +53,7 @@ public class MatchScenarioTests
             .Select((slot, i) => sim.SpawnUnit((i % 4) switch { 0 => "ram", 1 => "heavy", _ => "infantry" }, 0, slot))
             .Select(u => u.Id).ToArray();
         sim.Issue(new AttackCommand(0, army, enemyCapital.Id));
+
         for (int i = 0; i < 120 * Simulation.TicksPerSecond && !sim.IsOver; i++)
             sim.Step();
 
@@ -66,6 +72,7 @@ public class MatchScenarioTests
     public void UnitMatchups(string winnerType, int winnerCount, string loserType, int loserCount)
     {
         var sim = new Simulation(TestMaps.Parse(TestMaps.Field(30, 12)), RealRules(), MatchSetup.Sandbox);
+
         for (int i = 0; i < winnerCount; i++)
             sim.SpawnUnit(winnerType, 0, new Vector2(8.5f, 5.5f + i));
         for (int i = 0; i < loserCount; i++)
@@ -90,6 +97,7 @@ public class MatchScenarioTests
         // Starting armies stand by their castles, far out of each other's sight.
         Assert.That(sim.IsOver, Is.False);
         Assert.That(sim.Units, Has.Count.EqualTo(units));
+
         // Five minutes of castle income minus whatever upkeep of the starting army the allowance does not cover.
         Assert.That(sim.GetFaction(0)!.Treasury.Gold, Is.EqualTo(200 + 300 * 3 - 5 * sim.GetFaction(0)!.UpkeepPerMinute));
     }

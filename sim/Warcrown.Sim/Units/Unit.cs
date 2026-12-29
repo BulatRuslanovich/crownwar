@@ -16,10 +16,13 @@ public enum UnitOrder
 {
     /// <summary>Guarding: fights enemies that come into sight, but does not chase far from its post.</summary>
     None,
+
     /// <summary>Walk to the destination ignoring enemies (e.g. a retreat).</summary>
     Move,
+
     /// <summary>Walk to the destination, fighting any enemies met on the way.</summary>
     AttackMove,
+
     /// <summary>Hunt one specific enemy unit until it dies.</summary>
     AttackUnit,
 }
@@ -29,9 +32,11 @@ public enum MoveOrderResult
 {
     None,
     Accepted,
+
     /// <summary>The requested point was blocked or unreachable; the unit goes to the nearest reachable point.</summary>
     Adjusted,
     Unreachable,
+
     /// <summary>The unit made no progress for too long (e.g. a jammed crossing) and stopped short of its slot.</summary>
     Blocked,
 }
@@ -60,7 +65,9 @@ public sealed class Unit : Entity
     internal int ShipmentEnds { get; set; }
     public int Borrower { get; internal set; } = -1;
     public int LoanEnds { get; internal set; }
+
     public bool ControlledBy(int factionId) => !IsCaravan && (Borrower >= 0 ? Borrower : FactionId) == factionId;
+
     internal int CooldownPercent { get; set; } = 100;
     public override int MaxHealth => _rank == null ? Type.MaxHealth : (int)MathF.Round(Type.MaxHealth * _rank.HealthFactor);
     public override float RangedArmor => Type.RangedArmor;
@@ -90,10 +97,12 @@ public sealed class Unit : Entity
         int rank = veterancy.RankFor(Experience);
         if (rank <= Rank)
             return false;
+
         int before = MaxHealth;
         Rank = rank;
         _rank = veterancy.Ranks[rank - 1];
         Health += MaxHealth - before;
+
         return true;
     }
 
@@ -128,6 +137,7 @@ public sealed class Unit : Entity
 
     /// <summary>Ticks until the unit may strike again (views time the wind-up of a blow by it).</summary>
     public int AttackCooldownTicks { get; internal set; }
+
     /// <summary>For animating the release, even if the banner aura or morale changes mid-swing. No gameplay effect.</summary>
     public int LastSwingTicks { get; internal set; }
     internal int ChaseRepathTicks { get; set; }
@@ -146,11 +156,13 @@ public sealed class Unit : Entity
         {
             float total = 0f;
             Vector2 p = Position;
+
             for (int i = PathIndex; i < _path.Count; i++)
             {
                 total += Vector2.Distance(p, _path[i]);
                 p = _path[i];
             }
+
             return total;
         }
     }
@@ -217,16 +229,19 @@ public sealed class Unit : Entity
 
         float budget = Type.Speed * dt;
         Vector2 pos = Position;
+
         while (budget > 0f && PathIndex < _path.Count)
         {
             Vector2 target = _path[PathIndex];
             float dist = Vector2.Distance(pos, target);
             bool last = PathIndex == _path.Count - 1;
+
             if (!last && dist <= WaypointTolerance)
             {
                 PathIndex++;
                 continue;
             }
+
             if (dist <= budget)
             {
                 pos = target;
@@ -239,7 +254,9 @@ public sealed class Unit : Entity
                 budget = 0f;
             }
         }
+
         Position = pos;
+
         if (PathIndex >= _path.Count)
             ClearPath();
     }

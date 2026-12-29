@@ -56,10 +56,12 @@ public static partial class ArtGenerator
     {
         var soldiers = new PixelCanvas(ArtLayout.UnitCellWidth * ArtLayout.UnitFrames, ArtLayout.UnitCellHeight * ArtLayout.UnitKinds.Length) { FlatShading = true };
         var big = new PixelCanvas(ArtLayout.BigCellSize * ArtLayout.UnitFrames, ArtLayout.BigCellSize * ArtLayout.BigKinds.Length) { FlatShading = true };
+
         for (int row = 0; row < ArtLayout.UnitKinds.Length; row++)
             DrawRow(soldiers, row, ArtLayout.UnitKinds[row], new Vector2I(ArtLayout.UnitCellWidth, ArtLayout.UnitCellHeight), ArtLayout.UnitFeet);
         for (int row = 0; row < ArtLayout.BigKinds.Length; row++)
             DrawRow(big, row, ArtLayout.BigKinds[row], new Vector2I(ArtLayout.BigCellSize, ArtLayout.BigCellSize), ArtLayout.BigFeet);
+
         return (soldiers, big);
     }
 
@@ -72,15 +74,19 @@ public static partial class ArtGenerator
             var pose = Pose.Of(frame);
             sheet.Origin = cell;
             sheet.Clip = new Rect2I(cell, cellSize);
+
             if (pose.Lying && pose.Index == ArtLayout.DeathFrames - 1 && !IsMachine(kind))
                 sheet.GroundShadow(feet.X - 2, feet.Y - 1, cellSize.X * 0.34f, 2.4f, 0.55f); // a dark pool
+
             DrawKind(sheet, kind, pose, feet);
             sheet.Origin = Vector2I.Zero;
             sheet.RimLight(new Rect2I(cell, cellSize), SkyRim, pose.Lying ? 0.3f : 0.45f);
             sheet.SelOut(SilhouetteRim, new Rect2I(cell, cellSize));
+
             if (pose.Lying && pose.Index == ArtLayout.DeathFrames - 1)
                 Darken(sheet, new Rect2I(cell, cellSize), 0.25f); // the last frame: still, sinking into the dusk
         }
+
         sheet.Clip = null;
     }
 
@@ -111,21 +117,60 @@ public static partial class ArtGenerator
     private static void DrawKind(PixelCanvas c, string kind, Pose pose, Vector2I feet)
     {
         var f = new Figure(c, feet, SizeOf(kind));
+
         switch (kind)
         {
-            case "infantry": Infantry(f, pose); break;
-            case "spearman" or "standard" or "guard" or "engineer": CrownSoldier(f, pose, kind); break;
-            case "caravan": Caravan(f, pose); break;
-            case "archer": Archer(f, pose); break;
-            case "heavy": Heavy(f, pose); break;
-            case "ram": Ram(f, pose); break;
-            case "cavalry": Cavalry(f, pose); break;
-            case "crossbowman": Crossbowman(f, pose); break;
-            case "monk": Monk(f, pose); break;
-            case "trebuchet": Trebuchet(f, pose); break;
-            case "griffin": Griffin(f, pose); break;
-            case "warlord": Warlord(f, pose); break;
-            case "dragon": Dragon(c, pose); break;
+            case "infantry":
+                Infantry(f, pose);
+                break;
+
+            case "spearman" or "standard" or "guard" or "engineer":
+                CrownSoldier(f, pose, kind);
+                break;
+
+            case "caravan":
+                Caravan(f, pose);
+                break;
+
+            case "archer":
+                Archer(f, pose);
+                break;
+
+            case "heavy":
+                Heavy(f, pose);
+                break;
+
+            case "ram":
+                Ram(f, pose);
+                break;
+
+            case "cavalry":
+                Cavalry(f, pose);
+                break;
+
+            case "crossbowman":
+                Crossbowman(f, pose);
+                break;
+
+            case "monk":
+                Monk(f, pose);
+                break;
+
+            case "trebuchet":
+                Trebuchet(f, pose);
+                break;
+
+            case "griffin":
+                Griffin(f, pose);
+                break;
+
+            case "warlord":
+                Warlord(f, pose);
+                break;
+
+            case "dragon":
+                Dragon(c, pose);
+                break;
         }
     }
 
@@ -138,6 +183,7 @@ public static partial class ArtGenerator
                 var b = c.Base.GetPixel(x, y);
                 if (b.A > 0f)
                     c.Base.SetPixel(x, y, b.Lerp(new Color("1a1430"), amount) with { A = b.A });
+
                 var m = c.Mask.GetPixel(x, y);
                 if (m.A > 0f)
                     c.Mask.SetPixel(x, y, new Color(m.R * (1f - amount), m.G * (1f - amount), m.B * (1f - amount)));
@@ -161,18 +207,22 @@ public static partial class ArtGenerator
                 int i = frame - ArtLayout.FrameIdle;
                 return new Pose(Act.Idle, i, 18f, 13f, 0f, 0f, i is 1 or 2 ? 1 : 0, 0, 0, false, false, false, 0, i / (float)ArtLayout.IdleFrames);
             }
+
             if (frame < ArtLayout.FrameAttack)
             {
                 int i = frame - ArtLayout.FrameWalk;
                 float phase = i / (float)ArtLayout.WalkFrames;
                 float a = phase * Mathf.Tau;
+
                 // The near foot pushes back along the ground for half the cycle and swings forward through the air for
                 // the other; the far foot is half a cycle behind. The body is highest as the feet pass.
                 float near = 16f + 5.5f * Mathf.Cos(a), far = 16f + 5.5f * Mathf.Cos(a + Mathf.Pi);
                 float nearLift = Mathf.Max(0f, -Mathf.Sin(a)) * 3.5f, farLift = Mathf.Max(0f, Mathf.Sin(a)) * 3.5f;
                 int bob = -(int)Mathf.Round(Mathf.Abs(Mathf.Sin(a)) * 1.4f);
+
                 return new Pose(Act.Walk, i, near, far, nearLift, farLift, bob, 0, 0, false, false, false, 1 + i / 2, phase);
             }
+
             if (frame < ArtLayout.FrameHurt)
             {
                 int i = frame - ArtLayout.FrameAttack;
@@ -186,9 +236,12 @@ public static partial class ArtGenerator
                     _ => new Pose(Act.Attack, i, 19f, 13f, 0f, 0f, 0, 0, 0, false, false, false, 0, 0.9f),
                 };
             }
+
             if (frame == ArtLayout.FrameHurt)
                 return Flinch;
+
             int d = frame - ArtLayout.FrameDeath;
+
             return d switch
             {
                 0 => Flinch with { Act = Act.Death, Index = 0, Lean = -3 },
@@ -277,8 +330,10 @@ public static partial class ArtGenerator
         public void Poly(Ramp? r, Func<float, float, float> light, params float[] xy)
         {
             var points = new Vector2[xy.Length / 2];
+
             for (int i = 0; i < points.Length; i++)
                 points[i] = P(xy[2 * i], xy[2 * i + 1]);
+
             C.Polygon(points, r, (px, py) =>
             {
                 var q = Unproject(px + 0.5f, py + 0.5f);
@@ -307,11 +362,13 @@ public static partial class ArtGenerator
             var a = P(x0, y0);
             var b = P(x1, y1);
             int steps = (int)Mathf.Ceil(a.DistanceTo(b)) + 1;
+
             for (int s = 0; s <= steps; s++)
             {
                 float t = s / (float)steps;
                 var q = a.Lerp(b, t);
                 float w = thickness * Scale * t;
+
                 for (float k = -w / 2f; k <= w / 2f; k += 0.5f)
                 {
                     int x = (int)Mathf.Round(q.X), y = (int)Mathf.Round(q.Y + k);
@@ -357,6 +414,7 @@ public static partial class ArtGenerator
             f.Stroke(sx, sy, hx, hy, 3f, r, bias);
         else
             f.TeamStroke(sx, sy, hx, hy, 3f, bias);
+
         f.Ball(hx, hy, 1.6f, 1.6f, LeatherR, bias + 0.2f);
     }
 
@@ -383,6 +441,7 @@ public static partial class ArtGenerator
         var front = new Vector2(dir.Y, -dir.X); // the side the blade faces: forward (right) for an upright shaft
         if (front.X < 0f)
             front = -front;
+
         var head = new Vector2(x1, y1) - dir * 3f;
         f.Stroke(head.X - dir.X * 2f, head.Y - dir.Y * 2f, head.X + dir.X * 2f, head.Y + dir.Y * 2f, 2f, PlateR, 0.3f);
         f.Poly(PlateR, (x, y) => 1.2f - ((x - head.X) * front.X + (y - head.Y) * front.Y) * 0.35f,
@@ -453,6 +512,7 @@ public static partial class ArtGenerator
         var side = new Vector2(dir.Y, -dir.X);
         if (side.X < 0f)
             side = -side;
+
         var a = new Vector2(x1, y1) - dir * 1f;
         f.Poly(PlateR, (x, y) => 1.2f - ((x - a.X) * side.X + (y - a.Y) * side.Y) * 0.25f,
             a.X - dir.X * 3f, a.Y - dir.Y * 3f, a.X + side.X * 5f - dir.X * 5f, a.Y + side.Y * 5f - dir.Y * 5f,
@@ -496,13 +556,16 @@ public static partial class ArtGenerator
             F = f;
             Pose = pose;
             B = build;
+
             if (pose.Lying)
                 LieDown();
             else
                 Stand();
+
             var spine = Neck - Hip;
             Length = spine.Length();
             Axis = spine / Length;
+
             // Across the chest: to the right standing (the chest faces the viewer, the sun lights its left); lying on the
             // back, up (the chest towards the sky), the body seen from the side, so only half as deep as it is broad.
             Across = Lying ? new Vector2(0f, -0.55f) : new Vector2(-Axis.Y, Axis.X);
@@ -515,12 +578,14 @@ public static partial class ArtGenerator
             bool walk = p.Act == Act.Walk;
             float stride = 4.2f * B.Stride;
             float lift = 3.2f / Mathf.Sqrt(B.Weight);
+
             // The feet: the near (right) one on the left of the picture, the far (left) one further right and a little
             // further away. Marching, each swings forward (to the right) through the air and pushes back along the ground.
             float nearStep = walk ? stride * Mathf.Cos(a) : p.Far - 13f;
             float farStep = walk ? -stride * Mathf.Cos(a) : p.Near - 18f;
             float nearLift = walk ? Mathf.Max(0f, -Mathf.Sin(a)) * lift : p.FarLift;
             float farLift = walk ? Mathf.Max(0f, Mathf.Sin(a)) * lift : p.NearLift;
+
             // The body is lowest as a foot strikes the ground and rises as they pass; the heavy sink deeper.
             float bob = walk ? (1f - Mathf.Abs(Mathf.Sin(a))) * 1.1f * B.Weight - 0.3f : p.Bob;
             float breathe = p.Act == Act.Idle ? Mathf.Sin(a) * 0.5f : 0f;
@@ -529,6 +594,7 @@ public static partial class ArtGenerator
             Hip = new Vector2(15.5f - p.Lean * 0.25f, hipY);
             Neck = new Vector2(Hip.X + lean, hipY - B.Torso - breathe);
             Head = Neck + new Vector2(p.Hurt ? -0.8f : 0.5f, -B.HeadR * 0.92f + (walk ? 0.3f * (1f - Mathf.Abs(Mathf.Sin(a - 0.5f))) : 0f));
+
             // The arms swing against the legs.
             Swing = walk ? -Mathf.Cos(a) : 0f;
             NearShoulder = Neck + new Vector2(-B.Shoulder * 0.78f, 1.7f + breathe * 0.4f);
@@ -600,6 +666,7 @@ public static partial class ArtGenerator
             float along = (l1 * l1 - l2 * l2 + dist * dist) / (2f * dist);
             float across = Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - along * along));
             var perp = new Vector2(-dir.Y, dir.X);
+
             return perp.Dot(prefer) >= 0f ? a + dir * along + perp * across : a + dir * along - perp * across;
         }
 
@@ -609,6 +676,7 @@ public static partial class ArtGenerator
             var across = Across.Normalized();
             float depth = Across.Length();
             bool flip = across.Dot(Sun) > 0f;
+
             return (x, y) =>
             {
                 float s = ((new Vector2(x, y) - Hip).Dot(across) / (halfWidth * depth) + 1f) / 2f;
@@ -621,11 +689,13 @@ public static partial class ArtGenerator
         public void Polygon(Ramp? r, Func<float, float, float> light, params Vector2[] points)
         {
             var xy = new float[points.Length * 2];
+
             for (int i = 0; i < points.Length; i++)
             {
                 xy[2 * i] = points[i].X;
                 xy[2 * i + 1] = points[i].Y;
             }
+
             F.Poly(r, light, xy);
         }
 
@@ -643,9 +713,12 @@ public static partial class ArtGenerator
             float w = B.Limb;
             F.Taper(hip.X, hip.Y, knee.X, knee.Y, 4f * w, 3.2f * w, trousers, bias);
             F.Taper(knee.X, knee.Y, ankle.X, ankle.Y, 3.2f * w, 2.6f * w, trousers, bias - 0.2f);
+
             var toe = Lying ? new Vector2(0f, -1f) : new Vector2(1f, 0.15f).Normalized();
             var sole = Lying ? new Vector2(1f, 0f) : new Vector2(0f, 1f);
+
             Vector2 Q(float along, float down) => ankle + toe * along + sole * down;
+
             Polygon(boots, (x, y) => ((new Vector2(x, y) - ankle).Dot(sole) < 0f ? 0.6f : -0.3f) + bias,
                 Q(-1.6f, -1.8f), Q(1.4f, -1.8f), Q(1.8f, 0f), Q(3f, 0.7f), Q(3f, 1.7f), Q(-1.8f, 1.7f));
         }
@@ -671,6 +744,7 @@ public static partial class ArtGenerator
                 Local(0.6f, -wa * 0.95f), Local(t * 0.55f, -w * 0.95f));
             Line(Local(t - 1.6f, -w * 0.15f), Local(1.2f, -wa * 0.1f), 0.9f, metal, 1.7f);
             Line(Local(t - 1f, -w * 0.6f), Local(t - 1f, w * 0.55f), 1f, BrassR, 0.3f);
+
             var rivet = Local(t * 0.55f, -w * 0.75f);
             F.Dot(rivet.X, rivet.Y, BrassR.Light);
             Line(Local(-0.3f, -wa * 0.95f), Local(-0.3f, wa * 0.9f), 1.4f, metal, 0.5f);
@@ -693,15 +767,20 @@ public static partial class ArtGenerator
         {
             float wa = B.Waist;
             float sway = Pose.Act == Act.Walk ? Swing * 0.8f : 0f;
+
             Vector2 Down(float v, float l) => Local(-0.2f - l, v) + new Vector2(sway * l / length, 0f);
+
             var shade = AcrossLight(wa, -0.5f);
+
             if (strips)
             {
                 foreach (float v in new[] { -wa * 0.35f, wa * 0.55f })
                     Polygon(null, shade, Local(-0.2f, v - 1.4f), Local(-0.2f, v + 1.4f), Down(v + 1.5f, length), Down(v, length - 1f),
                         Down(v - 1.5f, length));
+
                 return;
             }
+
             Polygon(null, shade, Local(-0.2f, -wa * 0.9f), Local(-0.2f, wa * 0.85f), Down(wa * 0.95f, length - 1f), Down(wa * 0.55f, length),
                 Down(wa * 0.2f, length - 1.6f), Down(-wa * 0.2f, length + 0.4f), Down(-wa * 0.6f, length - 1.2f), Down(-wa * 1f, length));
         }
@@ -722,8 +801,10 @@ public static partial class ArtGenerator
             var c = (near ? NearShoulder : FarShoulder) + new Vector2(near ? -0.3f : 0.3f, -0.2f);
             F.Ball(c.X, c.Y, size, size * 0.8f, metal, near ? 0.6f : 0.1f);
             F.Stroke(c.X - size + 0.4f, c.Y + size * 0.6f, c.X + size - 0.4f, c.Y + size * 0.6f, 1.1f, BrassR, near ? 0.2f : -0.4f);
+
             if (!seal || Lying)
                 return;
+
             F.Stroke(c.X + 0.4f, c.Y + size, c.X + 0.8f, c.Y + size + 3.5f, 1.8f, ParchmentR, 0.2f);
             F.Ball(c.X + 0.3f, c.Y + size * 0.7f, 1.5f, 1.4f, WaxR, 0.4f);
         }
@@ -749,6 +830,7 @@ public static partial class ArtGenerator
             var prefer = Lying ? new Vector2(0f, -1f) : new Vector2(near ? -1f : 1f, 0.4f);
             var elbow = Joint(shoulder, hand, ArmSegment, ArmSegment, prefer);
             float w = B.Limb;
+
             if (sleeve is { } cloth)
             {
                 F.Taper(shoulder.X, shoulder.Y, elbow.X, elbow.Y, 3.4f * w, 2.8f * w, cloth, bias);
@@ -759,7 +841,9 @@ public static partial class ArtGenerator
                 F.TeamStroke(shoulder.X, shoulder.Y, elbow.X, elbow.Y, 3.1f * w, bias - 0.7f);
                 F.TeamStroke(elbow.X, elbow.Y, hand.X, hand.Y, 2.6f * w, bias - 0.8f);
             }
+
             F.Ball(hand.X, hand.Y, 1.6f * w, 1.5f * w, LeatherR, bias + 0.3f);
+
             return hand;
         }
 
@@ -781,6 +865,7 @@ public static partial class ArtGenerator
                     Neck.X - 1.5f, 38.9f, Neck.X + 0.5f, 36.3f, Hip.X + 2f, 36.5f, Hip.X + 5.5f, 38.6f, Hip.X + 4f, 38.2f, Hip.X + 3f, 39f);
                 return;
             }
+
             float wave = Mathf.Sin(Pose.Phase * Mathf.Tau) * 0.8f;
             float stream = Pose.Act == Act.Walk ? 2.5f : 0f;
             float w = B.Shoulder;
@@ -789,6 +874,7 @@ public static partial class ArtGenerator
             F.Poly(CloakR, (x, y) => -0.6f + (x - top.X + w) * 0.08f,
                 top.X - w * 0.95f, top.Y + 0.5f, top.X + w * 0.8f, top.Y, top.X + w * 0.95f - stream, hem - 1f + wave,
                 top.X + w * 0.5f - stream, hem, top.X - w * 0.1f - stream, hem - 1.5f, top.X - w * 0.6f - stream, hem + wave, top.X - w * 1.25f - stream, hem - 1f);
+
             // The outer fold catches the light behind the weapon arm, even in a tight formation.
             float tail = top.X - w * 1.6f - stream;
             F.Poly(null, (x, y) => 0.9f - (y - top.Y) * 0.08f,
@@ -817,6 +903,7 @@ public static partial class ArtGenerator
             var c = at ?? Head;
             float r = B.HeadR;
             F.Ball(c.X, c.Y - r * 0.05f, r * 1.05f, r * 1.12f, metal, 0.4f);
+
             if (at == null)
             {
                 // A swept horsehair crest, attached to the moving helm.
@@ -825,6 +912,7 @@ public static partial class ArtGenerator
                     c.X - 10f, c.Y - r + 2f, c.X - 5f, c.Y - r, c.X - 2f, c.Y - r + 1f);
                 F.Ball(c.X - 1, c.Y - r, 1.5f, 1.2f, BrassR, 0.6f);
             }
+
             // The visor: a snout to the front-right, the slit across it.
             F.Poly(metal, (x, y) => 0.9f - (y - c.Y) * 0.3f,
                 c.X - r * 0.1f, c.Y - r * 0.35f, c.X + r * 1.05f, c.Y - r * 0.25f, c.X + r * 1.3f, c.Y + r * 0.35f, c.X + r * 0.7f, c.Y + r * 0.95f,
@@ -855,6 +943,7 @@ public static partial class ArtGenerator
             F.Stroke(c.X - r * 0.35f, c.Y - r * 0.15f, c.X + r * 1.2f, c.Y - r * 0.15f, 1.3f, BlackSteelR, -2.2f);
             F.Stroke(c.X - r * 1.05f, c.Y - r * 0.6f, c.X + r * 1.2f, c.Y - r * 0.6f, 0.9f, BrassR, 0.2f);
             F.Stroke(c.X + 1, c.Y - r * 1.15f, c.X + 1, c.Y + r, 1.4f, BrassR, 0.65f);
+
             if (at == null)
             {
                 // Broad swept wings distinguish the heavy guard from a plumed swordsman.
@@ -864,6 +953,7 @@ public static partial class ArtGenerator
                     F.Taper(edge, c.Y - 1, edge + side * 3, c.Y - r - 3, 3.2f, 0.7f, BrassR, 0.5f);
                 }
             }
+
             for (int i = 0; i < 3; i++)
                 F.Dot(c.X + r * (0.35f + i * 0.28f), c.Y + r * 0.5f, BlackSteelR.Deep);
         }
@@ -876,15 +966,18 @@ public static partial class ArtGenerator
         {
             var c = Head;
             float r = B.HeadR;
+
             if (Lying)
             {
                 if (cloth is { } lying)
                     F.Ball(c.X - 0.4f, c.Y, r * 1.3f, r * 1.1f, lying, 0.3f);
                 else
                     F.TeamBall(c.X - 0.4f, c.Y, r * 1.3f, r * 1.1f, 0.3f - dim);
+
                 F.Ball(c.X + r * 0.45f, c.Y - r * 0.45f, r * 0.6f, r * 0.55f, FaceShadowR, -0.8f);
                 return;
             }
+
             Func<float, float, float> light = (x, y) => 1.2f - (x - c.X + r) * 0.18f - (y - c.Y + r) * 0.08f - dim;
             var hood = new[]
             {
@@ -893,12 +986,14 @@ public static partial class ArtGenerator
             };
             F.Poly(cloth, light, hood);
             F.Poly(cloth, (x, y) => -0.3f - dim, c.X - r * 0.9f, c.Y - r * 0.9f, c.X - r * 2.2f, c.Y + r * 0.7f, c.X - r * 1.1f, c.Y + r * 0.3f);
+
             if (cloth == null)
             {
                 // A pale feather projecting behind the archer's hood.
                 F.Taper(c.X - r, c.Y - 1, c.X - r - 5, c.Y - r - 3, 2.6f, 0.6f, ParchmentR, 0.8f);
                 F.Dot(c.X - r, c.Y - 1, BrassR.Light);
             }
+
             // The hollow where the face is, turned to the front-right.
             F.Ball(c.X + r * 0.35f, c.Y + r * 0.2f, r * 0.68f, r * 0.82f, FaceShadowR, -1.2f);
         }
@@ -913,10 +1008,12 @@ public static partial class ArtGenerator
         f.Poly(SteelR, (x, y) => 0.8f - (x - s.X) * 0.2f - (y - s.Y) * 0.13f,
             s.X - w, s.Y - h * 0.4f, s.X - w * 0.5f, s.Y - h * 0.5f, s.X + w * 0.5f, s.Y - h * 0.5f,
             s.X + w, s.Y - h * 0.4f, s.X + w * 0.85f, s.Y + h * 0.1f, s.X, s.Y + h * 0.5f, s.X - w * 0.85f, s.Y + h * 0.1f);
+
         float iw = w - 1f, ih = h - 2f;
         f.Poly(null, (x, y) => (x < s.X ? 0.9f : -0.1f) - (y - s.Y) * 0.09f,
             s.X - iw, s.Y - ih * 0.4f, s.X - iw * 0.5f, s.Y - ih * 0.5f, s.X + iw * 0.5f, s.Y - ih * 0.5f, s.X + iw, s.Y - ih * 0.4f,
             s.X + iw * 0.85f, s.Y + ih * 0.1f, s.X, s.Y + ih * 0.5f, s.X - iw * 0.85f, s.Y + ih * 0.1f);
+
         // A single bright chevron reads at a distance, even on a moving shield.
         f.Stroke(s.X - 3.5f * scale, s.Y, s.X, s.Y - 3f * scale, 2f, GoldR, 1f);
         f.Stroke(s.X, s.Y - 3f * scale, s.X + 3.5f * scale, s.Y, 2f, GoldR, 0.5f);
@@ -934,6 +1031,7 @@ public static partial class ArtGenerator
     {
         var b = new Body(f, pose, Trooper);
         b.Shadow();
+
         if (b.Lying)
         {
             Sword(f, 2f, 38.6f, 14f, 38.2f);
@@ -948,12 +1046,16 @@ public static partial class ArtGenerator
             b.Armet(BlackSteelR, b.DroppedHelm(1.1f));
             b.Arm(true, b.HangingHand(true), DoubletR, PlateR);
             FlatShield(f, b.Hip.X + 3f);
+
             return;
         }
+
         b.Cloak(15f);
+
         // The sword in the near (right) hand: carried low and forward, raised over the shoulder to wind up, cutting down
         // and across to the front.
         Vector2 hand, tip;
+
         if (pose.Windup)
         {
             hand = b.Head + new Vector2(-3f - (pose.Index == 1 ? 1.5f : 0f), -1.5f);
@@ -974,6 +1076,7 @@ public static partial class ArtGenerator
             hand = b.HangingHand(true) + new Vector2(0.5f, -1f);
             tip = hand + new Vector2(3.5f, 8.5f);
         }
+
         b.Leg(false, TrousersR, BootR);
         b.Leg(true, TrousersR, BootR);
         b.Torso(DoubletR);
@@ -984,11 +1087,14 @@ public static partial class ArtGenerator
         b.Face();
         b.Armet(BlackSteelR);
         b.Scarf();
+
         // The shield on the far (left) arm, held before him.
         var shieldHand = b.Arm(false, b.FarShoulder + new Vector2(2.5f, 5.5f - (pose.Hurt ? 1.5f : 0f)), DoubletR, PlateR);
         KiteShield(f, shieldHand + new Vector2(1.5f, 1f));
+
         if (pose.Strike && !pose.Follow)
             f.Smear(b.Neck.X, b.Neck.Y + 2f, 11f, -100f, 30f, 3.5f, SteelSmear);
+
         Sword(f, hand.X, hand.Y, tip.X, tip.Y);
         b.Arm(true, hand, DoubletR, PlateR);
         b.Pauldron(true, BlackSteelR);
@@ -1012,6 +1118,7 @@ public static partial class ArtGenerator
     {
         var b = new Body(f, pose, Hunter);
         b.Shadow();
+
         if (b.Lying)
         {
             f.Stroke(3f, 37.4f, 15f, 38.6f, 1.6f, DarkWoodR, 0.5f);
@@ -1030,18 +1137,25 @@ public static partial class ArtGenerator
             b.Leg(true, TrousersR, BootR);
             b.Hood(null, 0.5f);
             b.Arm(true, b.HangingHand(true), LeatherR);
+
             return;
         }
+
         b.Cloak(14f);
+
         // The quiver over the back, arrows' fletchings showing above the near shoulder.
         var q0 = b.Neck + new Vector2(-7.5f, -2.5f);
         var q1 = b.Hip + new Vector2(-1.5f, -2f);
         f.Taper(q0.X, q0.Y, q1.X, q1.Y, 3.4f, 3f, LeatherR, -0.5f);
+
         for (int i = -1; i <= 1; i++)
             f.Stroke(q0.X - 2.5f + i * 2f, q0.Y - 5f + i * i, q0.X + i, q0.Y, 1.2f, FeatherR, -i * 0.5f);
+
         f.Stroke(q0.X - 2, q0.Y + 1, q0.X + 2, q0.Y - 1, 1.6f, BrassR, 0.7f);
+
         float pull = pose.Windup && pose.Index == 1 ? 2f : 0f;
         Vector2 bowHand, drawHand;
+
         if (pose.Windup || pose.Strike)
         {
             bowHand = b.FarShoulder + new Vector2(8f, -0.5f);
@@ -1052,20 +1166,24 @@ public static partial class ArtGenerator
             bowHand = b.HangingHand(false) + new Vector2(0.5f, -1f);
             drawHand = b.HangingHand(true);
         }
+
         b.Leg(false, TrousersR, BootR);
         b.Leg(true, TrousersR, BootR);
         b.Torso(LeatherR, 0.2f);
+
         // Studs and a buckled strap across the jack.
         b.Line(b.NearShoulder + new Vector2(1f, 0.5f), b.Local(1.2f, b.B.Waist * 0.8f), 1.2f, DarkWoodR, 0f);
         b.Belt();
         b.Face();
         b.Hood(null);
         b.Scarf();
+
         // The longbow in the far (left) hand: vertical at rest, held out to the front when drawn.
         float half = pose.Windup || pose.Strike ? 11.5f : 10.5f;
         float bend = pose.Windup ? 4.5f + pull * 0.5f : pose.Strike ? 3.5f : 4.5f;
         var arm = b.Arm(false, bowHand, LeatherR);
         Bow(f, arm.X - 0.5f, arm.Y - half, arm.X - 0.5f, arm.Y + half, bend);
+
         if (pose.Windup)
         {
             f.Stroke(arm.X - 0.5f, arm.Y - half, drawHand.X, drawHand.Y, 0.8f, RopeR);
@@ -1078,9 +1196,11 @@ public static partial class ArtGenerator
             float quiver = pose.Strike ? (pose.Follow ? 0.6f : -0.6f) : 0f;
             f.Stroke(arm.X - 1f, arm.Y - half, arm.X - 1f + quiver, arm.Y, 0.8f, RopeR);
             f.Stroke(arm.X - 1f + quiver, arm.Y, arm.X - 1f, arm.Y + half, 0.8f, RopeR);
+
             if (pose.Strike && !pose.Follow)
                 f.Streak(arm.X, arm.Y, 31f, arm.Y - 0.5f, 2f, SteelSmear);
         }
+
         b.Arm(true, drawHand, LeatherR);
     }
 
@@ -1094,6 +1214,7 @@ public static partial class ArtGenerator
     {
         var b = new Body(f, pose, Knight);
         b.Shadow();
+
         if (b.Lying)
         {
             Halberd(f, 1.5f, 38.4f, 27f, 37.6f);
@@ -1107,10 +1228,14 @@ public static partial class ArtGenerator
             b.Face();
             b.GreatHelm(BlackSteelR, b.DroppedHelm(1.15f));
             b.Arm(true, b.HangingHand(true), BlackSteelR);
+
             return;
         }
+
         b.Cloak(16f);
+
         Vector2 hand, butt, tip;
+
         if (pose.Strike)
         {
             float reach = pose.Follow ? 2f : 0f;
@@ -1136,9 +1261,11 @@ public static partial class ArtGenerator
             float rock = pose.Act == Act.Walk ? b.Swing * 0.8f : 0f;
             hand = b.NearShoulder + new Vector2(-1.5f, 6f);
             butt = new Vector2(hand.X - rock, 38.5f);
+
             // Rest the blade outside the visor instead of covering the face at idle.
             tip = new Vector2(hand.X - 5f + rock, hand.Y - 16f);
         }
+
         b.Arm(false, pose.Strike || pose.Windup ? hand + new Vector2(5f, 1f) : b.HangingHand(false), BlackSteelR, PlateR);
         b.Leg(false, BlackSteelR, BlackSteelR);
         b.Leg(true, BlackSteelR, BlackSteelR);
@@ -1152,8 +1279,10 @@ public static partial class ArtGenerator
         f.TeamStroke(b.Head.X - 3, b.Head.Y - 4, b.Head.X + 3, b.Head.Y - 4, 2.4f, 0.6f);
         f.Dot(b.Head.X, b.Head.Y - 5, GoldR.Glint, 2, 2);
         Halberd(f, butt.X, butt.Y, tip.X, tip.Y);
+
         if (pose.Strike && !pose.Follow)
             f.Streak(butt.X, butt.Y - 2f, tip.X + 4f, tip.Y - 1f, 3f, SteelSmear);
+
         b.Arm(true, hand, BlackSteelR, PlateR);
         b.Pauldron(true, BlackSteelR, seal: true);
     }
@@ -1168,6 +1297,7 @@ public static partial class ArtGenerator
     {
         var b = new Body(f, pose, Stocky);
         b.Shadow();
+
         if (b.Lying)
         {
             f.Poly(PaviseR, (x, y) => 0.3f, b.Neck.X - 3f, 39f, b.Neck.X - 2f, 37.4f, b.Hip.X + 3f, 37.4f, b.Hip.X + 4f, 39f);
@@ -1182,8 +1312,10 @@ public static partial class ArtGenerator
             b.Face();
             b.KettleHat(PlateR, b.DroppedHelm(0.5f));
             b.Arm(true, b.HangingHand(true), null);
+
             return;
         }
+
         // The pavise on the back: a tall wooden board, ridged down the middle, iron-capped, standing up over his shoulder.
         var top = b.Neck + new Vector2(-6f, -7.5f);
         var bottom = b.Hip + new Vector2(-6.5f, 1f);
@@ -1194,6 +1326,7 @@ public static partial class ArtGenerator
         f.TeamStroke(top.X - 1.7f, top.Y + 2, bottom.X - 1.7f, bottom.Y - 2, 3.8f, 0.7f);
         f.Stroke(top.X - 3.8f, top.Y + 6, top.X + 1f, top.Y + 6, 1.7f, BrassR, 1);
         f.Dot(top.X - 2.5f, top.Y + 4, Holy, 1.5f, 4);
+
         // The crossbow: across the body at the hip; shouldered to aim; kicking up as it looses.
         bool aiming = pose.Windup || pose.Strike;
         var grip = aiming ? b.NearShoulder + new Vector2(2f, 2f) : b.Hip + new Vector2(-3f, -1.5f);
@@ -1203,18 +1336,22 @@ public static partial class ArtGenerator
         b.Leg(false, TrousersR, BootR);
         b.Leg(true, TrousersR, BootR);
         b.Torso(null, -0.7f);
+
         // The quilting: rows of stitches across the gambeson.
         for (float u = 1.5f; u < b.Length - 1f; u += 2.2f)
             b.Line(b.Local(u, -b.B.Shoulder * 0.8f), b.Local(u, b.B.Shoulder * 0.75f), 0.5f, CloakR, -1.6f);
+
         b.Belt();
         b.Face();
         b.KettleHat(PlateR);
         b.Arm(false, grip + dir * 6f, null);
         f.Stroke(grip.X - dir.X * 2f, grip.Y - dir.Y * 2f, nose.X, nose.Y, 2.6f, DarkWoodR, 0.4f);
+
         var prodA = nose - dir * 1f + side * 5f;
         var prodB = nose - dir * 1f - side * 4f;
         f.Stroke(prodA.X, prodA.Y, prodB.X, prodB.Y, 2.3f, SteelR, 0.4f);
         f.Ball(nose.X - dir.X, nose.Y - dir.Y, 1.5f, 1.5f, BrassR, 0.7f);
+
         if (pose.Windup)
         {
             f.Stroke(prodA.X, prodA.Y, grip.X + dir.X * 2f, grip.Y + dir.Y * 2f, 0.8f, RopeR);
@@ -1228,6 +1365,7 @@ public static partial class ArtGenerator
             if (pose.Strike && !pose.Follow)
                 f.Streak(mid.X, mid.Y, 31f, mid.Y - 1.5f, 2f, SteelSmear);
         }
+
         b.Arm(true, grip, null);
     }
 
@@ -1238,8 +1376,10 @@ public static partial class ArtGenerator
         f.Stroke(hand.X, hand.Y, ball.X, ball.Y - 1.6f, 0.7f, IronR, 0.6f);
         f.Ball(ball.X, ball.Y, 1.9f, 1.8f, BrassR, 0.3f);
         f.Stroke(ball.X - 1.6f, ball.Y, ball.X + 1.6f, ball.Y, 0.6f, BrassR, -1.4f);
+
         if (lit)
             f.Dot(ball.X - 0.3f, ball.Y + 0.6f, Ember, 1f, 1f);
+
         // Wisps of smoke rising and drifting.
         for (int i = 0; i < 3; i++)
         {
@@ -1259,11 +1399,13 @@ public static partial class ArtGenerator
     {
         var b = new Body(f, pose, Priest);
         b.Shadow();
+
         if (b.Lying)
         {
             f.Stroke(3f, 38.6f, 28f, 38.2f, 1.6f, DarkWoodR);
             Comet(f, 3f, 37.4f, -0.4f);
             b.Arm(false, b.HangingHand(false), HabitR);
+
             float hemX = b.Hip.X + b.B.Leg * 0.9f;
             f.Poly(HabitR, (x, y) => 1f - (y - 32f) * 0.35f,
                 b.Neck.X - 0.5f, 38.8f, b.Neck.X, 38.3f - b.B.Shoulder * 1f, b.Hip.X, 37.8f - b.B.Waist * 0.9f, hemX, 35f, hemX + 0.5f, 38.8f);
@@ -1273,14 +1415,18 @@ public static partial class ArtGenerator
             b.Belt();
             b.Hood(HabitR);
             b.Arm(true, b.HangingHand(true), HabitR);
+
             return;
         }
+
         bool blessing = pose.Windup || pose.Strike;
         var staffHand = blessing ? b.Head + new Vector2(6f, pose.Windup && pose.Index == 0 ? 1f : -2f) : b.FarShoulder + new Vector2(2.5f, 6.5f);
         var censerHand = blessing ? b.NearShoulder + new Vector2(-3.5f, 3f) : b.HangingHand(true) + new Vector2(0.5f, -1.5f);
+
         // Feet peeking out under the habit.
         foreach (var (ankle, bias) in new[] { (b.FarAnkle, -0.8f), (b.NearAnkle, 0f) })
             f.Stroke(ankle.X - 1f, Mathf.Min(38.4f, ankle.Y + 1.2f), ankle.X + 1.8f, Mathf.Min(38.4f, ankle.Y + 1.2f), 1.8f, BootR, bias);
+
         // The habit, widening to a hem that swings with the stride.
         float sway = Mathf.Sin(pose.Phase * Mathf.Tau) * 1.2f;
         var n = b.Neck;
@@ -1289,6 +1435,7 @@ public static partial class ArtGenerator
         f.Poly(HabitR, b.AcrossLight(w * 1.2f, 0f),
             n.X - w * 0.95f, n.Y + 0.4f, n.X + w * 0.85f, n.Y + 0.3f, b.Hip.X + w * 1.05f + sway, hem, b.Hip.X - w * 1.15f + sway, hem);
         f.Stroke(b.Hip.X - w * 1.1f + sway, hem - 0.5f, b.Hip.X + w + sway, hem - 0.5f, 1.5f, BrassR, 0.6f);
+
         // The stole: two strips in his colours down the front; the rope belt.
         f.TeamStroke(n.X - 1.6f, n.Y + 1f, b.Hip.X - 1.4f + sway * 0.4f, hem - 3f, 1.8f, 0.3f);
         f.TeamStroke(n.X + 1.4f, n.Y + 1f, b.Hip.X + 1.8f + sway * 0.4f, hem - 3f, 1.8f, -0.3f);
@@ -1297,15 +1444,19 @@ public static partial class ArtGenerator
         f.TeamStroke(n.X - w, n.Y + 1, n.X, n.Y + 4, 2.4f, 0.6f);
         f.TeamStroke(n.X, n.Y + 4, n.X + w, n.Y + 1, 2.4f, -0.1f);
         f.Ball(n.X, n.Y + 4, 1.6f, 1.6f, GoldR, 0.7f);
+
         var staffTop = staffHand + new Vector2(2.5f, blessing ? -10f : -17f);
         var staffFoot = blessing ? staffHand + new Vector2(0f, 8f) : new Vector2(staffHand.X, 38.6f);
         f.Stroke(staffFoot.X, staffFoot.Y, staffTop.X, staffTop.Y, 1.6f, DarkWoodR);
         f.Ball(staffTop.X, staffTop.Y, 3.2f, 3.2f, BrassR, 0.7f);
         f.TeamBall(staffTop.X, staffTop.Y, 2.2f, 2.2f, 0.1f);
         Comet(f, staffTop.X, staffTop.Y, pose.Strike ? 1.8f : blessing ? 0.8f : 0.3f);
+
         if (pose.Strike && !pose.Follow)
             f.Smear(staffTop.X, staffTop.Y, 4.5f, 0f, 360f, 1.5f, Holy, 0.7f);
+
         b.Arm(false, staffHand, HabitR);
+
         float swing = blessing ? -1f : pose.Act == Act.Walk ? b.Swing * 0.8f : Mathf.Sin(pose.Phase * Mathf.Tau) * 0.3f;
         Censer(f, b.Arm(true, censerHand, HabitR), swing, pose.Phase, lit: true);
     }
@@ -1315,11 +1466,13 @@ public static partial class ArtGenerator
     {
         f.Ball(c.X, c.Y, r * 1.15f, r * 1.2f, MailR, 0.4f);
         f.Dot(c.X - r * 0.05f, c.Y - r * 0.05f, Eye, 6f, 1.5f);
+
         if (alive)
         {
             f.Dot(c.X + r * 0.25f, c.Y - r * 0.05f, new Color("ff4a1a"), 1.2f, 1.2f);
             f.Dot(c.X + r * 0.75f, c.Y - r * 0.05f, new Color("ff4a1a"), 1.2f, 1.2f);
         }
+
         f.Stroke(c.X - r * 0.8f, c.Y - r * 0.7f, c.X - r * 1.7f, c.Y - r * 1.5f, 2f, HornR, 0.3f);
         f.Stroke(c.X - r * 1.7f, c.Y - r * 1.5f, c.X - r * 1.5f, c.Y - r * 2.5f, 1.4f, HornR, 0.5f);
         f.Stroke(c.X + r * 0.8f, c.Y - r * 0.7f, c.X + r * 1.7f, c.Y - r * 1.5f, 2f, HornR, 0.1f);
@@ -1335,6 +1488,7 @@ public static partial class ArtGenerator
     {
         var b = new Body(f, pose, Brute);
         b.Shadow();
+
         if (b.Lying)
         {
             Axe(f, 2f, 38.4f, 13f, 38f);
@@ -1347,10 +1501,14 @@ public static partial class ArtGenerator
             b.Face();
             HornedHelm(f, b.DroppedHelm(1.2f), b.B.HeadR, alive: false);
             b.Arm(true, b.HangingHand(true), MailR);
+
             return;
         }
+
         b.Cloak(16f);
+
         Vector2 hand, head;
+
         if (pose.Windup)
         {
             hand = b.Head + new Vector2(-3f - (pose.Index == 1 ? 1.5f : 0f), -2f);
@@ -1366,26 +1524,34 @@ public static partial class ArtGenerator
             hand = b.NearShoulder + new Vector2(-1.5f, 6.5f);
             head = new Vector2(hand.X - 6f + (pose.Act == Act.Walk ? b.Swing * 0.6f : 0f), hand.Y - 15f);
         }
+
         b.Arm(false, pose.Strike || pose.Windup ? hand + new Vector2(4f, 1.5f) : b.HangingHand(false), MailR);
         b.Leg(false, MailR, BootR);
         b.Leg(true, MailR, BootR);
         b.Torso(MailR);
+
         for (float u = 1.5f; u < b.Length; u += 2f)
             b.Line(b.Local(u, -b.B.Shoulder * 0.85f), b.Local(u, b.B.Shoulder * 0.8f), 0.6f, MailR, 0.6f);
+
         b.Belt();
+
         var rag = b.Local(-0.6f, b.B.Waist * 0.3f);
         f.TeamStroke(rag.X, rag.Y, rag.X + 0.5f, rag.Y + 6f + (pose.Passing ? 0.5f : 0f), 2.6f, -0.2f);
         f.Ball(b.Neck.X, b.Neck.Y + 1.2f, b.B.Shoulder * 1.15f, 2.8f, FurR, 0.3f);
+
         for (int i = -2; i <= 2; i++)
         {
             float x = b.Neck.X + i * b.B.Shoulder * 0.45f;
             f.Taper(x, b.Neck.Y + 1, x + i, b.Neck.Y + 5 - Mathf.Abs(i) * 0.6f, 2.8f, 0.6f, FurR, i % 2 == 0 ? 1 : 0);
         }
+
         f.Ball(b.Neck.X - 3, b.Neck.Y + 2, 2, 2, BrassR, 0.8f);
         f.TeamBall(b.Neck.X - 3, b.Neck.Y + 2, 1.3f, 1.3f);
         HornedHelm(f, b.Head, b.B.HeadR, alive: true);
+
         if (pose.Strike && !pose.Follow)
             f.Smear(b.Neck.X, b.Neck.Y + 2f, 13f, -110f, 45f, 4f, new Color("ff9a6a"));
+
         var foot = hand - (head - hand).Normalized() * 6f;
         Axe(f, foot.X, foot.Y, head.X, head.Y);
         b.Arm(true, hand, MailR);
@@ -1401,6 +1567,7 @@ public static partial class ArtGenerator
         f.Shadow(16f, 14f);
         Spear(f, 1f, 39f, 22f, 38.8f);
         f.Stroke(3f, 34.5f, -0.5f, 38.6f, 2.4f, ManeR);
+
         // The legs, far ones first and darker, stretched out on the ground towards the front.
         foreach (var (hipX, footX, footY) in new[] { (10f, 16f, 37.6f), (21f, 27f, 37.4f) })
         {
@@ -1417,14 +1584,17 @@ public static partial class ArtGenerator
             f.Stroke(kneeX, 37.4f, footX, footY, 2f, HorseR);
             f.Dot(footX, footY - 1f, ManeR.Base, 2f, 2f);
         }
+
         // The same caparison, folded under the rider.
         f.Poly(null, (x, y) => 0.6f - (y - 29f) * 0.25f, 8f, 29.5f, 20f, 29.3f, 21.5f, 34f, 9f, 34.5f);
         f.Stroke(9f, 34.2f, 21.2f, 33.8f, 1.1f, GoldR);
+
         // The neck stretched out, the head on the ground, the chanfron still on it.
         f.Stroke(23f, 32.5f, 27.5f, 35.2f, 4.6f, HorseR, 0.2f);
         f.Poly(HorseR, (x, y) => 1f - (y - 34f) * 0.3f, 26.5f, 33.6f, 31.5f, 34.6f, 31.5f, 37.6f, 27.5f, 38.2f);
         f.Poly(PlateR, (x, y) => 1f, 27f, 33.8f, 31f, 34.6f, 30.6f, 36f, 27.4f, 35.4f);
         f.Stroke(22.5f, 31.5f, 26.5f, 34f, 1.2f, ManeR);
+
         // The rider slumped across the back: breastplate up, head hanging past the withers, an arm trailing.
         f.Stroke(17f, 29f, 22f, 31.5f, 2.4f, TrousersR, -0.4f);
         f.Stroke(22f, 31.5f, 23.5f, 34f, 2f, BootR);
@@ -1453,11 +1623,13 @@ public static partial class ArtGenerator
         f.Poly(null, (x, y) => 0.6f - (y - 22f) * 0.3f, 9f, 23f, 18f, 23f, 19f, 29f, 15f, 30f, 12f, 28f, 8f, 29f);
         f.TeamStroke(8.5f, 28.8f, 12f, 28f, 1.1f, 0f);
         f.TeamStroke(15f, 29.8f, 18.8f, 28.8f, 1.1f, 0f);
+
         // Neck and head stretched out along the ground, the beak in the dirt, the eye shut.
         f.Stroke(18f, 26f, 23.5f, 29.5f, 5f, FeatherR, 0.2f);
         f.Ball(26f, 29.6f, 3.6f, 2.8f, FeatherR, 0.4f);
         f.Poly(BeakR, (x, y) => 0.8f, 28.5f, 28.4f, 31.5f, 30.2f, 30.5f, 31.6f, 28.5f, 31f);
         f.Stroke(25f, 28.8f, 26.5f, 28.8f, 0.8f, ManeR, -1f);
+
         // The rider fallen forward over the neck.
         f.Poly(PlateR, (x, y) => 1.2f - (y - 19f) * 0.3f, 11f, 20.5f, 18.5f, 21.5f, 18.5f, 24.5f, 11f, 24f);
         f.Ball(20.5f, 24f, 3f, 2.8f, FaceShadowR, -0.6f);
@@ -1480,10 +1652,13 @@ public static partial class ArtGenerator
         f.Stroke(25f, 33f, 27f, 25f, 2f, DarkWoodR, -0.2f); // a snapped upright
         f.Stroke(27.5f, 24f, 30f, 21f, 1.6f, DarkWoodR, 0f);
         f.Stroke(3f, 32f, 28f, 33.5f, 2.4f, DarkWoodR, 0f);
+
         // The roof sagging in towards the broken side.
         f.Poly(LeatherR, (x, y) => 0.4f - (y - 14f) * 0.2f, 2.5f, 21f, 9f, 12f, 18f, 13.5f, 26f, 22f, 29.5f, 27f, 21f, 25f, 14f, 21f);
+
         for (int i = 0; i < 3; i++)
             f.Stroke(7f + i * 6f, 13f + i * 1f, 5f + i * 7f, 21.5f + i * 1f, 0.8f, LeatherR, -1.2f);
+
         f.Stroke(22f, 9f, 24.5f, 15f, 1f, DarkWoodR, 0.4f); // the pennon's pole, knocked askew
         Wheel(f, 8f, 34.5f, 4f, 3);
         f.Ball(27f, 37.5f, 4f, 1.4f, IronR, -0.3f);
@@ -1500,10 +1675,12 @@ public static partial class ArtGenerator
         f.Stroke(19f, 31f, 17.5f, 21f, 2.4f, WoodR, -0.4f); // snapped
         f.Stroke(17f, 20.5f, 20f, 18.5f, 1.6f, WoodR, -0.6f);
         f.Stroke(10f, 23f, 17f, 23f, 1.6f, DarkWoodR);
+
         // The arm: a stump still on the pivot, the rest on the ground.
         f.Stroke(15f, 11f, 9f, 18f, 2f, WoodR, 0.3f);
         f.Ball(15f, 11f, 1.4f, 1.4f, IronR, 0.6f);
         f.Stroke(11f, 36.8f, 27f, 36f, 2f, WoodR, 0.2f);
+
         // The counterweight fallen on its side, still in its brass bands.
         f.Poly(IronR, (x, y) => 0.6f, 22f, 31f, 29f, 31f, 29f, 36f, 22f, 36f);
         f.Stroke(22f, 33f, 29f, 33f, 0.8f, BrassR);
@@ -1525,13 +1702,17 @@ public static partial class ArtGenerator
             FallenHorse(f);
             return;
         }
+
         f.Shift = Vector2.Zero;
         f.Shadow(16f, 12f);
+
         float a = pose.Phase * Mathf.Tau;
         bool galloping = pose.Act == Act.Walk;
         int bob = galloping ? -(int)Mathf.Round(Mathf.Abs(Mathf.Sin(a)) * 1.5f) : pose.Hurt ? 1 : 0;
+
         float Reach(float offset) => galloping ? Mathf.Cos(a + offset) * 3.5f : 0f;
         float Lift(float offset) => galloping ? Mathf.Max(0f, Mathf.Sin(a + offset)) * 2.5f : 0f;
+
         float rear = pose.Windup ? -1f : 0f;
         foreach (var (hipX, offset, near) in new[] { (8f, 0.6f, false), (22f, 2.2f, false), (8f, 0f, true), (22f, 1.6f, true) })
         {
@@ -1546,12 +1727,14 @@ public static partial class ArtGenerator
         f.Stroke(4f, 23f, 1f - (galloping ? 1f : 0f), 30f, 2.4f, ManeR);
         f.Ball(15f, 25f, 11f, 5.5f, HorseR, 0.1f);
         f.Stroke(22f, 24f, 26f, 15f, 5f, HorseR, 0.2f);
+
         // A chanfron of steel over the horse's face.
         f.Poly(HorseR, (x, y) => 1f - (y - 12f) * 0.2f, 24f, 12f, 28f, 12f, 31f, 16f, 30f, 18f, 26f, 17f);
         f.Poly(PlateR, (x, y) => 1.2f - (x - 24f) * 0.15f, 24.5f, 11.5f, 28f, 11.8f, 30.5f, 15.2f, 27f, 14.5f);
         f.Dot(30f, 16f, HorseR.Deep, 1f, 1f);
         f.Stroke(23f, 13f, 21f, 21f, 1.6f, ManeR);
         f.Dot(25f, 10.5f, ManeR.Base, 1f, 2f);
+
         // A split caparison with a gold hem and a harness over the chest.
         float trail = galloping ? 2f : 0f;
         float flutter = Mathf.Sin(pose.Phase * Mathf.Tau) * (galloping ? 1.2f : 0.4f);
@@ -1566,6 +1749,7 @@ public static partial class ArtGenerator
         f.Stroke(17, 17, 29, 16, 1, DarkWoodR);
         f.Dot(27, 14, Eye, 1.5f, 1);
         f.Stroke(11f, 20.5f, 18f, 20.5f, 2f, LeatherR);
+
         // The rider: a dark cloak, legs astride, breastplate, burgonet with a plume.
         Cape(f, pose, 13f, 11f, 9f, 4f);
         f.Stroke(15f, 21f, 17f, 27f, 2.4f, TrousersR);
@@ -1578,6 +1762,7 @@ public static partial class ArtGenerator
         f.TeamStroke(14.5f, 3f, 11.5f, 1.8f, 3f, 0.8f);
         f.TeamStroke(11.5f, 1.8f, 5.5f - trail, 5.5f + flutter, 3f, 0.2f);
         f.Dot(14, 3, GoldR.Glint, 2, 1);
+
         if (pose.Windup)
         {
             Spear(f, 2f, 9f, 18f, 15f);
@@ -1589,6 +1774,7 @@ public static partial class ArtGenerator
             Spear(f, 14f + reach, 15f, 29f + reach, 15f);
             Pennon(f, pose, 24f + reach, 15.5f, 4f);
             Arm(f, 18f, 13f, 20f + reach, 15f, PlateR);
+
             if (!pose.Follow)
                 f.Streak(8f, 15f, 31f, 14.5f, 3f, SteelSmear);
         }
@@ -1612,25 +1798,34 @@ public static partial class ArtGenerator
             WreckedRam(f);
             return;
         }
+
         f.Shadow(16f, 14f);
+
         int bob = pose.Act == Act.Walk && pose.Passing ? -1 : pose.Hurt ? 1 : 0;
         f.Shift = new Vector2(0, bob + pose.Sink / 2);
+
         float thrust = pose.Strike ? (pose.Follow ? 3f : 5f) : pose.Windup ? (pose.Index == 1 ? -6f : -3f) : pose.Act == Act.Attack && pose.Index == 4 ? 1f : 0f;
         f.Stroke(8f + thrust, 27f, 26f + thrust, 27f, 4f, DarkWoodR, 0.3f);
         f.Poly(IronR, (x, y) => 1f - (y - 24f) * 0.3f, 26f + thrust, 24f, 30f + thrust, 25f, 30f + thrust, 29f, 26f + thrust, 30f);
+
         if (pose.Strike && !pose.Follow)
             f.Smear(31f + thrust, 27f, 4f, -70f, 70f, 2f, new Color("ffd890"), 0.8f);
+
         foreach (float x in new[] { 5f, 15f, 25f })
         {
             f.Stroke(x, 16f, x, 33f, 2f, DarkWoodR, 0.3f);
             f.Stroke(x - 1f, 24f, x + 1f, 24f, 1f, IronR, 0.4f);
         }
+
         f.Stroke(3f, 32f, 28f, 32f, 2.4f, DarkWoodR, 0f);
         f.Poly(LeatherR, (x, y) => 0.6f - (y - 10f) * 0.22f - (x - 4f) * 0.03f + (((int)x + (int)y / 3) % 5 == 0 ? -0.6f : 0f),
             2.5f, 20f, 9.5f, 9f, 22.5f, 9f, 29.5f, 20f);
+
         for (int i = 0; i < 4; i++)
             f.Stroke(7f + i * 6f, 10.5f, 5.5f + i * 7f, 19.5f, 0.8f, LeatherR, -1.2f);
+
         f.Stroke(2.5f, 20f, 29.5f, 20f, 1.4f, IronR, -0.2f);
+
         // A broad dyed hide over the ridge and a brass crest on its hem.
         f.Poly(null, (x, y) => 1.2f - (y - 10f) * 0.21f,
             13, 9, 19, 9, 21, 20, 16, 23, 11, 20);
@@ -1639,10 +1834,13 @@ public static partial class ArtGenerator
         f.Stroke(14, 12, 16, 16, 1.5f, GoldR, 1);
         f.Stroke(16, 16, 18, 12, 1.5f, GoldR, 0.5f);
         f.Dot(16, 16, Holy);
+
         // A pole on the roof with the crew's pennon.
         f.Stroke(22f, 9.5f, 22f, 2f, 1f, DarkWoodR, 0.4f);
         Pennon(f, pose, 21.5f, 2f, 5f);
+
         int turn = pose.Act == Act.Walk ? pose.Index : 0;
+
         foreach (float wx in new[] { 8f, 24f })
             Wheel(f, wx, 34.5f, 4f, turn);
     }
@@ -1652,11 +1850,13 @@ public static partial class ArtGenerator
     {
         f.Ball(cx, cy, r, r, IronR, -0.3f);
         f.Ball(cx, cy, r - 1f, r - 1f, DarkWoodR, -0.4f);
+
         for (int s = 0; s < 2; s++)
         {
             float a = turn * Mathf.Pi / 8f + s * Mathf.Pi / 2f;
             f.Stroke(cx - Mathf.Cos(a) * (r - 1f), cy - Mathf.Sin(a) * (r - 1f), cx + Mathf.Cos(a) * (r - 1f), cy + Mathf.Sin(a) * (r - 1f), 1f, WoodR, 0.5f);
         }
+
         f.Ball(cx, cy, 1f, 1f, IronR, 0.8f);
     }
 
@@ -1672,6 +1872,7 @@ public static partial class ArtGenerator
             WreckedTrebuchet(f);
             return;
         }
+
         f.Shadow(16f, 14f);
         f.Shift = new Vector2(0f, pose.Sink / 2);
         f.Stroke(22f, 31f, 16f, 9f, 2.2f, DarkWoodR, -0.9f);
@@ -1680,6 +1881,7 @@ public static partial class ArtGenerator
         f.Stroke(10f, 22f, 20f, 22f, 1.6f, DarkWoodR);
         f.Stroke(15.5f, 9f, 15.5f, 3f, 0.9f, DarkWoodR, 0.4f);
         Pennon(f, pose, 15f, 3f, 4.5f);
+
         // The arm's angle through the throw (degrees, counter-clockwise from the right): hauled down behind, flung up
         // and over to the front, swinging back.
         float angle = pose.Windup ? (pose.Index == 1 ? 215f : 205f)
@@ -1692,13 +1894,16 @@ public static partial class ArtGenerator
         var shortEnd = pivot - (longEnd - pivot) * 0.45f;
         if (pose.Strike && !pose.Follow)
             f.Smear(pivot.X, pivot.Y, 15f, -170f, -55f, 3f, new Color("e8d0a0"), 0.6f);
+
         f.Stroke(pivot.X, pivot.Y, longEnd.X, longEnd.Y, 2f, WoodR, 0.3f);
         f.Stroke(pivot.X, pivot.Y, shortEnd.X, shortEnd.Y, 2.6f, WoodR, 0.3f);
         f.TeamBall(pivot.X, pivot.Y, 3f, 3f, 0.8f);
         f.Ball(pivot.X, pivot.Y, 1.4f, 1.4f, BrassR, 0.6f);
         f.Stroke(longEnd.X, longEnd.Y, longEnd.X + (pose.Strike ? 2f : 0f), longEnd.Y + 3f, 0.8f, RopeR);
+
         if (pose.Windup)
             f.Ball(longEnd.X + 2f, longEnd.Y + 1f, 2f, 2f, StoneR, 0.4f);
+
         f.Stroke(shortEnd.X, shortEnd.Y, shortEnd.X, shortEnd.Y + 3f, 1f, IronR);
         f.Poly(IronR, (x, y) => 1.2f - (x - shortEnd.X + 3f) * 0.35f, shortEnd.X - 3f, shortEnd.Y + 3f, shortEnd.X + 3f, shortEnd.Y + 3f,
             shortEnd.X + 3f, shortEnd.Y + 8f, shortEnd.X - 3f, shortEnd.Y + 8f);
@@ -1709,7 +1914,9 @@ public static partial class ArtGenerator
         f.Stroke(11, 33, 16, 36, 1.4f, BrassR, 1);
         f.Stroke(16, 36, 20, 33, 1.4f, BrassR, 0.5f);
         f.Dot(15, 29, GoldR.Glint, 2, 3);
+
         int turn = pose.Act == Act.Walk ? pose.Index : 0;
+
         foreach (float wx in new[] { 6f, 26f })
             Wheel(f, wx, 34.5f, 4f, turn);
     }
@@ -1738,7 +1945,9 @@ public static partial class ArtGenerator
             FallenGriffin(f);
             return;
         }
+
         f.Shift = Vector2.Zero;
+
         float beat = pose.Act switch
         {
             Act.Walk => pose.Phase * 4f,
@@ -1756,19 +1965,24 @@ public static partial class ArtGenerator
         f.Stroke(4f, 25f, 0.5f, 20f + rise, 1.4f, LionR, -0.3f);
         f.Ball(1f, 19f + rise, 1.4f, 1.6f, ManeR, 0.2f);
         f.Ball(13f, 27f, 9f, 5f, LionR, 0.1f);
+
         float clawX = pose.Windup ? 24f : pose.Strike ? 27f : 20f, clawY = pose.Windup ? 24f : pose.Strike ? 28f : 34f;
         f.Stroke(18f, 29f, clawX, clawY, 2.4f, BeakR, -0.2f);
         f.Stroke(clawX, clawY, clawX + 1.5f, clawY + 1.5f, 1f, ManeR);
+
         if (pose.Strike && !pose.Follow)
             f.Smear(22f, 24f, 8f, -40f, 80f, 2.5f, SteelSmear);
+
         f.Poly(null, (x, y) => 0.9f - (y - 22f) * 0.2f, 9f, 22.5f, 18f, 22.5f, 19f, 29f, 15f, 30f, 12f, 28f, 8f, 29f);
         f.Stroke(8.5f, 28.8f, 12f, 28f, 1.3f, GoldR);
         f.Stroke(15f, 29.8f, 18.8f, 28.8f, 1.3f, GoldR);
         f.Stroke(18f, 25f, 22f, 18f, 5.5f, FeatherR, 0.2f);
         f.TeamStroke(18, 19, 23, 22, 2.8f, 0.5f);
         f.Ball(22, 22, 1.4f, 1.4f, BrassR, 1);
+
         float headX = 23f + (pose.Strike ? 1.5f : 0f) - (pose.Hurt ? 1f : 0f), headY = 16f;
         f.Ball(headX, headY, 3.8f, 3.4f, FeatherR, 0.4f);
+
         bool open = pose.Strike || pose.Hurt;
         f.Poly(BeakR, (x, y) => 1.2f - (y - headY) * 0.5f, headX + 2.5f, headY - 1.5f, headX + 6f, headY - 0.5f, headX + 6.5f, headY + 2f,
             headX + 5f, headY + (open ? 2f : 1f), headX + 2.5f, headY + 1.5f);
@@ -1784,12 +1998,14 @@ public static partial class ArtGenerator
         f.Poly(PlateR, (x, y) => 1.2f - (x - 11f) * 0.2f, 10.8f, 9.5f, 11.2f, 6.5f, 13.5f, 5.5f, 16.5f, 6f, 17.5f, 8.5f);
         f.TeamStroke(12.5f, 5.5f, 10f, 4.5f, 1.6f, 0.5f);
         f.TeamStroke(10f, 4.5f, 8.5f, 6f, 1.2f, 0f);
+
         if (pose.Strike)
             Sword(f, 18f, 15f, 27f, pose.Follow ? 16f : 11f);
         else if (pose.Windup)
             Sword(f, 16f, 13f, 10f, 4f);
         else
             Sword(f, 17f, 16f, 20f, 7f);
+
         Arm(f, 15.5f, 15f, pose.Strike ? 18f : pose.Windup ? 16f : 17f, pose.Strike ? 15f : pose.Windup ? 13f : 16f, PlateR);
         Wing(f, 14f, 22f, beat, far: false);
     }
@@ -1805,12 +2021,15 @@ public static partial class ArtGenerator
         float t = beat - k0;
         var a = WingBeat[k0];
         var b = WingBeat[k1];
+
         float L(float p, float q) => Mathf.Lerp(p, q, t);
+
         float scale = far ? 0.85f : 1f;
         float bias = far ? -1f : 0f;
         float tipX = sx + (L(a.TipX, b.TipX) - sx) * scale, tipY = sy + (L(a.TipY, b.TipY) - sy) * scale;
         float elbowX = sx + (L(a.ElbowX, b.ElbowX) - sx) * scale, elbowY = sy + (L(a.ElbowY, b.ElbowY) - sy) * scale;
         float fx = L(a.FeatherX, b.FeatherX), fy = L(a.FeatherY, b.FeatherY);
+
         for (int i = 0; i < 6; i++)
         {
             float u = i / 5f;
@@ -1820,6 +2039,7 @@ public static partial class ArtGenerator
             f.Taper(Mathf.Lerp(ax, endX, 0.68f), Mathf.Lerp(ay, endY, 0.68f), endX, endY,
                 2f, 1.2f, FeatherR, bias - 0.2f);
         }
+
         f.Stroke(sx, sy, elbowX, elbowY, 3.6f, FeatherR, bias + 0.2f);
         f.Stroke(elbowX, elbowY, tipX, tipY, 2.6f, WingR, bias + 0.3f);
         f.Stroke((sx + elbowX) / 2f, (sy + elbowY) / 2f + 1.5f, (elbowX + tipX) / 2f, (elbowY + tipY) / 2f + 1.5f, 2f, FeatherR, bias - 0.2f);
@@ -1855,36 +2075,46 @@ public static partial class ArtGenerator
         float rise = Mathf.Sin(beat / 4f * Mathf.Tau) * 1.5f;
         float rear = down ? 9f : pose.Windup ? -3f : pose.Strike ? 1f : pose.Hurt ? 1f : 0f;
         f.Shift = new Vector2(0f, rear - rise + pose.Sink);
+
         float X(float x) => x - 16f;
         float Y(float y) => y - 23f;
+
         DragonWing(f, X(28f), Y(36f), beat + 0.3f, far: true);
+
         float swish = Mathf.Sin(pose.Phase * Mathf.Tau) * 2f;
         f.Stroke(X(19f), Y(45f), X(10f), Y(51f - swish), 5f, ScaleR, -0.2f);
         f.Stroke(X(10f), Y(51f - swish), X(4f), Y(56f - swish), 3.4f, ScaleR, -0.1f);
+
         for (int i = 0; i < 3; i++)
         {
             float x = X(9 + i * 3), y = Y(50 - i * 2 - swish * (1 - i * 0.3f));
             f.Taper(x, y, x - 2, y - 3, 2.8f, 0.6f, HornR, 0.3f);
         }
+
         f.Stroke(X(4f), Y(56f - swish), X(2f), Y(52f - swish), 2.2f, ScaleR);
         f.Poly(BellyR, (x, y) => 0.5f, X(0f), Y(53f - swish), X(1.5f), Y(47.5f - swish), X(4.5f), Y(51f - swish));
         f.Stroke(X(22f), Y(48f), X(19f), Y(55f), 4f, ScaleR, -1f);
         f.Stroke(X(36f), Y(47f), X(38f), Y(53f), 3.4f, ScaleR, -1f);
         f.Ball(X(29f), Y(43f), 13f, 7.5f, ScaleR, 0.1f);
         f.Poly(BellyR, (x, y) => 0.6f - (y - Y(46f)) * 0.3f, X(19f), Y(47f), X(39f), Y(45f), X(37f), Y(50f), X(22f), Y(51f));
+
         for (int i = 0; i < 5; i++)
             f.Stroke(X(21f + i * 4f), Y(47f), X(21.5f + i * 4f), Y(50.5f), 0.7f, BellyR, -1.2f);
         for (int i = 0; i < 5; i++)
             f.Poly(HornR, (x, y) => 0.6f, X(18f + i * 4.5f), Y(37f - (i == 2 ? 1f : 0f)), X(20f + i * 4.5f), Y(33f - (i % 2)), X(21.5f + i * 4.5f), Y(37f));
+
         f.Stroke(X(24f), Y(48f), X(22f), Y(56f), 4.6f, ScaleR, 0.1f);
         f.Stroke(X(22f), Y(56f), X(25f), Y(58f), 2f, HornR);
+
         float foreX = pose.Windup ? X(44f) : X(39f), foreY = pose.Windup ? Y(46f) : Y(54f);
         f.Stroke(X(36f), Y(47f), foreX, foreY, 4f, ScaleR, 0.1f);
         f.Stroke(foreX, foreY, foreX + 2.5f, foreY + 2f, 1.8f, HornR);
+
         float headX = X(down ? 53f : pose.Strike ? 54f : pose.Hurt ? 49f : 51f), headY = Y(down ? 49f : pose.Windup ? 22f : pose.Hurt ? 27f : 25f);
         f.Stroke(X(37f), Y(40f), (X(37f) + headX) / 2f + 1f, (Y(40f) + headY) / 2f - 1f, 6f, ScaleR, 0.1f);
         f.Stroke((X(37f) + headX) / 2f + 1f, (Y(40f) + headY) / 2f - 1f, headX - 2f, headY + 1f, 5f, ScaleR, 0.2f);
         f.Stroke(X(38f), Y(43f), (X(38f) + headX) / 2f + 2f, (Y(43f) + headY) / 2f + 1f, 2.2f, BellyR, -0.2f);
+
         // The harness: a collar strap in the master's colours and a banner on a pole at the withers.
         float collarX = (X(37f) + headX) / 2f + 1, collarY = (Y(40f) + headY) / 2f - 1;
         f.TeamStroke(collarX - 2, collarY - 3, collarX + 3, collarY + 2, 4.5f, 0.7f);
@@ -1893,22 +2123,29 @@ public static partial class ArtGenerator
         f.Poly(null, (x, y) => 0.7f - (y - Y(26f)) * 0.15f, X(33f), Y(26f), X(26f), Y(26.5f) + swish * 0.5f, X(27.5f), Y(29f) + swish * 0.5f,
             X(26f), Y(31.5f) + swish * 0.5f, X(33f), Y(31f));
         f.Ball(headX, headY, 5f, 3.6f, ScaleR, 0.3f);
+
         bool open = !down && (pose.Windup || pose.Strike || pose.Hurt);
         f.Poly(ScaleR, (x, y) => 1f - (y - headY) * 0.4f, headX + 2f, headY - 2.5f, headX + 9f, headY - 1f, headX + 9f, headY + 1f, headX + 3f, headY + 1.5f);
         f.Poly(ScaleR, (x, y) => -0.2f, headX + 2f, headY + 2f, headX + 8f, headY + (open ? 5f : 2f), headX + 7f, headY + (open ? 6f : 3f), headX + 1f, headY + 3.5f);
+
         if (open)
             f.Poly(FlameR, (x, y) => pose.Windup || pose.Strike ? 0.5f : -2f, headX + 3f, headY + 1.6f, headX + 8.5f, headY + 1.2f, headX + 7.5f, headY + 4.5f);
+
         f.Dot(headX, headY - 2, ScaleR.Deep, 4, 2);
+
         if (!down)
         {
             f.Dot(headX + 1, headY - 1.5f, Fire, 2, 1);
             f.Dot(headX + 2, headY - 1.5f, Holy);
         }
+
         if (open)
             f.Taper(headX + 6, headY + 1, headX + 6, headY + 3, 1.8f, 0.6f, HornR, 0.7f);
+
         f.Stroke(headX - 2f, headY - 2.5f, headX - 7f, headY - 7f, 2f, HornR, 0.4f);
         f.Stroke(headX - 1f, headY - 3f, headX - 4f, headY - 9f, 1.6f, HornR, 0.6f);
         f.Dot(headX + 7.5f, headY - 1.5f, ScaleR.Deep, 1f, 1f);
+
         if (pose.Windup)
         {
             // Drawing breath: embers in the jaws, smoke curling from the nostrils.
@@ -1916,18 +2153,22 @@ public static partial class ArtGenerator
             f.Dot(headX + 6f, headY + 3f, Holy, 1f, 1f);
             f.Dot(headX + 9f, headY - 3f - pose.Index, new Color("5a5060"), 2f, 2f);
         }
+
         if (pose.Strike)
         {
             // A gout of fire rolling out of the jaws (dying back on the follow-through).
             int puffs = pose.Follow ? 3 : 5;
+
             for (int i = 0; i < puffs; i++)
             {
                 float t = i / 4f;
                 float fx = headX + 10f + i * 2.4f, fy = headY + 3f + i * 1.8f, r = 2f + t * 2.8f;
                 f.Ball(fx, fy, r, r * 0.8f, FlameR, (pose.Follow ? 0.4f : 1.4f) - t);
             }
+
             f.Dot(headX + 10f, headY + 2.5f, Holy, 2f, 1.5f);
         }
+
         DragonWing(f, X(30f), Y(37f), beat, far: false);
     }
 
@@ -1947,17 +2188,21 @@ public static partial class ArtGenerator
         float bias = far ? -1.1f : 0f;
         var wrist = new Vector2(sx, sy) + a.Wrist.Lerp(b.Wrist, t) * k;
         var tips = new[] { a.A.Lerp(b.A, t), a.B.Lerp(b.B, t), a.C.Lerp(b.C, t) };
+
         for (int i = 0; i < tips.Length; i++)
             tips[i] = wrist + tips[i] * k;
+
         float wx = wrist.X, wy = wrist.Y;
         var root = new Vector2(sx + 2f, sy + 6f);
         var corners = new[] { tips[0], tips[1], tips[2], root };
+
         for (int i = 0; i < 3; i++)
         {
             var p = corners[i];
             var q = corners[i + 1];
             var notch = (p + q) / 2f + (wrist - (p + q) / 2f) * 0.22f;
             int fold = i;
+
             // Thin outer edges transmit more light. Shade along each fold through the entire wing beat.
             var axis = notch - wrist;
             float lengthSquared = Mathf.Max(1f, axis.LengthSquared());
@@ -1965,12 +2210,15 @@ public static partial class ArtGenerator
                 new Vector2(x - wx, y - wy).Dot(axis) * 2.6f / lengthSquared,
                 wx, wy, p.X, p.Y, notch.X, notch.Y, q.X, q.Y);
         }
+
         f.Stroke(sx, sy, wx, wy, 3.2f, ScaleR, bias + 0.3f);
+
         foreach (var tip in tips)
         {
             f.Taper(wx, wy, tip.X, tip.Y, 2.5f, 1.2f, ScaleR, bias + 0.3f);
             f.Dot(tip.X, tip.Y, far ? HornR.Shade : HornR.Light);
         }
+
         f.TeamStroke(sx, sy, Mathf.Lerp(sx, wx, 0.24f), Mathf.Lerp(sy, wy, 0.24f), 4.6f, bias + 0.5f);
         f.Ball(sx, sy, 2f, 2f, BrassR, bias + 0.8f);
         f.Poly(HornR, (x, y) => 0.6f, wx - 1f, wy - 1f, wx + 1f, wy - 4f, wx + 1.5f, wy);

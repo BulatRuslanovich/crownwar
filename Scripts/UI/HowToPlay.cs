@@ -58,6 +58,7 @@ public partial class HowToPlay : Control
     private void ShowPage(string body)
     {
         _page = body;
+
         if (body == "HELP_ABOUT_TEXT")
         {
             _text.Text = string.Format(Tr(body), Net.GameVersion.Number);

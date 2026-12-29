@@ -30,11 +30,13 @@ public partial class Hud
     {
         if (_match.Sim.GetFaction(_match.LocalFactionId) is not { } faction)
             return;
+
         if (_buildShown.Length != _buildButtons.Count)
         {
             _buildShown = new (int, int, bool, bool, bool, int)[_buildButtons.Count];
             System.Array.Fill(_buildShown, (-1, -1, false, false, false, -1));
         }
+
         for (int i = 0; i < _buildButtons.Count; i++)
         {
             var (button, type, price, details) = _buildButtons[i];
@@ -47,9 +49,12 @@ public partial class Hud
             bool shown = type.IsBuildable || _match.Sim.MayBuildOutpost(_match.LocalFactionId, type);
             if (!Changed(ref _buildShown[i], (standing, cost, available, pressed, shown, _textVersion)))
                 continue;
+
             button.Visible = shown;
+
             if (!shown && pressed)
                 _placement.Cancel();
+
             price.Text = cost.ToString();
             details.Text = BuildDetails(type, standing);
             price.AddThemeColorOverride("font_color", available ? new Color("f1cc82") : ProblemColor);
@@ -63,6 +68,7 @@ public partial class Hud
     {
         bool defense = _match.Sim.Defense != null;
         var coin = Icons.Coin(1);
+
         foreach (var type in _match.Sim.Rules.BuildingTypes.Where(t => t.IsBuildable || defense && t.IsCapital).OrderBy(t => _match.Sim.BuildCost(t, _match.LocalFactionId)))
         {
             var button = new Button
@@ -88,11 +94,13 @@ public partial class Hud
             column.OffsetLeft = 41;
             column.OffsetRight = -3;
             column.AddThemeConstantOverride("separation", 0);
+
             var price = new Label { HorizontalAlignment = HorizontalAlignment.Center };
             var details = new Label { HorizontalAlignment = HorizontalAlignment.Center };
             price.AddThemeFontSizeOverride("font_size", 14);
             details.AddThemeFontSizeOverride("font_size", 12);
             details.AddThemeColorOverride("font_color", new Color("d4deed"));
+
             var costRow = new HBoxContainer
             {
                 Alignment = BoxContainer.AlignmentMode.Center,
@@ -101,12 +109,14 @@ public partial class Hud
             costRow.AddThemeConstantOverride("separation", 3);
             costRow.AddChild(new TextureRect
             {
-                Texture = coin, StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+                Texture = coin,
+                StretchMode = TextureRect.StretchModeEnum.KeepCentered,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             });
             costRow.AddChild(price);
             column.AddChild(costRow);
             column.AddChild(details);
+
             string id = type.Id;
             button.Pressed += () =>
             {

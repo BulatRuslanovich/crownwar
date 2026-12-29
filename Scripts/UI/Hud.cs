@@ -15,6 +15,7 @@ namespace Warcrown.UI;
 public partial class Hud : CanvasLayer
 {
     private const float MessageDuration = 3f;
+
     /// <summary>Recruits ordered at once by a Shift+click.</summary>
     private const int ShiftRecruitCount = 5;
 
@@ -47,6 +48,7 @@ public partial class Hud : CanvasLayer
     private Label _army = null!;
     private Label _dayNight = null!;
     private Button _demolishButton = null!;
+
     /// <summary>The first press arms the demolish button for a few seconds; a second press pulls the building down.</summary>
     private (int BuildingId, ulong UntilMs)? _demolishArmed;
     private const ulong DemolishConfirmMs = 3000;
@@ -56,6 +58,7 @@ public partial class Hud : CanvasLayer
     private Label _info = null!;
     private ProgressBar _durability = null!;
     private readonly StyleBoxFlat _durabilityFill = new();
+
     /// <summary>The "i" by the title: what the building does, in its tooltip.</summary>
     private Control _about = null!;
     private Container _recruitRow = null!;
@@ -72,6 +75,7 @@ public partial class Hud : CanvasLayer
 
     /// <summary>Bumped when the language changes, so every cached text is rebuilt.</summary>
     private int _textVersion;
+
     /// <summary>The colouring each button last got from <see cref="MarkAvailable"/>.</summary>
     private readonly Dictionary<Button, bool> _shownAvailable = new();
 
@@ -82,19 +86,25 @@ public partial class Hud : CanvasLayer
     {
         _match = match;
         _placement = placement;
+
         var actions = new Theme();
         var menu = GD.Load<Theme>("res://Assets/UI/menu_theme.tres");
+
         foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
         {
             var style = (StyleBoxFlat)menu.GetStylebox(state, "Button").Duplicate();
             style.ContentMarginLeft = style.ContentMarginRight = 6;
             style.ContentMarginTop = style.ContentMarginBottom = 5;
+
             if (state is "pressed" or "hover_pressed")
                 style.BorderColor = new Color("ffcd68");
+
             actions.SetStylebox(state, "Button", style);
         }
+
         foreach (string name in new[] { "BuildingPanel", "BuildBar", "SelectionPanel", "ResourceBar" })
             GetNode<Control>(name).Theme = actions;
+
         _gold = GetNode<Label>("ResourceBar/Row/Gold");
         _income = GetNode<Label>("ResourceBar/Row/Income");
         _income.MouseFilter = Control.MouseFilterEnum.Pass; // labels ignore the mouse by default: no tooltip
@@ -147,6 +157,7 @@ public partial class Hud : CanvasLayer
         Diplomacy = new DiplomacyPanel { Name = "Diplomacy" };
         AddChild(Diplomacy);
         Diplomacy.Initialize(match, this);
+
         // On the top bar only when there is someone to deal with: bots do not do diplomacy.
         _diplomacyButton = new Button { Text = "DIPLO_BUTTON", FocusMode = Control.FocusModeEnum.None, Visible = false };
         _diplomacyButton.AddThemeFontSizeOverride("font_size", 14);
@@ -171,28 +182,34 @@ public partial class Hud : CanvasLayer
     {
         var bar = GetNode<Control>("BuildBar");
         var map = GetNode<Control>("MinimapPanel");
+
         void Fit()
         {
             const float gap = 8f;
             float width = GetViewport().GetVisibleRect().Size.X;
             float left = _buildingPanel.Visible ? _buildingPanel.Size.X : _selectionPanel.Visible ? _selectionPanel.Size.X : 0f;
             float scale = Mathf.Min(1f, (width - 4 * gap) / Mathf.Max(1248f, left + bar.Size.X + map.Size.X));
+
             void ScalePanel(Control panel, float anchor)
             {
                 panel.PivotOffset = new Vector2(panel.Size.X * anchor, panel.Size.Y);
                 panel.Scale = Vector2.One * scale;
             }
+
             ScalePanel(_buildingPanel, 0);
             ScalePanel(_selectionPanel, 0);
             ScalePanel(map, 1);
             ScalePanel(bar, 0.5f);
+
             float min = 2 * gap + (left + bar.Size.X / 2) * scale;
             float max = width - 2 * gap - (map.Size.X + bar.Size.X / 2) * scale;
             float centre = Mathf.Clamp(width / 2, min, Mathf.Max(min, max));
             bar.Position = new Vector2(Mathf.Round(centre - bar.Size.X / 2), bar.Position.Y);
         }
+
         foreach (var panel in new[] { _buildingPanel, _selectionPanel, bar, map })
             panel.Resized += Fit;
+
         _buildingPanel.VisibilityChanged += Fit;
         _selectionPanel.VisibilityChanged += Fit;
         GetViewport().SizeChanged += Fit;
@@ -208,6 +225,7 @@ public partial class Hud : CanvasLayer
         var color = FactionColors.Get(_match.LocalFactionId);
         icon = portrait ? Icons.Portrait(id, color) : Icons.Unit(id, color);
         _unitIcons[(id, portrait)] = icon;
+
         return icon;
     }
 
@@ -246,6 +264,7 @@ public partial class Hud : CanvasLayer
     {
         if (EqualityComparer<T>.Default.Equals(shown, now))
             return false;
+
         shown = now;
         return true;
     }
@@ -261,11 +280,16 @@ public partial class Hud : CanvasLayer
     {
         if (_shownAvailable.TryGetValue(button, out bool shown) && shown == available)
             return;
+
         _shownAvailable[button] = available;
+
         var text = available ? DefaultTextColor : ProblemColor;
+
         foreach (var slot in TextColorSlots)
             button.AddThemeColorOverride(slot, text);
+
         var icon = available ? Colors.White : DimmedIcon;
+
         foreach (var slot in IconColorSlots)
             button.AddThemeColorOverride(slot, icon);
     }
@@ -276,6 +300,7 @@ public partial class Hud : CanvasLayer
         // Nobody near is no obstacle while someone can walk over to build.
         bool blocked = _placement.ActiveType != null && _placement.CurrentError != BuildError.None && _placement.Builder == null;
         _buildHint.Visible = blocked;
+
         if (blocked)
             _buildHint.Text = HudText.DescribePlacement(_placement.CurrentError);
 
@@ -290,24 +315,28 @@ public partial class Hud : CanvasLayer
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false, CtrlPressed: false } key)
             return;
+
         if (key.PhysicalKeycode == Key.P)
         {
             Diplomacy.Toggle();
             GetViewport().SetInputAsHandled();
             return;
         }
+
         if (key.PhysicalKeycode == Key.U)
         {
             UpgradeSelected();
             GetViewport().SetInputAsHandled();
             return;
         }
+
         if (key.PhysicalKeycode == Key.Delete)
         {
             DemolishSelected();
             GetViewport().SetInputAsHandled();
             return;
         }
+
         foreach (var (_, type, _, _) in _buildButtons)
         {
             if (BuildHotkeys.TryGetValue(type.Id, out var hotkey) && key.PhysicalKeycode == hotkey)

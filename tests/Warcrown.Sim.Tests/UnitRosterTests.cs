@@ -70,8 +70,10 @@ public class UnitRosterTests
         Assert.That(sim.TrainingSlots(castle), Is.EqualTo(3));
 
         sim.TakeEvents();
+
         for (int i = 0; i < 4; i++)
             sim.Issue(new RecruitCommand(0, castle.Id, "infantry"));
+
         RunSeconds(sim, Rules.Units.Get("infantry").BuildTime + 0.2f);
 
         Assert.That(sim.TakeEvents().OfType<UnitRecruited>().Count(), Is.EqualTo(3), "three train side by side");
@@ -117,6 +119,7 @@ public class UnitRosterTests
         CombatSystem.ApplyDamage(wounded, 60, ranged: false, attackerFactionId: 1);
         sim.Issue(new AttackCommand(0, new[] { monk.Id }, enemy.Id));
         sim.TakeEvents();
+
         int before = wounded.Health;
         RunSeconds(sim, 6f);
 
@@ -135,6 +138,7 @@ public class UnitRosterTests
         var sim = CreateSim();
         var enemyCastle = CapitalOf(sim, 1);
         var trebuchetType = Rules.Units.Get("trebuchet");
+
         // Just inside its own range, outside the castle's.
         var at = enemyCastle.Position - new Vector2(enemyCastle.Type.Size / 2f + trebuchetType.AttackRange - 0.5f, 0f);
         var trebuchet = sim.SpawnUnit("trebuchet", 0, at);
@@ -144,6 +148,7 @@ public class UnitRosterTests
 
         var hit = sim.TakeEvents().OfType<AttackLanded>().First(e => e.AttackerId == trebuchet.Id);
         Assert.That(hit, Is.TypeOf<StoneLanded>());
+
         int perStone = (int)MathF.Round(trebuchetType.Damage * trebuchetType.BuildingDamageMultiplier);
         Assert.That(enemyCastle.MaxHealth - enemyCastle.Health, Is.GreaterThanOrEqualTo(perStone), "its stones ignore the walls' armour");
         Assert.That(trebuchet.Health, Is.EqualTo(trebuchet.MaxHealth), "the castle cannot answer that far");

@@ -21,6 +21,7 @@ public enum RecruitError
     NotOwner,
     NotComplete,
     CannotRecruitType,
+
     /// <summary>Not yet unlocked: the owner has too few finished barracks for this kind.</summary>
     Locked,
     NotEnoughGold,
@@ -32,8 +33,10 @@ public enum DoctrineError
     None,
     UnknownDoctrine,
     NotOwner,
+
     /// <summary>The faction already committed to a doctrine: the choice is for the whole match.</summary>
     AlreadyChosen,
+
     /// <summary>Fewer finished barracks than the rules' DoctrineBarracks.</summary>
     NeedsBarracks,
 }
@@ -44,6 +47,7 @@ public enum UpgradeError
     UnknownBuilding,
     NotOwner,
     NotComplete,
+
     /// <summary>The building is at its highest level, or its kind has no levels at all.</summary>
     MaxTier,
     InProgress,
@@ -55,8 +59,10 @@ public enum DemolishError
     None,
     UnknownBuilding,
     NotOwner,
+
     /// <summary>The castle cannot be pulled down.</summary>
     Capital,
+
     /// <summary>A fort is held, not pulled down.</summary>
     Fort,
     UnderAttack,
@@ -74,6 +80,7 @@ public enum BuildError
     NeedsDeposit,
     OnDeposit,
     NoUnitsNearby,
+
     /// <summary>The faction already has as many of this building as the rules allow.</summary>
     LimitReached,
 }
@@ -134,13 +141,16 @@ public enum DiplomacyError
     None,
     UnknownFaction,
     Self,
+
     /// <summary>The same team from the lobby: allies for good.</summary>
     Allies,
     AlreadyAtPeace,
     AlreadyAtWar,
     AlreadyOffered,
+
     /// <summary>Nothing to answer: the offer ran out or was never made.</summary>
     NoOffer,
+
     /// <summary>War is already declared and on its way.</summary>
     WarComing,
 }

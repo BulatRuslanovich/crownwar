@@ -49,8 +49,10 @@ public sealed record MatchConfig(IReadOnlyList<SlotConfig> Slots, int? Seed, int
     public static MatchConfig Single(int botCount, BotDifficulty difficulty, int? seed)
     {
         var slots = new List<SlotConfig> { new(SlotKind.Human, "", difficulty, 0) };
+
         for (int i = 1; i <= botCount; i++)
             slots.Add(new SlotConfig(SlotKind.Bot, "", difficulty, i));
+
         return new MatchConfig(slots, seed);
     }
 

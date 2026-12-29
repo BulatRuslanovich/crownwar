@@ -18,13 +18,18 @@ public class MineRecoveryReport
     {
         var sim = new Simulation(MapGenerator.Generate(seed, 2), rules, new MatchSetup(2, seed));
         var bots = Enumerable.Range(0, 2).Select(i => new BotBrain(sim, i, BotDifficulty.Hard, seed * 31 + i)).ToArray();
+
         while (sim.Tick < Opening && !sim.IsOver)
         {
             TestSim.StepWithBots(sim, bots);
-            if (sim.TakeEvents().Any(e => e is BuildingDestroyed { BuildingTypeId: "mine" })) return null;
+            if (sim.TakeEvents().Any(e => e is BuildingDestroyed { BuildingTypeId: "mine" }))
+                return null;
         }
+
         var mines = sim.Buildings.Where(b => b.Type.IsMine && b.IsComplete && b.Income > 0).ToArray();
-        if (sim.IsOver || !mines.Any(b => b.FactionId == 0) || !mines.Any(b => b.FactionId == 1)) return null;
+        if (sim.IsOver || !mines.Any(b => b.FactionId == 0) || !mines.Any(b => b.FactionId == 1))
+            return null;
+
         ulong hash = sim.ComputeChecksum();
         var mine = mines.First(b => b.FactionId == Math.Max(0, victim));
         int originalYield = mine.Income;
@@ -32,22 +37,32 @@ public class MineRecoveryReport
             CombatSystem.ApplyDamage(mine, mine.Health, false, raid ? 1 - victim : -1);
 
         int recovery = -1, fullYield = -1, loot = 0, morale = 0;
+
         while (!sim.IsOver && sim.Tick < 40 * 60 * Second)
         {
             TestSim.StepWithBots(sim, bots);
+
             foreach (var e in sim.TakeEvents())
                 if (sim.Tick == Opening + 1 && e is GoldLooted gold && gold.Position == mine.Position)
                     loot += gold.Amount;
-            if (victim < 0) continue;
-            if (sim.GetFaction(victim)!.MoralePenalty > 0) morale++;
+
+            if (victim < 0)
+                continue;
+
+            if (sim.GetFaction(victim)!.MoralePenalty > 0)
+                morale++;
+
             if (fullYield < 0 && mine.Deposit!.MineId != 0 &&
                 sim.GetBuilding(mine.Deposit.MineId) is { IsComplete: true, Income: > 0 } rebuilt &&
                 rebuilt.FactionId == victim)
             {
-                if (recovery < 0) recovery = sim.Tick - Opening;
-                if (rebuilt.Income >= originalYield) fullYield = sim.Tick - Opening;
+                if (recovery < 0)
+                    recovery = sim.Tick - Opening;
+                if (rebuilt.Income >= originalYield)
+                    fullYield = sim.Tick - Opening;
             }
         }
+
         return new Result(sim.WinningTeam, hash, recovery, fullYield, loot, morale);
     }
 
@@ -56,10 +71,13 @@ public class MineRecoveryReport
     {
         var rules = TestSim.RealRules();
         var pairs = new List<(int Victim, int Baseline, Result Loss, Result Raid)>();
+
         for (int seed = 1; seed <= 32; seed++)
         {
             var control = Play(rules, seed);
-            if (control == null) continue;
+            if (control == null)
+                continue;
+
             for (int victim = 0; victim < 2; victim++)
             {
                 var loss = Play(rules, seed, victim)!;
@@ -71,7 +89,9 @@ public class MineRecoveryReport
                 pairs.Add((victim, control.Winner, loss, raid));
             }
         }
+
         Assert.That(pairs, Is.Not.Empty);
+
         foreach (bool raid in new[] { false, true })
         {
             var runs = pairs.Select(p => (p.Victim, p.Baseline, Result: raid ? p.Raid : p.Loss)).ToList();

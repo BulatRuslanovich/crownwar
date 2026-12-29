@@ -12,6 +12,7 @@ public sealed partial class Simulation
     {
         var hash = new Fnv();
         hash.Add(Tick);
+
         foreach (var unit in _units)
         {
             hash.Add(unit.Id);
@@ -22,17 +23,20 @@ public sealed partial class Simulation
             hash.Add(unit.Experience);
             hash.Add(unit.Borrower);
             hash.Add(unit.LoanEnds);
+
             if (unit.IsCaravan)
             {
                 hash.Add(unit.Cargo);
                 hash.Add(unit.Recipient);
                 hash.Add(unit.ShipmentEnds);
             }
+
             hash.Add((int)unit.Order);
             hash.Add(unit.Target?.Id ?? 0);
             hash.Add(unit.PathIndex);
             hash.Add(unit.Path.Count);
         }
+
         foreach (var building in _buildings)
         {
             hash.Add(building.Id);
@@ -46,17 +50,20 @@ public sealed partial class Simulation
             hash.Add(building.UpgradeTicksLeft);
             hash.Add(building.RallyPoint is { } rally ? BitConverter.SingleToInt32Bits(rally.X) ^ BitConverter.SingleToInt32Bits(rally.Y) * 31 : -1);
         }
+
         foreach (var projectile in _projectiles)
         {
             hash.Add(BitConverter.SingleToInt32Bits(projectile.Position.X));
             hash.Add(BitConverter.SingleToInt32Bits(projectile.Position.Y));
             hash.Add(projectile.Target.Id);
         }
+
         foreach (var deposit in _deposits)
         {
             hash.Add(deposit.Reserve);
             hash.Add(deposit.RegenTicksLeft);
         }
+
         foreach (var faction in _factions)
         {
             hash.Add(faction.NextShipmentTick);
@@ -67,9 +74,11 @@ public sealed partial class Simulation
             hash.Add(faction.IsEliminated ? 1 : 0);
             hash.Add(faction.Doctrine is { } doctrine ? IndexOfDoctrine(doctrine) + 1 : 0);
         }
+
         HashDiplomacy(ref hash);
         HashPlans(ref hash);
         HashDefense(ref hash);
+
         return hash.Value;
     }
 
@@ -88,6 +97,7 @@ public sealed partial class Simulation
                 _value = 14695981039346656037UL;
                 _started = true;
             }
+
             for (int i = 0; i < 4; i++)
             {
                 _value ^= (byte)(data >> (8 * i));

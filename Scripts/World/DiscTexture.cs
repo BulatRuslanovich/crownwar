@@ -14,6 +14,7 @@ public sealed class DiscTexture : IDisposable
     {
         const int radius = 64;
         using var image = Image.CreateEmpty(radius * 2, radius * 2, false, Image.Format.Rgba8);
+
         for (int y = 0; y < radius * 2; y++)
         {
             for (int x = 0; x < radius * 2; x++)
@@ -22,6 +23,7 @@ public sealed class DiscTexture : IDisposable
                 image.SetPixel(x, y, offset.LengthSquared() <= radius * radius ? Colors.White : Colors.Transparent);
             }
         }
+
         image.GenerateMipmaps();
         _texture = ImageTexture.CreateFromImage(image);
     }

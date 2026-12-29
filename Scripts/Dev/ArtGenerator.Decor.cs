@@ -13,6 +13,7 @@ public static partial class ArtGenerator
         if (kind is 0 or 1 or 4)
         {
             bool reeds = kind == 4;
+
             for (int i = 0; i < 32; i++)
             {
                 int x = 5 + Hash(i, kind, 12) % 22, y = 16 + Hash(i, kind, 14) % 12;
@@ -21,6 +22,7 @@ public static partial class ArtGenerator
                 c.GroundShadow(x, y, 3, 1, 0.15f);
                 c.Line(x, y, x + lean, tip, i % 3 == 0 ? Land.Tuft : Land.Leaf.Light);
                 c.Line(x, y, x, y - 2, Land.Leaf.Shade);
+
                 if (reeds && i % 5 == 0)
                     c.Rect(x + lean, tip - 3, 2, 4, WoodR.Base);
                 else if (!reeds && i % 4 == 0)
@@ -33,8 +35,10 @@ public static partial class ArtGenerator
         else if (kind == 2)
         {
             c.GroundShadow(15, 23, 14, 4, 0.38f);
+
             for (int i = 0; i < 4; i++)
                 c.Stroke(4, 11 + i * 3, 20, 15 + i * 2, 2.5f, WoodR, -i * 0.3f);
+
             c.Stroke(19, 20, 30, 25, 2, DarkWoodR);
             c.Stroke(19, 16, 26, 18, 2, DarkWoodR);
             c.Ball(11, 21, 6, 6, IronR);
@@ -46,9 +50,11 @@ public static partial class ArtGenerator
         else if (kind == 3)
         {
             c.GroundShadow(17, 24, 14, 4, 0.32f);
+
             for (int i = 0; i < 4; i++)
                 for (int j = 0; j < (i == 0 ? 4 : i == 1 ? 2 : 1); j++)
                     c.Block(3 + 6 * i, 19 - 4 * j, 6, 5, WallR);
+
             c.Ball(8, 7, 5, 2, MossR);
             c.Line(5, 8, 7, 17, MossR.Light);
             c.Block(17, 25, 5, 3, WallR);
@@ -84,16 +90,30 @@ public static partial class ArtGenerator
     {
         var cell = new Rect2I(c.Origin, new Vector2I(T, T));
         var g = Land.Ground;
+
         switch (kind)
         {
-            case 0: Flowers(c, FlowerRed, 0); break;
-            case 1: Flowers(c, FlowerYellow, 1); break;
-            case 2: Flowers(c, FlowerWhite, 2); break;
-            case 3: Flowers(c, FlowerBlue, 3); break;
+            case 0:
+                Flowers(c, FlowerRed, 0);
+                break;
+
+            case 1:
+                Flowers(c, FlowerYellow, 1);
+                break;
+
+            case 2:
+                Flowers(c, FlowerWhite, 2);
+                break;
+
+            case 3:
+                Flowers(c, FlowerBlue, 3);
+                break;
+
             case 4: // tall grass, a clump of leaning blades
                 for (int b = 0; b < 11; b++)
                 {
                     float x = 7 + b * 1.8f, tall = 6 + Hash(b, 4, 1) % 7, lean = (b - 5) * 0.5f;
+
                     for (int i = 0; i < (int)tall; i++)
                     {
                         float t = i / tall;
@@ -102,7 +122,12 @@ public static partial class ArtGenerator
                     }
                 }
                 break;
-            case 5: Bush(c, 16, 19, 8.5f, false); c.SelOut(SilhouetteRim, cell); break;
+
+            case 5:
+                Bush(c, 16, 19, 8.5f, false);
+                c.SelOut(SilhouetteRim, cell);
+                break;
+
             case 6: // A broken outcrop, half sunk into the soil.
                 foreach (var (x, y, w) in new[] { (12, 18, 4), (19, 16, 2), (9, 22, 2), (23, 19, 1) })
                 {
@@ -112,6 +137,7 @@ public static partial class ArtGenerator
                     c.Line(x - w + 1, y - 2, x, y - 2, Land.Rock.Light);
                 }
                 break;
+
             case 7: // mushrooms
                 foreach (var (x, y, w) in new[] { (10f, 22f, 4.5f), (21f, 25f, 3.5f) })
                 {
@@ -123,7 +149,12 @@ public static partial class ArtGenerator
                 }
                 c.SelOut(SilhouetteRim, cell);
                 break;
-            case 8: Stump(c, false); c.SelOut(SilhouetteRim, cell); break;
+
+            case 8:
+                Stump(c, false);
+                c.SelOut(SilhouetteRim, cell);
+                break;
+
             case 9: // fallen log, moss on its back
                 c.GroundShadow(17, 27, 12, 2.5f, 0.3f);
                 c.Column(5, 18, 22, 8, Land.Bark, 0.1f, horizontal: true);
@@ -132,30 +163,41 @@ public static partial class ArtGenerator
                 c.Ball(11f, 17.5f, 3.5f, 1.5f, Land.Leaf, 0.4f);
                 c.SelOut(SilhouetteRim, cell);
                 break;
-            case 10: RockLump(c, 16, 19, 7f); c.SelOut(SilhouetteRim, cell); break;
+
+            case 10:
+                RockLump(c, 16, 19, 7f);
+                c.SelOut(SilhouetteRim, cell);
+                break;
+
             case 11: // a broken column of an old ruin, a drum fallen beside it, ivy
                 c.GroundShadow(18, 28, 11, 2.5f, 0.3f);
                 c.Block(9, 24, 15, 4, WallR, top: 1);
                 c.Column(11, 8, 10, 16, WallLightR);
+
                 for (int x = 11; x < 21; x++)
                     if (Hash(x, 0, 11) % 3 == 0)
                         c.Erase(x, 8 + Hash(x, 1, 11) % 3);
+
                 c.Column(24, 21, 6, 6, WallLightR, 0.2f, horizontal: true);
                 c.Ball(13f, 18f, 2f, 3f, Land.Leaf, 0.2f);
                 c.Ball(12f, 21f, 1.5f, 2f, Land.Leaf, -0.4f);
                 c.SelOut(SilhouetteRim, cell);
                 break;
+
             case 12: // berry bush
                 Bush(c, 16, 19, 8f, false);
                 foreach (var (x, y) in new[] { (12, 15), (18, 17), (14, 23), (21, 21), (10, 20), (17, 12) })
                     c.Ball(x, y, 1.3f, 1.3f, BerryR, 0.6f);
                 c.SelOut(SilhouetteRim, cell);
                 break;
+
             case 13: // snowdrift
                 c.Ball(16f, 22f, 12f, 5.5f, Land.Cap, 0.6f, 0.4f);
+
                 for (int x = 5; x < 28; x++)
                     c.Px(x, 27, Land.Cap.Shade, solid: false);
                 break;
+
             case 14: // ice crystals
                 c.GroundShadow(17, 27, 9, 2.2f, 0.25f);
                 foreach (var (x, h) in new[] { (10f, 10f), (16f, 16f), (22f, 8f) })
@@ -165,14 +207,23 @@ public static partial class ArtGenerator
                 }
                 c.SelOut(IceR.Deep, cell);
                 break;
-            case 15: Twigs(c, Land.Bark.Shade); break;
-            case 16: Stump(c, true); c.SelOut(SilhouetteRim, cell); break;
+
+            case 15:
+                Twigs(c, Land.Bark.Shade);
+                break;
+
+            case 16:
+                Stump(c, true);
+                c.SelOut(SilhouetteRim, cell);
+                break;
+
             case 17: // young fir, snow on its boughs
                 c.GroundShadow(18, 28, 7, 2f, 0.3f);
                 c.Stroke(16, 25, 16, 29, 2f, Land.Bark);
                 Fir(c, 16, 6, 21, 17, 0);
                 c.SelOut(SilhouetteRim, cell);
                 break;
+
             case 18: // frozen puddle
                 for (int y = 0; y < 10; y++)
                     for (int x = 0; x < 22; x++)
@@ -183,7 +234,13 @@ public static partial class ArtGenerator
                             c.Shade(5 + x, 16 + y, IceR, d > 0.7f ? -1f : (x - y) % 7 == 0 ? 1.5f : 0.2f, solid: false);
                     }
                 break;
-            case 19: RockLump(c, 16, 19, 7f); c.Ball(14f, 13f, 5f, 2f, Land.Cap, 0.6f, 1f); c.SelOut(SilhouetteRim, cell); break;
+
+            case 19:
+                RockLump(c, 16, 19, 7f);
+                c.Ball(14f, 13f, 5f, 2f, Land.Cap, 0.6f, 1f);
+                c.SelOut(SilhouetteRim, cell);
+                break;
+
             case 20: // tracks in the snow
                 for (int s = 0; s < 5; s++)
                 {
@@ -194,6 +251,7 @@ public static partial class ArtGenerator
                     c.Px(x + 1, y + 1, g.Shade, solid: false);
                 }
                 break;
+
             case 21: // saguaro
                 c.GroundShadow(18, 28, 6, 2f, 0.3f);
                 c.Column(14, 6, 5, 22, CactusR);
@@ -201,20 +259,26 @@ public static partial class ArtGenerator
                 c.Column(8, 10, 3, 8, CactusR);
                 c.Stroke(19, 13, 22, 13, 3f, CactusR, -0.3f);
                 c.Column(21, 7, 3, 7, CactusR, -0.2f);
+
                 for (int y = 8; y < 27; y += 3)
                     c.Px(16, y, CactusR.Deep);
+
                 c.Px(16, 5, FlowerRed);
                 c.SelOut(SilhouetteRim, cell);
                 break;
+
             case 22: // barrel cactus
                 c.GroundShadow(17, 27, 7, 2f, 0.3f);
                 c.Ball(16f, 21f, 6.5f, 6.5f, CactusR, 0.2f);
+
                 for (int x = 12; x <= 20; x += 4)
                     c.Stroke(x, 16, x, 26, 0.8f, CactusR, -1.2f);
+
                 c.Ball(16f, 14.5f, 2f, 1.3f, Ramp.Of(FlowerYellow), 0.6f);
                 c.Px(14, 13, FlowerRed);
                 c.SelOut(SilhouetteRim, cell);
                 break;
+
             case 23: // skull
                 c.GroundShadow(17, 26, 7, 2f, 0.3f);
                 c.Ball(16f, 19f, 6f, 5f, BoneR, 0.3f);
@@ -222,27 +286,38 @@ public static partial class ArtGenerator
                 c.Rect(12, 18, 3, 3, SilhouetteRim);
                 c.Rect(18, 18, 3, 3, SilhouetteRim);
                 c.Px(16, 21, BoneR.Deep);
+
                 for (int x = 13; x < 20; x += 2)
                     c.Px(x, 24, BoneR.Deep);
+
                 c.SelOut(SilhouetteRim, cell);
                 break;
+
             case 24: // ribcage half in the sand
                 c.Stroke(6, 23, 27, 23, 2f, BoneR);
+
                 for (int r = 0; r < 5; r++)
                     c.Stroke(8 + r * 4, 23, 9 + r * 4 + (r % 2), 14 + r % 2 * 2, 1.6f, BoneR, 0.3f);
+
                 c.SelOut(BoneR.Deep, cell);
                 break;
-            case 25: Twigs(c, Land.Bark.Base); break; // tumbleweed
+
+            case 25:
+                Twigs(c, Land.Bark.Base);
+                break; // tumbleweed
+
             case 26: // cracked ground
                 foreach (var (x0, y0, x1, y1) in new[] { (4, 12, 14, 18), (14, 18, 26, 14), (14, 18, 16, 28), (20, 16, 24, 24), (8, 22, 14, 18) })
                     LineGround(c, x0, y0, x1, y1, Land.Ground.Deep);
                 break;
+
             case 27: // a pile of rocks
                 RockLump(c, 12, 20, 6f);
                 RockLump(c, 22, 22, 4.5f);
                 RockLump(c, 17, 14, 4f);
                 c.SelOut(SilhouetteRim, cell);
                 break;
+
             case 28: // ripples of wind-blown sand
                 for (int r = 0; r < 4; r++)
                     for (int x = 3; x < 29; x++)
@@ -252,26 +327,34 @@ public static partial class ArtGenerator
                         c.Px(x, y + 1, g.Shade, solid: false);
                     }
                 break;
+
             case 29: // a crumbling sandstone wall
                 c.GroundShadow(17, 28, 13, 2.5f, 0.3f);
+
                 for (int x = 4; x < 28; x++)
                 {
                     int top = 12 + Hash(x / 3, 3, 29) % 7;
+
                     for (int y = top; y < 28; y++)
                     {
                         bool joint = (y - 12) % 4 == 3 || (x + (y / 4 % 2) * 3) % 7 == 0;
                         c.Shade(x, y, Land.Sand, joint ? -1.2f : y == top ? 1f : x > 25 ? -0.6f : 0f);
                     }
                 }
+
                 c.SelOut(SilhouetteRim, cell);
                 break;
+
             case 30: // scattered bones
                 c.Stroke(7, 18, 17, 18, 1.8f, BoneR, 0.3f);
-                c.Ball(6f, 17f, 1.5f, 1.5f, BoneR, 0.5f); c.Ball(6f, 19.5f, 1.5f, 1.5f, BoneR);
-                c.Ball(18f, 17f, 1.5f, 1.5f, BoneR, 0.5f); c.Ball(18f, 19.5f, 1.5f, 1.5f, BoneR);
+                c.Ball(6f, 17f, 1.5f, 1.5f, BoneR, 0.5f);
+                c.Ball(6f, 19.5f, 1.5f, 1.5f, BoneR);
+                c.Ball(18f, 17f, 1.5f, 1.5f, BoneR, 0.5f);
+                c.Ball(18f, 19.5f, 1.5f, 1.5f, BoneR);
                 c.Stroke(15, 25, 23, 24, 1.6f, BoneR, -0.4f);
                 c.SelOut(BoneR.Deep, cell);
                 break;
+
             default: // a mixed patch of flowers
                 Flowers(c, FlowerYellow, 5);
                 Flowers(c, FlowerBlue, 6);
@@ -283,11 +366,14 @@ public static partial class ArtGenerator
     private static void Flowers(PixelCanvas c, Color petal, int seed)
     {
         var petals = Ramp.Of(petal, 0.6f);
+
         for (int f = 0; f < 5; f++)
         {
             int x = 5 + Hash(f, seed, 3) % 22, y = 6 + Hash(seed, f, 4) % 20;
+
             for (int s = 1; s <= 4; s++)
                 c.Px(x, y + s, Land.Leaf.Base, solid: false);
+
             c.Px(x + 1, y + 3, Land.Leaf.Light, solid: false);
             c.Px(x - 1, y, petals.Light, solid: false);
             c.Px(x + 1, y, petals.Shade, solid: false);
@@ -314,6 +400,7 @@ public static partial class ArtGenerator
         c.Ball(16f, 16f, 6f, 2.5f, WoodR, 0.5f, 1f);
         c.Ball(16f, 16f, 3.5f, 1.4f, WoodR, -0.3f, 1f);
         c.Px(16, 16, DarkWoodR.Base);
+
         if (snow)
             c.Ball(15f, 14.5f, 6.5f, 2.5f, Land.Cap, 0.8f, 1f);
     }
@@ -321,19 +408,23 @@ public static partial class ArtGenerator
     private static void RockLump(PixelCanvas c, int cx, int cy, float r)
     {
         c.GroundShadow(cx + 2, cy + r * 0.7f, r * 1.25f, r * 0.4f, 0.3f);
+
         for (int y = (int)(cy - r); y <= (int)(cy + r * 0.7f); y++)
             for (int x = (int)(cx - r - 2); x <= (int)(cx + r + 2); x++)
             {
                 float dx = (x + 0.5f - cx) / (r + 1.5f), dy = (y + 0.5f - cy) / r;
+
                 // An asymmetric wedge with a split front, chipped ledge and shaded right face.
                 if (dy < -0.84f + Mathf.Abs(dx + 0.23f) * 0.53f || dy > 0.58f - dx * 0.12f ||
                     dx < -0.94f - dy * 0.24f || dx > 0.9f - Mathf.Abs(dy) * 0.35f)
                     continue;
+
                 float light = dx > 0.23f + dy * 0.4f ? -1.1f : 0f;
                 if (dy < -0.24f - 0.22f * dx)
                     light = dx < 0.3f ? 1f : 0f;
                 if (dy > 0.31f - 0.12f * dx)
                     light -= 0.85f;
+
                 if (dx < -0.38f && dy > 0.12f && Land == MeadowLand)
                     c.Shade(x, y, Land.Leaf, -0.4f);
                 else
@@ -352,14 +443,18 @@ public static partial class ArtGenerator
     private static void LineGround(PixelCanvas c, int x0, int y0, int x1, int y1, Color color)
     {
         int dx = Math.Abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -Math.Abs(y1 - y0), sy = y0 < y1 ? 1 : -1, err = dx + dy;
+
         while (true)
         {
             c.Px(x0, y0, color, solid: false);
             if (x0 == x1 && y0 == y1)
                 break;
+
             int e2 = 2 * err;
-            if (e2 >= dy) { err += dy; x0 += sx; }
-            if (e2 <= dx) { err += dx; y0 += sy; }
+            if (e2 >= dy)
+            { err += dy; x0 += sx; }
+            if (e2 <= dx)
+            { err += dx; y0 += sy; }
         }
     }
 }

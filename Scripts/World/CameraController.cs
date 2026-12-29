@@ -20,6 +20,7 @@ public partial class CameraController : Camera2D
     private int _zoomIndex = 2;
     private Rect2 _bounds = new(Vector2.Zero, new Vector2(1e6f, 1e6f));
     private bool _dragging;
+
     // Stays false until the cursor actually enters the window; otherwise a stale cursor
     // position from before the window opened could trigger edge panning.
     private bool _mouseInWindow;
@@ -76,6 +77,7 @@ public partial class CameraController : Camera2D
     private float _trauma;
     private const float MaxShakePixels = 7f;
     private const float TraumaFadePerSecond = 1.8f;
+
     /// <summary>How fast the sway swings (radians a second of the slowest wave).</summary>
     private const float ShakeSpeed = 42f;
     private float _shakeTime;
@@ -87,8 +89,10 @@ public partial class CameraController : Camera2D
         float strength = amount * (GameSettings.Instance?.ScreenShake ?? 1f);
         if (strength <= 0f)
             return;
+
         if (_trauma <= 0f)
             _shakePhase = GD.Randf() * Mathf.Tau; // each knock sways its own way
+
         _trauma = Mathf.Min(1f, _trauma + strength);
     }
 
@@ -100,10 +104,14 @@ public partial class CameraController : Camera2D
             Offset = Vector2.Zero;
             return;
         }
+
         _trauma = Mathf.Max(0f, _trauma - TraumaFadePerSecond * (float)delta);
+
         float strength = _trauma * _trauma * MaxShakePixels / ZoomLevel; // the same on screen at every zoom
+
         // A sum of waves at unrelated speeds: a smooth, irregular sway rather than the buzz of a new random point each frame.
         _shakeTime += (float)delta * ShakeSpeed;
+
         float t = _shakeTime + _shakePhase;
         var sway = new Vector2(Mathf.Sin(t * 1.0f) + 0.5f * Mathf.Sin(t * 2.7f + 1.3f),
             Mathf.Sin(t * 1.3f + 2.1f) + 0.5f * Mathf.Sin(t * 3.1f)) / 1.5f;
@@ -129,11 +137,13 @@ public partial class CameraController : Camera2D
     public override void _Process(double delta)
     {
         UpdateShake(delta);
+
         if (!UserControl || GetViewport().GuiGetFocusOwner() is LineEdit)
         {
             ClampToBounds();
             return;
         }
+
         // Ctrl+key combinations are hotkeys (Ctrl+A selects all), not camera movement.
         Vector2 dir = Godot.Input.IsKeyPressed(Key.Ctrl)
             ? Vector2.Zero
@@ -144,10 +154,14 @@ public partial class CameraController : Camera2D
         {
             Vector2 mouse = GetViewport().GetMousePosition();
             Vector2 size = GetViewportRect().Size;
-            if (mouse.X <= EdgeMargin) dir.X -= 1;
-            if (mouse.X >= size.X - EdgeMargin) dir.X += 1;
-            if (mouse.Y <= EdgeMargin) dir.Y -= 1;
-            if (mouse.Y >= size.Y - EdgeMargin) dir.Y += 1;
+            if (mouse.X <= EdgeMargin)
+                dir.X -= 1;
+            if (mouse.X >= size.X - EdgeMargin)
+                dir.X += 1;
+            if (mouse.Y <= EdgeMargin)
+                dir.Y -= 1;
+            if (mouse.Y >= size.Y - EdgeMargin)
+                dir.Y += 1;
         }
 
         if (dir != Vector2.Zero)
@@ -161,20 +175,24 @@ public partial class CameraController : Camera2D
     {
         if (!UserControl)
             return;
+
         switch (@event)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Middle } middle:
                 _dragging = middle.Pressed;
                 GetViewport().SetInputAsHandled();
                 break;
+
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true } up:
                 ZoomStep(+1, up.Position);
                 GetViewport().SetInputAsHandled();
                 break;
+
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true } down:
                 ZoomStep(-1, down.Position);
                 GetViewport().SetInputAsHandled();
                 break;
+
             case InputEventMouseMotion motion when _dragging:
                 Position -= motion.Relative / ZoomLevel;
                 ClampToBounds();

@@ -22,9 +22,12 @@ public partial class BuildingView
         _match.Disc.Draw(this, Vector2.Zero, half + 6, Soot with { A = 0.24f });
         _match.Disc.Draw(this, Vector2.Zero, half, Soot with { A = 0.38f });
         DrawSetTransform(Vector2.Zero);
+
         if (!_building.IsComplete)
             return;
+
         var map = _match.Sim.Map;
+
         bool Open(float dx, float dy)
         {
             var p = (Position + new Vector2(dx, dy)) / SimConvert.TileSize;
@@ -33,20 +36,25 @@ public partial class BuildingView
         }
 
         int reach = Keep ? 52 + CapitalStage * 12 : 28;
+
         for (int y = 0; y < reach; y += 4)
         {
             float bend = Mathf.Round(9 * Mathf.Sin(y * 0.08f) * y / reach);
             if (!Open(bend, y + 2))
                 break;
+
             float width = 8 + half * 0.85f * Mathf.Exp(-y / 10f);
             float fade = 1f - y / (float)reach;
+
             for (float x = bend - width; x < bend + width; x += 6)
             {
                 if (!Open(x, y + 2))
                     continue;
+
                 float variation = Mathf.Sin(17 * x + 7 * y);
                 var p = new Vector2(x, y).Round();
                 DrawRect(new Rect2(p, new Vector2(7, 5)), Soil with { A = fade * 0.54f });
+
                 if (Keep && y < 8 + 14 * (CapitalStage - 1))
                 {
                     p.X += y % 8 == 0 ? 2 : 0;
@@ -57,6 +65,7 @@ public partial class BuildingView
                     DrawRect(new Rect2(p, new Vector2(4, 2)), Sunlit with { A = fade * (0.25f + variation * 0.14f) });
             }
         }
+
         if (Keep || _building.Type.Id == "barracks")
         {
             foreach (int side in new[] { -1, 1 })
@@ -64,11 +73,13 @@ public partial class BuildingView
                 float x = side * (half + 6);
                 if (!Open(x, 2))
                     continue;
+
                 if (Keep)
                 {
                     DrawGateLantern(x);
                     continue;
                 }
+
                 for (int y = -14; y <= 2; y += 8)
                 {
                     DrawRect(new Rect2(x - 2, y - 9, 4, 11), Beam);
@@ -78,6 +89,7 @@ public partial class BuildingView
                 }
             }
         }
+
         if (_building.Type.Id == "barracks")
         {
             for (int i = 0; i < 2; i++)
@@ -88,20 +100,24 @@ public partial class BuildingView
                 DrawLine(new Vector2(x + 1, 2), new Vector2(x + 8, -5), Sunlit, 1);
                 DrawRect(new Rect2(x, -6, 10, 2), Sunlit);
             }
+
             for (int i = 0; i < 3; i++)
             {
                 float x = -26 + i * 5;
                 DrawRect(new Rect2(x, -12, 2, 16), Beam);
                 DrawRect(new Rect2(x - 1, -15, 4, 5), new Color("b4bcc8"));
             }
+
             DrawRect(new Rect2(-28, -5, 16, 3), Sunlit);
         }
+
         if (_building.Type.IsMine && Open(0, 12))
         {
             for (int i = 0; i < 4; i++)
                 DrawRect(new Rect2(-8, i * 4, 16, 2), Beam);
             foreach (int x in new[] { -5, 5 })
                 DrawRect(new Rect2(x, 0, 2, 15), Paving);
+
             for (int i = 0; i < 14; i++)
             {
                 float x = 12 + i * 7 % 17, y = 7 - i * 5 % 9;
@@ -133,9 +149,11 @@ public partial class BuildingView
         var source = _fractures.Count >= 3 ? _fractures[2].Origin :
             new Vector2(-FrameWidth * 0.22f, -SpriteHeight * 0.4f);
         source += _body.Position;
+
         var glow = _match.Lit(new Color("ff802b"));
         _smoke.DrawTextureRect(_haloTexture, new Rect2(source - new Vector2(15, 20), new Vector2(30, 30)),
             false, glow with { A = 0.35f + 0.09f * Mathf.Sin(_time * 17) });
+
         for (int i = 0; i < 7; i++)
         {
             float t = (_time * 1.5f + i * 0.23f) % 1;
@@ -144,6 +162,7 @@ public partial class BuildingView
             var tip = p + _match.Wind * (t * t * 0.45f) + new Vector2(Mathf.Sin(i + 8 * t) * 2, -17 * t);
             var size = new Vector2(4 - 3 * t, 7 - 5 * t).Round();
             _smoke.DrawRect(new Rect2((tip - size / 2).Round(), size), flame with { A = 1 - t * t });
+
             var haze = p + _match.Wind * t + Vector2.Up * (12 + t * 32);
             float radius = 7 + 11 * t;
             _smoke.DrawTextureRect(_haloTexture, new Rect2(haze - Vector2.One * radius, Vector2.One * (radius * 2)),

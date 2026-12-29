@@ -108,6 +108,7 @@ public class FlyingTests
     {
         var sim = Sandbox(TestMaps.Field(12, 8));
         sim.SpawnUnit("archer", 0, new Vector2(2.5f, 4.5f));
+
         var kite = sim.SpawnUnit("kite", 1, new Vector2(5.5f, 4.5f));
         RunSeconds(sim, 2.5f);
         Assert.That(kite.Health, Is.LessThan(kite.MaxHealth));
@@ -119,6 +120,7 @@ public class FlyingTests
         var sim = WithCapitals(1, TestMaps.Field(24, 12), "start 1 1", "unit dummy 0 6 6");
         sim.Issue(new BuildCommand(0, "tower", new Cell(8, 3)));
         RunSeconds(sim, Tower.BuildTime + 0.2f);
+
         var kite = sim.SpawnUnit("kite", 1, new Vector2(11.5f, 3.5f));
         RunSeconds(sim, 2f);
         Assert.That(kite.Health, Is.LessThan(kite.MaxHealth));
@@ -130,6 +132,7 @@ public class FlyingTests
         var sim = WithCapitals(1, TestMaps.Field(24, 12), "start 1 1", "unit dummy 0 6 6");
         sim.Issue(new BuildCommand(0, "catapult", new Cell(6, 3)));
         RunSeconds(sim, Catapult.BuildTime + 0.2f);
+
         var kite = sim.SpawnUnit("kite", 1, new Vector2(11.5f, 4.5f)); // nearer, but out of the catapult's reach
         var walker = sim.SpawnUnit("dummy", 1, new Vector2(11.5f, 5.3f));
         RunSeconds(sim, 2f);
@@ -192,6 +195,7 @@ public class FlyingTests
         var flock = Enumerable.Range(0, 5).Select(i => sim.SpawnUnit("griffin", 0, new Vector2(2.5f, 1.5f + i))).ToList();
         sim.Issue(new MoveCommand(0, flock.Select(g => g.Id).ToList(), new Vector2(10.5f, 5.5f)));
         RunSeconds(sim, 4f);
+
         for (int i = 0; i < flock.Count; i++)
             for (int j = i + 1; j < flock.Count; j++)
                 Assert.That(Vector2.Distance(flock[i].Position, flock[j].Position), Is.GreaterThan(0.5f));
@@ -217,12 +221,17 @@ public class FlyingTests
         var rules = RealRules();
         var flyers = rules.Units.All.Where(u => u.IsFlying).Select(u => u.Id).Order().ToList();
         Assert.That(flyers, Is.EqualTo(new[] { "dragon", "griffin" }));
+
         var antiAir = rules.Units.All.Where(u => u.HitsAir).Select(u => u.Id).Order().ToList();
         Assert.That(antiAir, Is.EqualTo(new[] { "archer", "crossbowman" }));
+
         foreach (var id in new[] { "tower", "castle", "citadel" })
             Assert.That(rules.GetBuildingType(id).Attack!.HitsAir, Is.True, id);
+
         Assert.That(rules.GetBuildingType("catapult").Attack!.HitsAir, Is.False);
+
         var tower = rules.GetBuildingType("tower");
+
         for (var level = tower; level != null; level = level.NextTier)
             Assert.That(level.Attack!.HitsAir, Is.True, $"tower level {level.Tier}");
     }

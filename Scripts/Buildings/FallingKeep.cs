@@ -22,6 +22,7 @@ public partial class FallingKeep : Node2D
     public override void _Process(double delta)
     {
         _age += (float)delta;
+
         if (_age > 1.45f)
             QueueFree();
         else
@@ -42,14 +43,17 @@ public partial class FallingKeep : Node2D
         float height = Mathf.Round(_size.Y * (1f - t * t));
         if (height <= 0)
             return;
+
         float sway = Mathf.Round(2 * Mathf.Sin(_age * 54) + side * t * 9);
         var area = new Rect2(x + sway - _size.X / 2, -height, width, height);
         var source = new Rect2(_frame * _size.X + x, 0, width, height);
         var ash = Colors.White.Lerp(new Color("645349"), t * 0.85f);
         DrawTextureRectRegion(_stone, area, source, ash);
         DrawTextureRectRegion(_banners, area, source, _owner * ash);
+
         if (t <= 0)
             return;
+
         for (int i = 0; i < 8; i++)
         {
             float drift = (i * 3.7f + t * 2) % 1;

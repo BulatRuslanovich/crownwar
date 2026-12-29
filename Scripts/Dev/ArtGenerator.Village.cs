@@ -13,18 +13,20 @@ public static partial class ArtGenerator
         const int n = ArtLayout.VillageSize;
         var props = Enum.GetValues<Prop>();
         var c = new PixelCanvas(n * ArtLayout.BuildingFrames, n * props.Length) { FlatShading = true };
+
         foreach (var prop in props)
-        for (int frame = 0; frame < ArtLayout.BuildingFrames; frame++)
-        {
-            var cell = new Rect2I(frame * n, (int)prop * n, n, n);
-            c.Origin = cell.Position;
-            c.Clip = cell;
-            c.GroundShadow(21, 35, prop is Prop.Lamp or Prop.Standard or Prop.Mason ? 6 : 13, 3f, 0.38f);
-            VillageProp(c, prop, frame);
-            c.Origin = Vector2I.Zero;
-            c.RimLight(cell, SkyRim, 0.22f);
-            c.SelOut(SilhouetteRim, cell);
-        }
+            for (int frame = 0; frame < ArtLayout.BuildingFrames; frame++)
+            {
+                var cell = new Rect2I(frame * n, (int)prop * n, n, n);
+                c.Origin = cell.Position;
+                c.Clip = cell;
+                c.GroundShadow(21, 35, prop is Prop.Lamp or Prop.Standard or Prop.Mason ? 6 : 13, 3f, 0.38f);
+                VillageProp(c, prop, frame);
+                c.Origin = Vector2I.Zero;
+                c.RimLight(cell, SkyRim, 0.22f);
+                c.SelOut(SilhouetteRim, cell);
+            }
+
         return c;
     }
 
@@ -40,6 +42,7 @@ public static partial class ArtGenerator
                     c.Rect(peg - 1, 27, 2, 5, DarkWoodR.Base);
                     c.Px(peg - 1, 27, WoodR.Glint);
                 }
+
                 c.Stroke(19, 9, 19, 34, 2, WoodR);
                 c.Polygon(new Vector2[] { new(4, 33), new(15, 13), new(25, 13), new(36, 33), new(24, 35), new(10, 34) },
                     ParchmentR, (x, y) => 1.4f - x * 0.07f - y * 0.018f + 0.3f * Mathf.Cos(x));
@@ -54,14 +57,17 @@ public static partial class ArtGenerator
                 c.Stroke(23, 17, 31, 34, 2, PlasterR);
                 c.LitSoft(20, 26, 9, 9, FireGlow);
                 break;
+
             case Prop.Fire:
                 for (int i = 0; i < 10; i++)
                     c.Ball(20 + 10 * Mathf.Cos(i * Mathf.Tau / 10), 32 + 3 * Mathf.Sin(i * Mathf.Tau / 10), 2, 1.5f, StoneR);
+
                 c.Stroke(13, 30, 25, 34, 3, DarkWoodR);
                 c.Stroke(14, 34, 26, 30, 3, WoodR);
                 Flames(c, 20, 32, frame);
                 c.Px(18 + frame, 17 - frame, FireLight);
                 break;
+
             case Prop.Cart:
                 c.Stroke(10, 28, 35, 31, 2, WoodR);
                 Barrel(c, 12, 24);
@@ -71,6 +77,7 @@ public static partial class ArtGenerator
                 c.Column(9, 21, 19, 3, WoodR, horizontal: true);
                 c.TeamColumn(15, 19, 8, 8);
                 c.Line(15, 25, 22, 25, BrassR.Light);
+
                 foreach (int x in new[] { 12, 24 })
                 {
                     c.Ball(x, 31, 5, 5, IronR);
@@ -81,10 +88,13 @@ public static partial class ArtGenerator
                     c.Ball(x, 31, 1, 1, GoldR);
                 }
                 break;
+
             case Prop.Cottage:
                 c.Block(8, 17, 24, 19, PlasterR);
+
                 foreach (int x in new[] { 8, 19, 30 })
                     c.Column(x, 17, 2, 19, DarkWoodR);
+
                 c.Block(8, 32, 24, 4, WallR);
                 ShutteredWindow(c, 12, 23, 5, 5);
                 c.Block(10, 29, 9, 3, WoodR);
@@ -103,21 +113,26 @@ public static partial class ArtGenerator
                 c.Column(13, 9, 2, 10, DarkWoodR);
                 c.Stroke(7, 15, 14, 19, 1.5f, WoodR);
                 c.Stroke(14, 19, 21, 15, 1.5f, WoodR);
+
                 foreach (int side in new[] { -1, 1 })
                 {
                     c.Stroke(14, 7, 14 + side * 9, 20, 3, DarkWoodR);
                     c.TeamStroke(14, 5, 14 + side * 10, 19, 2.5f, -side * 0.7f);
                 }
+
                 c.Px(14, 5, GoldR.Glint);
                 break;
+
             case Prop.Market:
                 c.Column(8, 15, 2, 20, WoodR);
                 c.Column(30, 15, 2, 20, WoodR);
                 c.Block(7, 27, 24, 8, WoodR);
                 c.Rect(7, 30, 24, 1, DarkWoodR.Shade);
                 c.Rect(7, 33, 24, 1, DarkWoodR.Shade);
+
                 for (int i = 0; i < 10; i++)
                     c.Ball(9 + i * 2, 26 + i % 2, 2, 2, i < 5 ? WaxR : GoldR, 0.5f);
+
                 for (int i = 0; i < 7; i++)
                 {
                     int x = 5 + i * 4;
@@ -125,14 +140,17 @@ public static partial class ArtGenerator
                     int ridge = 9 + i * 3;
                     c.Polygon(new Vector2[] { new(ridge, 10), new(ridge + 3, 10), new(x + 4, 20), new(x, 20) },
                         stripe, (px, py) => 0.9f - (py - 10) * 0.12f);
+
                     if (stripe is { } cloth)
                         c.Ball(x + 2, 20, 2, 2.5f, cloth);
                     else
                         c.TeamBall(x + 2, 20, 2, 2.5f);
                 }
+
                 c.Block(8, 9, 23, 2, DarkWoodR);
                 Barrel(c, 32, 35);
                 break;
+
             case Prop.Well:
                 c.Ball(20, 32, 10, 4, WallR);
                 c.Column(10, 27, 20, 6, WallR);
@@ -152,6 +170,7 @@ public static partial class ArtGenerator
                 SlateRoof(c, 9, 31, 12, 18, 0.1f, 35);
                 c.Line(9, 18, 30, 18, WoodR.Light);
                 break;
+
             case Prop.Lamp:
                 c.Column(17, 12, 3, 24, DarkWoodR);
                 c.Block(15, 32, 7, 4, FlagstoneR);
@@ -166,6 +185,7 @@ public static partial class ArtGenerator
                 c.Lit(24, 19, 5, 5, WindowGlow);
                 c.LitSoft(21, 16, 11, 11, FireGlow.Darkened(0.55f));
                 break;
+
             case Prop.Statue:
                 c.Block(9, 30, 22, 6, WallR, top: 2);
                 c.Block(12, 25, 16, 6, WallLightR, top: 2);
@@ -182,12 +202,15 @@ public static partial class ArtGenerator
                 Lily(c, 25, 20);
                 c.TeamRect(17, 26, 6, 4);
                 break;
+
             case Prop.Standard:
                 Flag(c, 15, 5, frame, 14, 29);
                 c.Block(12, 30, 7, 5, FlagstoneR);
                 break;
+
             case Prop.Stores:
                 Barrel(c, 29, 32);
+
                 for (int i = 0; i < 3; i++)
                 {
                     int x = i == 2 ? 11 : 6 + 11 * i, y = i == 2 ? 16 : 26;
@@ -196,6 +219,7 @@ public static partial class ArtGenerator
                     c.Stroke(x, y + 8, x + 10, y + 1, 1.5f, WoodR, 0.7f);
                 }
                 break;
+
             case Prop.Drill:
                 WeaponRack(c, 7, 34);
                 c.Column(26, 16, 3, 20, DarkWoodR);
@@ -205,6 +229,7 @@ public static partial class ArtGenerator
                 c.Ball(27, 22, 3, 3, WaxR);
                 c.Px(27, 22, FireLight);
                 break;
+
             case Prop.Mason:
                 int lift = frame % 2, step = frame == 1 ? 2 : frame == 3 ? -2 : 0;
                 c.Stroke(19, 30, 19 - step, 35, 2, BootR);
@@ -215,10 +240,13 @@ public static partial class ArtGenerator
                 c.Stroke(17, 27 + lift, 24, 28 + lift, 2f, SkinR);
                 c.Block(22, 24 + lift, 5, 5, WoodR);
                 break;
+
             case Prop.Rubble:
                 c.Stroke(8, 35, 27, 25, 3, DarkWoodR);
+
                 for (int i = 0; i < 12; i++)
                     c.Ball(5 + (i * 13 % 29), 35 - i * 5 % 7, 3, 2, i % 2 == 1 ? WallR : IronR);
+
                 Flames(c, 23, 30, frame, 0.6f);
                 break;
         }

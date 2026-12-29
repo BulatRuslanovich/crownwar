@@ -31,6 +31,7 @@ public static partial class ArtGenerator
     private static void Interface(string uiDir)
     {
         void Save(Image image, string name) => Doubled(image).SavePng(System.IO.Path.Combine(uiDir, name + ".png"));
+
         Save(Panel(), "panel");
         Save(Button(IronLight, IronDark, new Color("434752"), new Color("2b2d34"), IronLight, IronGlint, pressed: false), "button_normal");
         Save(Button(BrassLight, BrassDark, new Color("4b4f5b"), new Color("30333b"), new Color("7b808e"), BrassLight, pressed: false), "button_hover");
@@ -43,6 +44,7 @@ public static partial class ArtGenerator
         Save(SmallCrown(), "crown");
         Save(InfoBadge(hover: false), "info");
         Save(InfoBadge(hover: true), "info_hover");
+
         var title = Title("WARCROWN");
         title.Resize(title.GetWidth() * 3, title.GetHeight() * 3, Image.Interpolation.Nearest);
         title.SavePng(System.IO.Path.Combine(uiDir, "title.png"));
@@ -64,11 +66,13 @@ public static partial class ArtGenerator
     {
         const int size = 32, plate = 9;
         var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+
         bool Corner(int x, int y)
         {
             int cx = Math.Min(x, size - 1 - x), cy = Math.Min(y, size - 1 - y);
             return cx < plate && cy < 5 || cx < 5 && cy < plate;
         }
+
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
@@ -83,6 +87,7 @@ public static partial class ArtGenerator
                     4 => UiOutline,
                     _ => Hash(x, y, 5) % 7 == 0 ? new Color("1c1a20") : Hash(x, y, 6) % 9 == 0 ? new Color("0f0e12") : PanelFill,
                 };
+
                 if (edge >= 1 && edge <= 4 && Corner(x, y))
                 {
                     // A brass plate: lit where it meets the light, dark where it turns away.
@@ -90,15 +95,19 @@ public static partial class ArtGenerator
                     bool downRight = !Corner(x + 1, y) || !Corner(x, y + 1) || x == size - 2 || y == size - 2;
                     color = downRight ? BrassDark : upLeft ? BrassLight : Brass;
                 }
+
                 if (edge == 0 && Corner(x, y) && (Math.Min(x, size - 1 - x) + Math.Min(y, size - 1 - y)) < 2)
                     color = Colors.Transparent; // chamfered corners
+
                 image.SetPixel(x, y, color with { A = color.A > 0 && edge >= 5 ? 0.96f : color.A });
             }
+
         // Rivets: on each corner plate, and in the middle of each side of the band.
         foreach (var (rx, ry) in new[] { (2, 2), (size - 4, 2), (2, size - 4), (size - 4, size - 4) })
             Rivet(image, rx, ry, BrassLight, Brass, BrassDark);
         foreach (var (rx, ry) in new[] { (size / 2 - 1, 1), (size / 2 - 1, size - 3), (1, size / 2 - 1), (size - 3, size / 2 - 1) })
             Rivet(image, rx, ry, IronGlint, IronLight, IronDeep);
+
         return image;
     }
 
@@ -121,13 +130,16 @@ public static partial class ArtGenerator
     {
         const int size = 24;
         var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
                 int rim = Math.Min(Math.Min(x, y), Math.Min(size - 1 - x, size - 1 - y));
                 if (rim == 0 && (x == 0 || x == size - 1) && (y == 0 || y == size - 1))
                     continue; // chamfered corners
+
                 Color color;
+
                 if (rim == 0)
                     color = UiOutline;
                 else if (rim == 1)
@@ -138,13 +150,16 @@ public static partial class ArtGenerator
                     color = UiOutline.Lerp(faceBottom, 0.4f);
                 else
                     color = faceTop.Lerp(faceBottom, (y - 3f) / (size - 7f));
+
                 image.SetPixel(x, y, color);
             }
+
         foreach (var (rx, ry) in new[] { (3, 4), (size - 4, 4), (3, size - 5), (size - 4, size - 5) })
         {
             image.SetPixel(rx, ry, rivet);
             image.SetPixel(rx, ry + 1, UiOutline.Lerp(faceBottom, 0.3f));
         }
+
         return image;
     }
 
@@ -153,6 +168,7 @@ public static partial class ArtGenerator
     {
         const int size = 16;
         var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
@@ -162,6 +178,7 @@ public static partial class ArtGenerator
                     : new Color("0c0b0e");
                 image.SetPixel(x, y, color);
             }
+
         return image;
     }
 
@@ -170,6 +187,7 @@ public static partial class ArtGenerator
     {
         const int size = 12;
         var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
@@ -177,8 +195,10 @@ public static partial class ArtGenerator
                 var color = edge == 0 ? UiOutline : edge == 1 ? (x + y < size - 1 ? Brass : BrassDark) : PanelFill with { A = 0.97f };
                 if ((x == 0 || x == size - 1) && (y == 0 || y == size - 1))
                     color = Colors.Transparent;
+
                 image.SetPixel(x, y, color);
             }
+
         return image;
     }
 
@@ -193,6 +213,7 @@ public static partial class ArtGenerator
         const int size = 15;
         const float centre = size / 2f;
         var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
@@ -200,7 +221,9 @@ public static partial class ArtGenerator
                 float d = Mathf.Sqrt(nx * nx + ny * ny);
                 if (d > 7.4f)
                     continue;
+
                 Color color;
+
                 if (d > 6.4f)
                     color = UiOutline;
                 else if (d > 5.3f)
@@ -212,19 +235,24 @@ public static partial class ArtGenerator
                 }
                 else
                     color = (hover ? new Color("4b4f5b") : IronMid).Lerp(IronDeep, (y - 2f) / 10f);
+
                 image.SetPixel(x, y, color);
             }
+
         // The letter, two pixels wide and small in the face, a margin of iron all round it: a dot, a gap, a stem. No
         // serifs: with one at the top the letter reads as a "1".
         var letterLight = hover ? new Color("fff1c4") : BrassLight;
         var letter = hover ? BrassLight : Brass;
         var pixels = new List<(int X, int Y, bool Lit)> { (7, 4, true), (8, 4, false) };
+
         for (int y = 6; y <= 9; y++)
             pixels.AddRange(new[] { (7, y, true), (8, y, false) });
+
         foreach (var (x, y, _) in pixels)
             image.SetPixel(x + 1, y + 1, UiOutline); // the cut's shadow, under and right of the letter
         foreach (var (x, y, lit) in pixels)
             image.SetPixel(x, y, lit ? letterLight : letter);
+
         return image;
     }
 
@@ -233,12 +261,14 @@ public static partial class ArtGenerator
     {
         const int size = 8;
         var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
                 bool border = x == 0 || y == 0 || x == size - 1 || y == size - 1;
                 image.SetPixel(x, y, border ? (y == size - 1 || x == size - 1 ? IronLight : IronDark) : y == 1 ? new Color("040305") : new Color("0e0d10"));
             }
+
         return image;
     }
 
@@ -251,6 +281,7 @@ public static partial class ArtGenerator
     {
         const int size = 64;
         var c = new PixelCanvas(size, size);
+
         // Two swords crossed behind the shield: the points out at the top corners, the hilts at the bottom ones.
         foreach (int side in new[] { -1, 1 })
         {
@@ -260,31 +291,39 @@ public static partial class ArtGenerator
             var across = new Vector2(-along.Y, along.X);
             c.Taper(guard.X, guard.Y, point.X, point.Y, 5f, 1.2f, SteelR, 0.3f);
             c.Stroke(guard.X + along.X * 2, guard.Y + along.Y * 2, point.X - along.X * 6, point.Y - along.Y * 6, 1f, SteelR, 1.6f); // the fuller's glint
+
             var grip = guard - along * 7f;
             c.Stroke(guard.X, guard.Y, grip.X, grip.Y, 2.6f, LeatherR, -0.2f);
             c.Stroke(guard.X - across.X * 6, guard.Y - across.Y * 6, guard.X + across.X * 6, guard.Y + across.Y * 6, 2.6f, GoldR, 0.3f);
             c.Ball(grip.X - along.X * 1.5f, grip.Y - along.Y * 1.5f, 2.4f, 2.4f, GoldR, 0.5f);
         }
+
         // The shield: a gold border, the field in faction colours lit from the left, the lily in the middle.
         Vector2[] Heater(float inset)
         {
             var points = new List<Vector2> { new(14 + inset, 17 + inset), new(50 - inset, 17 + inset), new(50 - inset, 33) };
+
             for (int i = 1; i <= 8; i++)
             {
                 float t = i / 8f;
                 points.Add(new Vector2(Mathf.Lerp(50 - inset, Mathf.Lerp(50 - inset, 32, t), t),
                     Mathf.Lerp(Mathf.Lerp(33, 50, t), Mathf.Lerp(50, 60 - inset * 1.4f, t), t)));
             }
+
             for (int i = 7; i >= 1; i--)
             {
                 var q = points[3 + i - 1];
                 points.Add(new Vector2(64 - q.X, q.Y));
             }
+
             points.Add(new Vector2(14 + inset, 33));
+
             return points.ToArray();
         }
+
         c.Polygon(Heater(0f), GoldR, (x, y) => 0.9f - (x - 14) / 36f * 1.6f + (y < 20 ? 0.6f : 0f));
         c.Polygon(Heater(2.5f), null, (x, y) => 0.5f - (x - 16) / 32f * 1.9f + (y < 23 ? 0.3f : 0f) - (y - 20) * 0.012f);
+
         string[] lily =
         {
             "..#..",
@@ -294,6 +333,7 @@ public static partial class ArtGenerator
             "..#..",
             ".#.#.",
         };
+
         // Its shadow on the field first, a pixel down and right, so it stands out.
         foreach (bool shadow in new[] { true, false })
             for (int j = 0; j < lily.Length; j++)
@@ -302,11 +342,13 @@ public static partial class ArtGenerator
                         for (int k = 0; k < 4; k++)
                         {
                             int x = 27 + i * 2 + k % 2, y = 29 + j * 2 + k / 2;
+
                             if (shadow)
                                 c.TeamLit(x + 1, y + 1, -2f);
                             else
                                 c.Shade(x, y, GoldR, (j < 2 ? 1.3f : i < 2 ? 0.7f : 0f) + (k == 0 ? 0.4f : k == 3 ? -0.5f : 0f));
                         }
+
         // The crown over the shield: five points with pearls, a band set with rubies.
         var ruby = Ramp.Of(new Color("b02438"));
         foreach (var (x, tip) in new[] { (19.5f, 7f), (25.75f, 5f), (32f, 2.5f), (38.25f, 5f), (44.5f, 7f) })
@@ -316,12 +358,15 @@ public static partial class ArtGenerator
             c.Ball(x, tip, 1.7f, 1.7f, FeatherR, 0.6f);
         }
         c.Block(17, 13, 30, 7, GoldR, top: 1, bias: 0.2f);
+
         for (int x = 17; x < 47; x++)
             c.Shade(x, 19, GoldR, -1.2f);
         foreach (float x in new[] { 23f, 32f, 41f })
             c.Ball(x, 16f, 1.8f, 1.6f, ruby, 0.6f);
+
         c.RimLight(new Rect2I(0, 0, size, size), SkyRim, 0.3f);
         c.SelOut(SilhouetteRim);
+
         return c;
     }
 
@@ -339,6 +384,7 @@ public static partial class ArtGenerator
             "ddddddddddddd",
         };
         var c = new PixelCanvas(rows[0].Length + 2, rows.Length + 2);
+
         for (int y = 0; y < rows.Length; y++)
             for (int x = 0; x < rows[y].Length; x++)
             {
@@ -353,7 +399,9 @@ public static partial class ArtGenerator
                 };
                 c.Px(x + 1, y + 1, color);
             }
+
         c.Outline(UiOutline);
+
         return c.Base;
     }
 
@@ -375,15 +423,19 @@ public static partial class ArtGenerator
         };
         const int top = 2, height = 12;
         int width = 4;
+
         foreach (char ch in text)
             width += glyphs[ch].Advance + 1;
+
         var shape = new PixelCanvas(width, height + 5);
         int pen = 2;
+
         foreach (char ch in text)
         {
             var (advance, strokes) = glyphs[ch];
             foreach (var (x0, y0, x1, y1, w) in strokes)
                 shape.Stroke(pen + x0, top + y0, pen + x1, top + y1, w, GoldR);
+
             if (ch == 'O')
                 for (int y = 0; y <= height; y++)
                     for (int x = 0; x <= 10; x++)
@@ -393,25 +445,33 @@ public static partial class ArtGenerator
                         if (ox * ox + oy * oy <= 1f && ix * ix + iy * iy > 1f)
                             shape.Px(pen + x, top + y, GoldR.Base);
                     }
+
             pen += advance + 1;
         }
+
         // Shade the letters as cut gold, with a shadow under them, and outline them.
         var c = new PixelCanvas(width, height + 5);
+
         bool Solid(int x, int y) => shape.IsSolid(x, y);
+
         for (int y = 0; y < c.Height; y++)
             for (int x = 0; x < c.Width; x++)
                 if (Solid(x, y) && !Solid(x + 1, y + 1))
                     c.Px(x + 1, y + 1, new Color("120c08"), solid: false);
+
         for (int y = 0; y < c.Height; y++)
             for (int x = 0; x < c.Width; x++)
             {
                 if (!Solid(x, y))
                     continue;
+
                 float light = 1.3f - 2.4f * (y - top) / height + (!Solid(x, y - 1) ? 0.8f : 0f) - (!Solid(x, y + 1) ? 0.7f : 0f)
                               + (!Solid(x - 1, y) ? 0.3f : 0f);
                 c.Shade(x, y, GoldR, light);
             }
+
         c.SelOut(UiOutline);
+
         return c.Base;
     }
 }

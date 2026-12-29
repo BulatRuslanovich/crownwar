@@ -12,29 +12,38 @@ public static class ArtLayout
     public const int TerrainVariants = 4;
     public const int GroundVariants = 16;
     public const int GrassRow = 0, ForestRow = 1, MountainRow = 3, RoadRow = 4, BridgeRow = 6;
+
     /// <summary>Frames of the animated terrain tiles (water, surf, woods), in the rows under each tile's first frame.</summary>
     public const int TileFrames = 4;
+
     /// <summary>Animated: water variants, each followed by its frames.</summary>
     public const int WaterRow = 43;
+
     /// <summary>
     /// Animated: the shores of water cells by the 8-bit mask of the land around them (<see cref="BlendNeighbours"/>),
     /// sixteen masks a row, each row followed by its frames: mask m is at column m % 16, row ShoreRow + m / 16 × frames.
     /// </summary>
     public const int ShoreRow = 69;
+
     /// <summary>Animated: the coasts of land cells, the water biting into them, by the 8-bit mask of the water around them (laid out as the shores).</summary>
     public const int CoastRow = ShoreRow + 16 * TileFrames;
+
     /// <summary>
     /// Woods use 2×2 atlas cells per frame so crowns can overhang the ground tile.
     /// </summary>
     public const int ForestRangeRow = CoastRow + 16 * TileFrames, MountainRangeRow = 11;
+
     /// <summary>Forest layouts per neighbour mask and the repetition period of mountain ranges.</summary>
     public const int ForestVariants = 4, MountainPeriod = 4;
+
     /// <summary>First of 16 rows of a biome's ground blending into a neighbouring cell of another biome (8-bit neighbour mask).</summary>
     public const int BiomeBlendRow = 27;
+
     /// <summary>Decor: small things lying about on open ground, one kind a column over two rows.</summary>
     public const int DecorRow = 67, DecorKinds = 32;
     public const int SceneryRow = 2;
     public const int TerrainRows = ForestRangeRow + ForestVariants * 4 * TileFrames;
+
     public static Vector2I ForestTile(int mask, int variant) =>
         new(mask % 8 * 2, ForestRangeRow + (variant * 2 + mask / 8) * 2 * TileFrames);
 
@@ -51,6 +60,7 @@ public static class ArtLayout
     {
         var waves = new[] { 0.7f, 0.5f, 0.6f, 0.5f };
         yield return (WaterRow, TerrainVariants, waves, false);
+
         for (int row = 0; row < 32; row++)
             yield return (ShoreRow + row * TileFrames, 16, waves, false); // shores, then coasts
     }
@@ -76,12 +86,14 @@ public static class ArtLayout
     public const int FrameIdle = 0, FrameWalk = FrameIdle + IdleFrames, FrameAttack = FrameWalk + WalkFrames;
     public const int FrameHurt = FrameAttack + AttackFrames, FrameDeath = FrameHurt + 1;
     public const int UnitFrames = FrameDeath + DeathFrames;
+
     /// <summary>Frames of an attack: the blow lands on <see cref="AttackStrike"/>.</summary>
     public const int AttackWindup = 0, AttackStrike = 2, AttackRecover = 5;
 
     /// <summary>Cells of the soldiers' sheet (units.png): 32×40, feet at (16, 39).</summary>
     public const int UnitCellWidth = 32, UnitCellHeight = 40;
     public static readonly Vector2I UnitFeet = new(16, 39);
+
     /// <summary>Rows of the soldiers' sheet, in order.</summary>
     public static readonly string[] UnitKinds = { "infantry", "archer", "heavy", "ram", "cavalry", "crossbowman", "monk", "trebuchet", "griffin",
         "spearman", "standard", "engineer", "guard", "caravan" };
@@ -89,6 +101,7 @@ public static class ArtLayout
     /// <summary>Cells of the sheet of big beasts (units_big.png): 64×64, feet at (32, 62).</summary>
     public const int BigCellSize = 64;
     public static readonly Vector2I BigFeet = new(32, 62);
+
     /// <summary>Rows of the big sheet, in order: the horde's warlord, who towers over everyone, and the dragon.</summary>
     public static readonly string[] BigKinds = { "warlord", "dragon" };
 

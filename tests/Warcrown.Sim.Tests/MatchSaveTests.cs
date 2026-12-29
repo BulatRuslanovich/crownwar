@@ -23,6 +23,7 @@ public class MatchSaveTests
         var stream = new MemoryStream();
         MatchSave.WriteHeader(stream, "1.0+x", Start, Players);
         MatchSave.AppendFrames(stream, [Frame(1), Frame(2)]);
+
         return stream;
     }
 
@@ -47,6 +48,7 @@ public class MatchSaveTests
         MatchSave.AppendFrames(stream, [Frame(3), Frame(4)]);
 
         stream.Position = 0;
+
         var restored = MatchSave.Read(stream)!;
         Assert.That(restored.Frames.Select(frame => frame.Tick), Is.EqualTo(new[] { 1, 2, 3, 4 }));
     }
@@ -70,8 +72,10 @@ public class MatchSaveTests
     {
         using var stream = CreateSave();
         stream.Position = 0;
+
         var old = MatchSave.Read(stream)!;
         MatchSave.AppendFrames(stream, [Frame(3)]);
+
         var current = stream.ToArray();
 
         Assert.That(MatchSave.PrepareAppend(stream, old), Is.False);

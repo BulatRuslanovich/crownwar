@@ -65,6 +65,7 @@ public partial class PauseMenu : CanvasLayer
             _settings.Visible = false;
             _help.Visible = false;
             _menu.Visible = true;
+
             return;
         }
 

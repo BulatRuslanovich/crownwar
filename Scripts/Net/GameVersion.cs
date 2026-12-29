@@ -22,6 +22,7 @@ public static class GameVersion
     private static uint DataHash()
     {
         uint hash = 2166136261;
+
         foreach (byte value in FileAccess.GetFileAsBytes("res://Data/rules.json"))
         {
             hash ^= value;

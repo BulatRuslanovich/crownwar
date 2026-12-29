@@ -16,6 +16,7 @@ public sealed class Treasury
             throw new ArgumentOutOfRangeException(nameof(gold), "Gold cannot be negative.");
         if (capacity < 0)
             throw new ArgumentOutOfRangeException(nameof(capacity), "Capacity cannot be negative.");
+
         Capacity = capacity;
         Gold = capacity > 0 ? Math.Min(gold, capacity) : gold;
     }
@@ -36,7 +37,9 @@ public sealed class Treasury
             throw new ArgumentOutOfRangeException(nameof(cost), "Cost cannot be negative.");
         if (cost > Gold)
             return false;
+
         Gold -= cost;
+
         return true;
     }
 
@@ -44,6 +47,7 @@ public sealed class Treasury
     {
         if (amount < 0)
             throw new ArgumentOutOfRangeException(nameof(amount), "Use TrySpend to remove gold.");
+
         Gold = Capacity > 0 ? (int)Math.Min((long)Gold + amount, Capacity) : Gold + amount;
     }
 
@@ -52,10 +56,13 @@ public sealed class Treasury
     {
         if (ticksPerPeriod <= 0)
             throw new ArgumentOutOfRangeException(nameof(ticksPerPeriod));
+
         _incomeRemainder += amountPerPeriod;
+
         int whole = (int)Math.Floor(_incomeRemainder / (double)ticksPerPeriod);
         _incomeRemainder -= whole * ticksPerPeriod;
         Gold += whole;
+
         if (Gold < 0)
         {
             Gold = 0;

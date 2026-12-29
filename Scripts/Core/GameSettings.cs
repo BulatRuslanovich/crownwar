@@ -108,6 +108,7 @@ public partial class GameSettings : Node
         config.SetValue(Section, "language", Language);
         config.SetValue(Section, "screen_shake", ScreenShake);
         config.SetValue(Section, "player_name", PlayerName);
+
         var error = config.Save(FilePath);
         if (error != Error.Ok)
             GD.PushWarning($"Could not save settings to {FilePath}: {error}");
@@ -118,6 +119,7 @@ public partial class GameSettings : Node
         var config = new ConfigFile();
         if (config.Load(FilePath) != Error.Ok)
             return; // first run: keep defaults
+
         MasterVolume = Mathf.Clamp((float)config.GetValue(Section, "master_volume", MasterVolume), 0f, 1f);
         MusicVolume = Mathf.Clamp((float)config.GetValue(Section, "music_volume", MusicVolume), 0f, 1f);
         SoundVolume = Mathf.Clamp((float)config.GetValue(Section, "sound_volume", SoundVolume), 0f, 1f);
@@ -136,6 +138,7 @@ public partial class GameSettings : Node
     private static int Bus(string name)
     {
         int index = AudioServer.GetBusIndex(name);
+
         if (index < 0)
         {
             AudioServer.AddBus();
@@ -143,6 +146,7 @@ public partial class GameSettings : Node
             AudioServer.SetBusName(index, name);
             AudioServer.SetBusSend(index, "Master");
         }
+
         return index;
     }
 

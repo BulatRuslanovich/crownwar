@@ -42,9 +42,11 @@ internal sealed class RouteField
             Array.Clear(_settledStamp);
             _stamp = 1;
         }
+
         Goal = goal;
         MapVersion = _map.Version;
         _open.Clear();
+
         int g = _map.Index(goal.X, goal.Y);
         _distance[g] = 0f;
         _next[g] = -1;
@@ -60,34 +62,43 @@ internal sealed class RouteField
     public bool Reaches(int index)
     {
         int width = _map.Width, height = _map.Height;
+
         while (_settledStamp[index] != _stamp && _open.TryDequeue(out int current))
         {
             if (_settledStamp[current] == _stamp)
                 continue;
+
             _settledStamp[current] = _stamp;
+
             int cx = current % width, cy = current / width;
             float dCurrent = _distance[current];
+
             for (int k = 0; k < Pathfinder.Directions.Length; k++)
             {
                 var (dx, dy) = Pathfinder.Directions[k];
                 int nx = cx + dx, ny = cy + dy;
                 if ((uint)nx >= (uint)width || (uint)ny >= (uint)height)
                     continue;
+
                 int next = current + dy * width + dx;
                 if (!_map.IsWalkableAt(next) || _settledStamp[next] == _stamp)
                     continue;
+
                 bool diagonal = dx != 0 && dy != 0;
                 if (diagonal && (!_map.IsWalkableAt(current + dx) || !_map.IsWalkableAt(current + dy * width)))
                     continue;
+
                 float d = dCurrent + (diagonal ? Pathfinder.DiagonalCost : 1f);
                 if (_seenStamp[next] == _stamp && d >= _distance[next])
                     continue;
+
                 _seenStamp[next] = _stamp;
                 _distance[next] = d;
                 _next[next] = current;
                 _open.Enqueue(next, d);
             }
         }
+
         return _settledStamp[index] == _stamp;
     }
 }

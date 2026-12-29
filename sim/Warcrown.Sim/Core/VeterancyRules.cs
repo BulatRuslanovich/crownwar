@@ -18,8 +18,10 @@ public sealed record VeterancyRules(IReadOnlyList<VeteranRank> Ranks)
     public int RankFor(int experience)
     {
         int rank = 0;
+
         while (rank < Ranks.Count && experience >= Ranks[rank].Experience)
             rank++;
+
         return rank;
     }
 

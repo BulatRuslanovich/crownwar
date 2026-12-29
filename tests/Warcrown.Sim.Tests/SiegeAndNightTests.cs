@@ -122,9 +122,11 @@ public class SiegeAndNightTests
         var barracks = BuildBarracks(sim, 10, 5);
         var looter = sim.GetFaction(1)!.Treasury;
         sim.TakeEvents();
+
         int gold = looter.Gold;
 
         barracks.Health = 1;
+
         var ram = sim.SpawnUnit("ram", 1, new Vector2(13.4f, 6f));
         RunSeconds(sim, 3f, () => !barracks.IsAlive);
         sim.Step();
@@ -149,6 +151,7 @@ public class SiegeAndNightTests
 
         Assert.That(sim.CanDemolish(0, barracks.Id, out int refund), Is.EqualTo(DemolishError.None));
         Assert.That(refund, Is.EqualTo(TestMaps.Barracks.Cost * 30 / 100 + TestMaps.Infantry.Cost));
+
         int gold = treasury.Gold;
         sim.Issue(new DemolishCommand(0, barracks.Id));
         sim.Step();
@@ -156,6 +159,7 @@ public class SiegeAndNightTests
         Assert.That(sim.GetBuilding(barracks.Id), Is.Null);
         Assert.That(sim.Map.IsOccupied(new Cell(10, 5)), Is.False, "the ground is free again");
         Assert.That(treasury.Gold - gold, Is.InRange(refund, refund + 1));
+
         var events = sim.TakeEvents();
         Assert.That(events.OfType<BuildingDemolished>().Single().Refund, Is.EqualTo(refund));
         Assert.That(events.OfType<BuildingDestroyed>(), Is.Empty, "not a loss to the enemy");

@@ -64,8 +64,10 @@ internal static class TestMaps
     public static string ProjectRoot()
     {
         var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "project.godot")))
             dir = dir.Parent;
+
         return dir?.FullName ?? throw new DirectoryNotFoundException("project.godot not found above the test directory.");
     }
 }

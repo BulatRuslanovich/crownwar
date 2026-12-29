@@ -17,11 +17,14 @@ public sealed partial class Simulation
     {
         if (Rules.Fort is not { } type)
             return;
+
         foreach (var anchor in anchors)
         {
             if (Building.FootprintOf(anchor, type.Size).Any(cell => !Map.IsWalkable(cell) || DepositAt(cell) != null))
                 throw new ArgumentException($"A fort does not fit at {anchor}.");
+
             var fort = AddBuilding(type, NeutralFactionId, anchor, constructionTicks: 0, invested: 0);
+
             foreach (var group in Rules.Forts.Guard)
             {
                 var unitType = Rules.Units.Get(group.UnitTypeId);
@@ -42,6 +45,7 @@ public sealed partial class Simulation
     {
         if (!fort.Type.IsCapturable || GetFaction(fort.KilledByFactionId) is not { IsEliminated: false } captor)
             return false;
+
         int from = fort.FactionId;
         fort.FactionId = captor.Id;
         fort.Health = Math.Max(1, fort.MaxHealth * Rules.Forts.CaptureHealthPercent / 100);
@@ -49,6 +53,7 @@ public sealed partial class Simulation
         fort.Target = null;
         fort.RallyPoint = null;
         _events.Add(new FortCaptured(captor.Id, from, fort.Id, fort.Position));
+
         return true;
     }
 

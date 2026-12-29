@@ -31,6 +31,7 @@ public static partial class ArtGenerator
             sheet.Save(Path.Combine(tilesets, "terrain" + suffix + ".png"));
             SavePreview(sheet, Path.Combine(previewDir, "terrain" + suffix + ".png"));
         }
+
         Land = MeadowLand;
 
         var (units, bigUnits) = Units();
@@ -61,15 +62,19 @@ public static partial class ArtGenerator
             // Whole-pixel enlargement, centred on a transparent square of the requested size.
             var image = (Image)icon.Duplicate();
             int factor = Math.Max(1, pixels / size);
+
             if (pixels >= size)
                 image.Resize(size * factor, size * factor, Image.Interpolation.Nearest);
             else
                 image.Resize(pixels, pixels, Image.Interpolation.Cubic);
+
             if (image.GetWidth() == pixels)
                 return image;
+
             var square = Image.CreateEmpty(pixels, pixels, false, Image.Format.Rgba8);
             int offset = (pixels - image.GetWidth()) / 2;
             square.BlitRect(image, new Rect2I(0, 0, image.GetWidth(), image.GetHeight()), new Vector2I(offset, offset));
+
             return square;
         }
 
@@ -84,7 +89,9 @@ public static partial class ArtGenerator
         w.Write((ushort)0);
         w.Write((ushort)1);
         w.Write((ushort)sizes.Length);
+
         int dataOffset = 6 + 16 * sizes.Length;
+
         for (int i = 0; i < sizes.Length; i++)
         {
             w.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i]));
@@ -97,6 +104,7 @@ public static partial class ArtGenerator
             w.Write(dataOffset);
             dataOffset += images[i].Length;
         }
+
         foreach (var data in images)
             w.Write(data);
     }
@@ -106,6 +114,7 @@ public static partial class ArtGenerator
     {
         var image = Image.CreateEmpty(canvas.Width, canvas.Height, false, Image.Format.Rgba8);
         var team = new Color("3c6fd8");
+
         for (int y = 0; y < canvas.Height; y++)
         {
             for (int x = 0; x < canvas.Width; x++)
@@ -114,6 +123,7 @@ public static partial class ArtGenerator
                 image.SetPixel(x, y, m.A > 0 ? new Color(team.R * m.R, team.G * m.G, team.B * m.B) : canvas.Base.GetPixel(x, y));
             }
         }
+
         image.Resize(canvas.Width * 4, canvas.Height * 4, Image.Interpolation.Nearest);
         image.SavePng(path);
     }

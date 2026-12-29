@@ -46,6 +46,7 @@ public sealed class Visibility
             for (int x = anchor.X; x < anchor.X + size; x++)
                 if (IsVisible(new Cell(x, y)))
                     return true;
+
         return false;
     }
 
@@ -53,6 +54,7 @@ public sealed class Visibility
     {
         if (RevealedAll)
             return;
+
         RevealedAll = true;
         Version++;
     }
@@ -62,6 +64,7 @@ public sealed class Visibility
     {
         if (RevealedAll)
             return;
+
         bool changed = false;
         Array.Copy(_visible, _previous, _visible.Length);
         Array.Clear(_visible);
@@ -71,6 +74,7 @@ public sealed class Visibility
             if (unit.IsAlive && TeamOf(sim, unit.FactionId) == team)
                 Stamp(unit.Position, sim.SightOf(unit));
         }
+
         foreach (var building in sim.Buildings)
         {
             if (building.IsAlive && TeamOf(sim, building.FactionId) == team)
@@ -81,12 +85,14 @@ public sealed class Visibility
         {
             if (_visible[i] != _previous[i])
                 changed = true;
+
             if (_visible[i] && !_explored[i])
             {
                 _explored[i] = true;
                 changed = true;
             }
         }
+
         if (changed)
             Version++;
     }
@@ -99,11 +105,13 @@ public sealed class Visibility
     private void Stamp(Vector2 center, float radius)
     {
         var origin = Cell.FromPosition(center);
+
         foreach (var offset in Disc(radius))
         {
             int x = origin.X + offset.X, y = origin.Y + offset.Y;
             if (x < 0 || y < 0 || x >= Width || y >= Height)
                 continue;
+
             var cellCenter = new Vector2(x + 0.5f, y + 0.5f);
             if (Vector2.DistanceSquared(cellCenter, center) <= radius * radius)
                 _visible[y * Width + x] = true;
@@ -115,12 +123,15 @@ public sealed class Visibility
     {
         if (_discs.TryGetValue(radius, out var cells))
             return cells;
+
         int r = (int)MathF.Ceiling(radius) + 1;
         var list = new List<Cell>();
+
         for (int dy = -r; dy <= r; dy++)
             for (int dx = -r; dx <= r; dx++)
                 if (dx * dx + dy * dy <= (r + 0.5f) * (r + 0.5f))
                     list.Add(new Cell(dx, dy));
+
         return _discs[radius] = list.ToArray();
     }
 }

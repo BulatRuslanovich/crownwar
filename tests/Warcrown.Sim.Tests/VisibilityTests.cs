@@ -49,11 +49,14 @@ public class VisibilityTests
         var sim = CreateSim();
         var fog = new Visibility(sim.Map.Width, sim.Map.Height);
         fog.Update(sim, 0);
+
         int version = fog.Version;
 
         sim.Issue(new MoveCommand(0, new[] { sim.Units.First(u => u.FactionId == 0).Id }, new Vector2(20.5f, 15.5f)));
+
         for (int i = 0; i < 6 * Simulation.TicksPerSecond; i++)
             sim.Step();
+
         fog.Update(sim, 0);
 
         Assert.That(fog.Version, Is.GreaterThan(version));
@@ -68,6 +71,7 @@ public class VisibilityTests
         var sim = CreateSim();
         var fog = new Visibility(sim.Map.Width, sim.Map.Height);
         fog.Update(sim, 0);
+
         int version = fog.Version;
 
         fog.Update(sim, 0);
@@ -80,7 +84,13 @@ public class VisibilityTests
     {
         var watchtower = TestMaps.Barracks with
         {
-            Id = "watchtower", Name = "Watchtower", Size = 3, Cost = 50, ArmyCap = 0, Recruits = Array.Empty<string>(), SightRange = 12f,
+            Id = "watchtower",
+            Name = "Watchtower",
+            Size = 3,
+            Cost = 50,
+            ArmyCap = 0,
+            Recruits = Array.Empty<string>(),
+            SightRange = 12f,
         };
         var rules = new GameRules(100, 4f, Array.Empty<StartingUnits>(), TestMaps.Rules.Units,
             new[] { TestMaps.Castle, TestMaps.Mine, TestMaps.Barracks, TestMaps.Tower, watchtower });
@@ -93,6 +103,7 @@ public class VisibilityTests
 
         for (int i = 0; i < (watchtower.BuildTime + 0.2f) * Simulation.TicksPerSecond; i++)
             sim.Step();
+
         Assert.That(sim.Buildings.Single(b => b.Type.Id == "watchtower").IsComplete, Is.True);
         Assert.That(Update(sim, 0).IsVisible(far), Is.True);
     }

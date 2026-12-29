@@ -64,8 +64,10 @@ public partial class NetMenu : Control
         _recent = GetNode<MenuButton>("Center/Panel/Rows/Browser/Recent");
         _known = ServerHistory.Load();
         _recent.Disabled = _known.Length == 0;
+
         foreach (var address in _known)
             _recent.GetPopup().AddItem(address);
+
         _recent.GetPopup().IndexPressed += index =>
         {
             _address.Text = _known[index];
@@ -78,6 +80,7 @@ public partial class NetMenu : Control
                 _status.Text = "";
         };
         _host.Pressed += Host;
+
         if (MatchSaveStore.TryLoad() is { } save)
         {
             // The host's last match was cut short (a crash, or the host left): offer to bring it back.
@@ -85,10 +88,12 @@ public partial class NetMenu : Control
             var resume = new Button { Text = string.Format(Tr("NET_RESUME_SAVED"), save.Start.Seed, minutes) };
             _resume = resume;
             resume.Pressed += () => Resume(save);
+
             var rows = GetNode<Control>("Center/Panel/Rows");
             rows.AddChild(resume);
             rows.MoveChild(resume, _host.GetIndex() + 1);
         }
+
         _join.Pressed += () => Join(_address.Text);
         _address.TextSubmitted += Join;
         GetNode<Button>("Center/Panel/Rows/Back").Pressed += () => BackRequested?.Invoke();
@@ -96,6 +101,7 @@ public partial class NetMenu : Control
         _discovery = new LanDiscovery();
         AddChild(_discovery);
         _discovery.Listen(_known);
+
         if (!_discovery.IsListening)
             _empty.Text = "NET_DISCOVERY_UNAVAILABLE";
 
@@ -103,10 +109,13 @@ public partial class NetMenu : Control
         var rowsPanel = GetNode<Control>("Center/Panel/Rows");
         rowsPanel.AddChild(header);
         rowsPanel.MoveChild(header, _games.GetParent().GetIndex());
+
         var headings = CreateColumns(header);
         string[] titles = { "NET_HOST_COLUMN", "NET_MODE_COLUMN", "NET_SEATS", "NET_LATENCY", "NET_IP", "NET_STATE" };
+
         for (int i = 0; i < titles.Length; i++)
             headings[i].Text = titles[i];
+
         _host.GrabFocus();
     }
 
@@ -126,12 +135,16 @@ public partial class NetMenu : Control
             _retryIn = -1;
             _attempt++;
             _status.Text = string.Format(Tr("NET_RETRY"), _retry.Address, _attempt, MaxRetries);
+
             if (_session.Join(_retry.Address, _retry.Name, _retry) != Error.Ok)
                 RetryFailed("NET_CONNECT_FAILED");
         }
+
         _sinceRefresh += delta;
+
         if (_sinceRefresh < RefreshInterval)
             return;
+
         _sinceRefresh = 0;
         RefreshGames();
     }
@@ -141,8 +154,10 @@ public partial class NetMenu : Control
         _host.Disabled = _join.Disabled = busy;
         _name.Editable = _address.Editable = !busy;
         _recent.Disabled = busy || _known.Length == 0;
+
         if (_resume != null)
             _resume.Disabled = busy;
+
         RefreshGames();
     }
 
@@ -161,6 +176,7 @@ public partial class NetMenu : Control
     {
         if (_retry == null)
             return false;
+
         if (_attempt >= MaxRetries || reason is "NET_MATCH_CHANGED" or "NET_REJECT_VERSION")
         {
             _retry = null;
@@ -172,6 +188,7 @@ public partial class NetMenu : Control
             _retryIn = Math.Min(5, 1 << _attempt);
             _status.Text = Tr("NET_LOST");
         }
+
         return true;
     }
 
@@ -182,12 +199,15 @@ public partial class NetMenu : Control
         row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         row.OffsetLeft = 14;
         row.OffsetRight = -14;
+
         return new[] { 180, 95, 98, 86, 155, 106 }.Select(width =>
         {
             var label = new Label
             {
-                ClipText = true, MouseFilter = MouseFilterEnum.Ignore,
-                SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = width,
+                ClipText = true,
+                MouseFilter = MouseFilterEnum.Ignore,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                SizeFlagsStretchRatio = width,
                 TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
             };
             row.AddChild(label);
@@ -199,10 +219,12 @@ public partial class NetMenu : Control
     private void RefreshGames()
     {
         var seen = new HashSet<string>();
+
         foreach (var game in _discovery.Games)
         {
             string key = game.Id;
             seen.Add(key);
+
             if (!_gameButtons.TryGetValue(key, out var entry))
             {
                 var button = new Button { CustomMinimumSize = new Vector2(0, 44) };
@@ -214,6 +236,7 @@ public partial class NetMenu : Control
                 _games.AddChild(button);
                 entry = _gameButtons[key] = (button, CreateColumns(button));
             }
+
             bool sameVersion = game.Version == GameVersion.Network;
             var (action, cells) = entry;
             action.Disabled = _join.Disabled || !sameVersion || game.FreeSlots == 0;
@@ -223,27 +246,35 @@ public partial class NetMenu : Control
             cells[3].Text = game.Ping is double ms ? string.Format(Tr("NET_PING"), ms) : "—";
             cells[3].Modulate = game.Ping switch
             {
-                null => Colors.Gray, < 60 => new Color("9bdca8"), < 130 => new Color("efc37a"), _ => new Color("ff9188")
+                null => Colors.Gray,
+                < 60 => new Color("9bdca8"),
+                < 130 => new Color("efc37a"),
+                _ => new Color("ff9188")
             };
             cells[4].Text = game.Address;
             cells[5].Text = Tr(!sameVersion ? "NET_INCOMPATIBLE"
                 : game.InMatch ? game.FreeSlots > 0 ? "NET_RETURN" : "NET_GAME_RUNNING"
                 : game.FreeSlots == 0 ? "NET_GAME_FULL" : game.Ping == null ? "NET_UNVERIFIED" : "NET_ENTER");
             cells[5].Modulate = action.Disabled ? Colors.LightGray : new Color("e4bf79");
+
             string details = string.Join("  ·  ", cells.Select(c => c.Text)) + $"  ·  {game.Version}";
             if (game.Bots > 0)
                 details += $"  ·  {Tr("NET_BOTS")}: {game.Bots}";
             if (LogDiscovery && action.TooltipText != details)
                 GD.Print($"[lan] {details}");
+
             action.TooltipText = details;
         }
+
         foreach (var key in new List<string>(_gameButtons.Keys))
         {
             if (seen.Contains(key))
                 continue;
+
             _gameButtons[key].Button.QueueFree();
             _gameButtons.Remove(key);
         }
+
         _found.Text = $"{Tr("NET_FOUND_GAMES")} {seen.Count}";
         _empty.Visible = seen.Count == 0;
         _empty.Text = !_discovery.IsListening ? "NET_DISCOVERY_UNAVAILABLE"
@@ -254,11 +285,13 @@ public partial class NetMenu : Control
     private string SaveName()
     {
         string name = _name.Text.Trim();
+
         if (GameSettings.Instance is { } settings && name.Length > 0 && name != settings.PlayerName)
         {
             settings.PlayerName = name;
             settings.Save();
         }
+
         return name;
     }
 
@@ -268,6 +301,7 @@ public partial class NetMenu : Control
         // on this PC does not show up in our own list.
         _discovery.Stop();
         var error = _session.Host(SaveName());
+
         if (error != Error.Ok)
         {
             _status.Text = Tr("NET_HOST_FAILED");
@@ -279,6 +313,7 @@ public partial class NetMenu : Control
     {
         _discovery.Stop();
         var error = _session.HostResume(SaveName(), save);
+
         if (error != Error.Ok)
         {
             _status.Text = Tr("NET_HOST_FAILED");
@@ -290,19 +325,24 @@ public partial class NetMenu : Control
     {
         if (_join.Disabled)
             return;
+
         address = address.Trim();
+
         if (address.Length == 0)
         {
             _status.Text = Tr("NET_ENTER_ADDRESS");
             _address.GrabFocus();
             return;
         }
+
         var error = _session.Join(address, SaveName());
+
         if (error != Error.Ok)
         {
             _status.Text = Tr("NET_CONNECT_FAILED");
             return;
         }
+
         _status.Text = string.Format(Tr("NET_CONNECTING"), address);
         SetConnecting(true);
     }

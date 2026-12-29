@@ -18,8 +18,10 @@ public partial class Main : Node
     [Export] public PackedScene LobbyScene { get; set; } = null!;
 
     private Node? _screen;
+
     /// <summary>Menus are drawn on their own layer, above the backdrop match and its camera.</summary>
     private CanvasLayer _ui = null!;
+
     /// <summary>A bot match playing behind the menus.</summary>
     private MatchController? _backdrop;
     private SinglePlayerSetup _lastSetup = new();
@@ -36,6 +38,7 @@ public partial class Main : Node
     public override void _EnterTree()
     {
         InputActions.Register();
+
         // Hooked before any screen exists, so every button gets its click.
         _uiSounds = new Audio.UiSounds { Name = "UiSounds" };
         AddChild(_uiSounds);
@@ -94,6 +97,7 @@ public partial class Main : Node
         EndSession();
         GetTree().Paused = false;
         EnsureBackdrop();
+
         var menu = MenuScene.Instantiate<MainMenu>();
         menu.Setup = _lastSetup;
         menu.StartRequested += setup =>
@@ -109,9 +113,11 @@ public partial class Main : Node
     private MatchController StartMatch(MatchConfig config)
     {
         var match = CreateMatch(config, null);
+
         // Retry the same battlefield. A blank seed in the menu still rolls a new one next time.
         match.RestartRequested += () => StartMatch(config with { Seed = match.ActualSeed });
         match.MenuRequested += ShowMenu;
+
         return match;
     }
 
@@ -119,10 +125,12 @@ public partial class Main : Node
     {
         GetTree().Paused = false;
         FreeBackdrop();
+
         var match = MatchScene.Instantiate<MatchController>();
         match.Config = config;
         match.Net = net;
         Replace(match);
+
         return match;
     }
 
@@ -132,12 +140,15 @@ public partial class Main : Node
     private void Replace(Node screen)
     {
         FadeFromBlack();
+
         if (_screen != null)
         {
             _screen.GetParent().RemoveChild(_screen);
             _screen.QueueFree();
         }
+
         _screen = screen;
+
         if (screen is Control)
             _ui.AddChild(screen);
         else
@@ -149,6 +160,7 @@ public partial class Main : Node
     {
         if (_screen == null)
             return;
+
         if (_curtain == null)
         {
             var layer = new CanvasLayer { Name = "Curtain", Layer = 100, ProcessMode = ProcessModeEnum.Always };
@@ -157,6 +169,7 @@ public partial class Main : Node
             _curtain.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             layer.AddChild(_curtain);
         }
+
         _curtain.Modulate = Colors.White;
         _curtain.CreateTween().TweenProperty(_curtain, "modulate:a", 0f, 0.35).SetEase(Tween.EaseType.Out);
     }
@@ -166,6 +179,7 @@ public partial class Main : Node
     {
         if (_backdrop != null)
             return;
+
         _backdrop = MatchScene.Instantiate<MatchController>();
         _backdrop.Name = "Backdrop";
         _backdrop.Config = MatchConfig.ShowcaseMatch((int)(GD.Randi() & int.MaxValue));
@@ -186,6 +200,7 @@ public partial class Main : Node
     {
         if (_backdrop == null)
             return;
+
         RemoveChild(_backdrop);
         _backdrop.QueueFree();
         _backdrop = null;
@@ -207,6 +222,7 @@ public partial class Main : Node
 
                 if (_backdrop != null)
                     _backdrop.ProcessMode = ProcessModeEnum.Disabled;
+
                 break;
 
             case NotificationApplicationFocusIn when _foregroundFps is int previous:
@@ -215,6 +231,7 @@ public partial class Main : Node
 
                 if (_backdrop != null)
                     _backdrop.ProcessMode = ProcessModeEnum.Inherit;
+
                 break;
         }
     }

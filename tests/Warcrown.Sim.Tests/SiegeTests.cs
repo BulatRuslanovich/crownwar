@@ -37,6 +37,7 @@ public class SiegeTests
     {
         var sim = TestMaps.WithCapitals(1, Field, "start 1 1", "unit dummy 0 6 6");
         sim.Issue(new BuildCommand(0, "tower", At(6, 4)));
+
         var enemy = sim.SpawnUnit("dummy", 1, new Vector2(8.5f, 4.5f));
 
         RunSeconds(sim, TestMaps.Tower.BuildTime - 0.5f);
@@ -49,6 +50,7 @@ public class SiegeTests
     {
         var sim = TestMaps.WithCapitals(1, Field, "start 1 1", "unit dummy 0 10 6");
         var tower = BuildTower(sim, 0, 12, 6);
+
         // Heavies laugh at arrows: 2 of them flatten the 100 hp tower before it can kill them.
         var attackers = new[] { sim.SpawnUnit("heavy", 1, new Vector2(20.5f, 6.5f)), sim.SpawnUnit("heavy", 1, new Vector2(20.5f, 7.5f)) };
 
@@ -67,6 +69,7 @@ public class SiegeTests
         sim.GetFaction(0)!.Treasury.Add(100);
         sim.Issue(new BuildCommand(0, "barracks", At(8, 7)));
         sim.Step();
+
         var barracks = sim.Buildings.Single(b => b.Type.Id == "barracks");
         var defender = sim.Units.Single();
         var attacker = sim.SpawnUnit("infantry", 1, new Vector2(20.5f, 7.5f));
@@ -92,6 +95,7 @@ public class SiegeTests
         // Plain move (the default right click): the order beats the fight, whatever stands nearby.
         sim.Issue(new MoveCommand(1, ids, new Vector2(18.5f, 9.5f), MoveMode.Move));
         sim.Step();
+
         int healthAtRecall = capital.Health;
         RunSeconds(sim, 10f);
 
@@ -117,6 +121,7 @@ public class SiegeTests
         Assert.That(sim.GetFaction(0)!.IsEliminated, Is.True);
         Assert.That(sim.Units.Any(u => u.FactionId == 0), Is.False, "the army disbands");
         Assert.That(sim.Buildings.Any(b => b.FactionId == 0), Is.False, "every building collapses");
+
         var events = sim.TakeEvents();
         Assert.That(events.OfType<FactionEliminated>().Single().FactionId, Is.EqualTo(0));
         Assert.That(events.OfType<MatchEnded>().Single().WinningTeam, Is.EqualTo(1));

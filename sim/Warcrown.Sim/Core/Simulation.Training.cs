@@ -25,6 +25,7 @@ public sealed partial class Simulation
             return RecruitError.NotComplete;
         if (!building.Type.Recruits.Contains(unitTypeId))
             return RecruitError.CannotRecruitType;
+
         var type = UnitTypeFor(factionId, unitTypeId);
         if (!IsUnlocked(factionId, type))
             return RecruitError.Locked;
@@ -42,11 +43,13 @@ public sealed partial class Simulation
     public int UnlockLevel(int factionId)
     {
         int level = 0;
+
         foreach (var b in _buildings)
         {
             if (b.FactionId == factionId && b.IsAlive && b.IsComplete && b.Type.UnlocksUnits)
                 level++;
         }
+
         return level;
     }
 
@@ -60,6 +63,7 @@ public sealed partial class Simulation
         var error = Rules.Units.Contains(recruit.UnitTypeId)
             ? CanRecruit(recruit.FactionId, recruit.BuildingId, recruit.UnitTypeId)
             : RecruitError.CannotRecruitType;
+
         if (error != RecruitError.None)
         {
             _events.Add(new RecruitRejected(recruit.FactionId, recruit.BuildingId, recruit.UnitTypeId, error));
@@ -70,6 +74,7 @@ public sealed partial class Simulation
         var faction = GetFaction(recruit.FactionId)!;
         faction.Treasury.TrySpend(type.Cost);
         faction.Population++;
+
         int ticks = Ticks.AtLeastOne(type.BuildTime * Options.BuildTimeScale);
         GetBuilding(recruit.BuildingId)!.Enqueue(new ProductionItem(type, ticks));
     }
@@ -78,6 +83,7 @@ public sealed partial class Simulation
     public int TrainingSlots(Building building) => 1 + UnlockLevel(building.FactionId);
 
     private readonly List<UnitType> _finished = new();
+
     /// <summary>Training places per faction this tick (reused, filled as buildings come up).</summary>
     private readonly Dictionary<int, int> _trainingSlots = new();
 
@@ -85,27 +91,35 @@ public sealed partial class Simulation
     {
         var slots = _trainingSlots;
         slots.Clear();
+
         foreach (var building in _buildings)
         {
             if (!building.IsComplete)
             {
                 bool completed = building.AdvanceConstruction();
+
                 if (!completed && Tick % 4 == 0 && (building.Type.Attack != null && !building.Type.IsCapital || building.Type.LightRadius > 0)
                     && AlliedBuildersNear(building.FactionId, building.Position)
                     && HasUnitNear(building.FactionId, building.Position, Rules.BuildRadius))
                     completed = building.AdvanceConstruction();
+
                 if (completed)
                     _events.Add(new BuildingCompleted(building.FactionId, building.Id));
+
                 continue;
             }
+
             if (building.AdvanceUpgrade())
                 _events.Add(new BuildingUpgraded(building.FactionId, building.Id, building.Type.Tier));
             if (building.Queue.Count == 0)
                 continue;
+
             if (!slots.TryGetValue(building.FactionId, out int count))
                 slots[building.FactionId] = count = TrainingSlots(building);
+
             _finished.Clear();
             building.AdvanceProduction(count, _finished);
+
             foreach (var type in _finished)
             {
                 var unit = SpawnUnit(type, building.FactionId, FreeSpotNear(building, type.Radius)); // as it was paid for
@@ -121,6 +135,7 @@ public sealed partial class Simulation
         var front = building.Position + new Vector2(0f, building.Type.Size / 2f + SpawnDistanceFromWall);
         if (Map.IsWalkable(Cell.FromPosition(front)))
             return front;
+
         // Water or another building right below: use the closest open ground instead.
         return Map.FindNearestInComponent(Cell.FromPosition(front), TileGrid.AnyComponent, 16)?.Center
                ?? throw new InvalidOperationException($"No open ground around {building.Type.Name} at {building.Anchor}.");
@@ -130,11 +145,13 @@ public sealed partial class Simulation
     private Vector2 FreeSpotNear(Building building, float radius)
     {
         var slots = Formation.ComputeSlots(Map, SpawnPointOf(building), 32, radius);
+
         foreach (var slot in slots)
         {
             if (!IsStoodOn(slot, radius))
                 return slot;
         }
+
         return slots[0]; // crowded: separation will make room
     }
 
@@ -146,6 +163,7 @@ public sealed partial class Simulation
             if (Vector2.DistanceSquared(u.Position, point) < MathF.Pow(u.Type.Radius + radius, 2))
                 return true;
         }
+
         return false;
     }
 }

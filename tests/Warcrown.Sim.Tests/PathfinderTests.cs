@@ -92,6 +92,7 @@ public class PathfinderTests
             ".^.",
             "...",
         }).Grid;
+
         // The direct diagonal (1,2)->(2,1) would clip the mountain's corner, so the path takes two orthogonal steps.
         var path = new Pathfinder(grid).FindCellPath(new Cell(1, 2), new Cell(2, 1))!;
 
@@ -131,12 +132,15 @@ public class PathfinderTests
         var path = new Pathfinder(grid).FindPath(new Vector2(0.5f, 2.5f), new Vector2(3.5f, 2.5f), 0.3f)!;
 
         Assert.That(path, Has.Count.GreaterThan(1));
+
         Vector2 prev = new(0.5f, 2.5f);
+
         foreach (var p in path)
         {
             Assert.That(grid.IsCorridorClear(prev, p, 0f), Is.True, $"segment {prev} -> {p} crosses water");
             prev = p;
         }
+
         Assert.That(path.Last(), Is.EqualTo(new Vector2(3.5f, 2.5f)));
     }
 
@@ -153,6 +157,7 @@ public class PathfinderTests
 
         // Target inside the enclosed pocket: nearest mainland cell is on the shore.
         Assert.That(grid.FindNearestInComponent(new Cell(5, 1), mainland, 10), Is.EqualTo(new Cell(3, 1)));
+
         // Target already reachable: unchanged.
         Assert.That(grid.FindNearestInComponent(new Cell(1, 1), mainland, 10), Is.EqualTo(new Cell(1, 1)));
     }

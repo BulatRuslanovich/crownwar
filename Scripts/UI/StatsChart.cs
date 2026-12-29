@@ -33,14 +33,17 @@ public partial class StatsChart : Control
         _factions = factions;
         _local = match.LocalFactionId;
         _losses.Clear();
+
         foreach (var loss in match.Stats.Losses)
         {
             if (!factions.Contains(loss.Faction))
                 continue;
+
             string building = Names.Of(match.Sim.Rules.GetBuildingType(loss.BuildingId));
             string time = $"{loss.Seconds / 60}:{loss.Seconds % 60:00}";
             _losses.Add((loss.Seconds, loss.Faction, loss.Capital, $"{time}  {Names.Player(match, loss.Faction)} · {building}"));
         }
+
         QueueRedraw();
     }
 
@@ -63,6 +66,7 @@ public partial class StatsChart : Control
     {
         if (_samples.Count < 2)
             return "";
+
         float scale = (Size.X - Left - Right) / Math.Max(1, _samples[^1].Seconds);
         return string.Join("\n", _losses.Where(loss => Mathf.Abs(Left + loss.Seconds * scale - atPosition.X) < 7f)
             .Select(loss => loss.Hint));
@@ -73,8 +77,10 @@ public partial class StatsChart : Control
         float topMargin = _losses.Count == 0 ? Top : Top + 32;
         var area = new Rect2(Left, topMargin, Size.X - Left - Right, Size.Y - topMargin - Bottom);
         DrawRect(new Rect2(Vector2.Zero, Size), Back);
+
         if (_samples.Count < 2 || area.Size.X <= 0 || area.Size.Y <= 0)
             return;
+
         var font = GetThemeDefaultFont();
         const int fontSize = 12;
 
@@ -82,6 +88,7 @@ public partial class StatsChart : Control
         int maxValue = Math.Max(1, _samples.Max(s => _factions.Max(f => Value(s, f))));
         int step = NiceStep(maxValue / 4f);
         int top = (maxValue + step - 1) / step * step;
+
         Vector2 At(int seconds, int value) =>
             new(area.Position.X + area.Size.X * seconds / maxTime, area.End.Y - area.Size.Y * value / top);
 
@@ -92,19 +99,23 @@ public partial class StatsChart : Control
             DrawLine(new Vector2(area.Position.X, y), new Vector2(area.End.X, y), Grid, 1f);
             DrawString(font, new Vector2(2f, y + fontSize / 2f - 2f), Short(v), HorizontalAlignment.Right, Left - 8f, fontSize, Axis);
         }
+
         // Minutes along the bottom.
         int minutes = maxTime / 60;
         int every = minutes <= 6 ? 1 : minutes <= 15 ? 2 : minutes <= 40 ? 5 : 10;
+
         for (int m = 0; m * 60 <= maxTime; m += every)
         {
             float x = At(m * 60, 0).X;
             DrawLine(new Vector2(x, area.Position.Y), new Vector2(x, area.End.Y), Grid, 1f);
             DrawString(font, new Vector2(x - 20f, area.End.Y + fontSize + 4f), $"{m}:00", HorizontalAlignment.Center, 40f, fontSize, Axis);
         }
+
         DrawLine(new Vector2(area.Position.X, area.End.Y), new Vector2(area.End.X, area.End.Y), Axis, 1f);
 
         if (_losses.Count != 0)
             DrawString(font, new Vector2(Left, 15), Tr("STATS_FALLS"), fontSize: fontSize, modulate: Axis);
+
         foreach (var loss in _losses)
         {
             var color = FactionColors.Get(loss.Faction);
@@ -121,14 +132,18 @@ public partial class StatsChart : Control
         foreach (int faction in _factions.OrderBy(f => f == _local ? 1 : 0))
         {
             var points = new List<Vector2>();
+
             foreach (var sample in _samples)
             {
                 if (!sample.Sides.ContainsKey(faction))
                     continue;
+
                 points.Add(At(sample.Seconds, Value(sample, faction)));
             }
+
             if (points.Count < 2)
                 continue;
+
             var color = FactionColors.Get(faction);
             float width = faction == _local ? 3f : 2f;
             DrawPolyline(points.ToArray(), color.Darkened(0.5f), width + 2f);
@@ -142,9 +157,11 @@ public partial class StatsChart : Control
     {
         if (raw <= 1f)
             return 1;
+
         double power = Math.Pow(10, Math.Floor(Math.Log10(raw)));
         double fraction = raw / power;
         double nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+
         return (int)(nice * power);
     }
 

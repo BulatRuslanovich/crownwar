@@ -22,6 +22,7 @@ public class KingdomTests
         var sim = Teams();
         sim.Issue(new BuildCommand(0, "mine", new Cell(6, 6)));
         sim.Step();
+
         var mine = sim.Buildings.Single(b => b.Type.IsMine);
         Assert.That(sim.CanDemolish(0, mine.Id, out int cancel), Is.EqualTo(DemolishError.None));
         Assert.That(cancel, Is.EqualTo(75));
@@ -46,6 +47,7 @@ public class KingdomTests
         var sim = Teams(yield);
         sim.Issue(new BuildCommand(0, "mine", new Cell(6, 6)));
         RunSeconds(sim, 10);
+
         var mine = sim.Buildings.Single(b => b.Type.IsMine);
         int reserve = mine.Deposit!.Reserve;
         CombatSystem.ApplyDamage(mine, 9999, false, 2);
@@ -62,7 +64,10 @@ public class KingdomTests
         faction.Treasury.TrySpend(200);
         RunSeconds(sim, 31);
         Assert.That(faction.UnpaidTicks, Is.Zero);
-        for (int i = 0; i < 15; i++) sim.SpawnUnit("heavy", 0, new Vector2(10 + i, 12));
+
+        for (int i = 0; i < 15; i++)
+            sim.SpawnUnit("heavy", 0, new Vector2(10 + i, 12));
+
         faction.Treasury.TrySpend(faction.Treasury.Gold);
         RunSeconds(sim, 29);
         Assert.That(faction.MoralePenalty, Is.Zero);
@@ -86,6 +91,7 @@ public class KingdomTests
         sim.GetFaction(0)!.Doctrine = "crown";
         Assert.That(sim.ConstructionSeconds(sim.Rules.GetBuildingType("tower"), 0), Is.EqualTo(30 / 1.15f));
         Assert.That(sim.UnitTypeFor(0, "infantry").Upkeep, Is.EqualTo(11));
+
         var ram = sim.SpawnUnit("ram", 0, new Vector2(13, 9));
         CombatSystem.ApplyDamage(ram, 50, false, 2);
         sim.SpawnUnit("engineer", 0, new Vector2(14, 9));
@@ -109,6 +115,7 @@ public class KingdomTests
         sim.Issue(Aid(AidKind.Request));
         sim.Issue(Aid(AidKind.Request));
         sim.Step();
+
         var events = sim.TakeEvents();
         Assert.That(events.OfType<AidRejected>().Select(e => e.Reason), Is.EqualTo(new[] {
             AidError.NotAllies, AidError.NotAllies, AidError.InvalidAmount, AidError.NoGold, AidError.Cooldown }));
@@ -128,11 +135,16 @@ public class KingdomTests
         var sim = Teams();
         sim.Issue(Aid(AidKind.Caravan));
         sim.Step();
+
         var cart = sim.Units.Single(u => u.IsCaravan);
         Assert.That(cart.ControlledBy(0), Is.False);
         Assert.That(sim.GetFaction(0)!.Population, Is.EqualTo(4));
-        if (intercept) CombatSystem.ApplyDamage(cart, 200, false, 2);
+
+        if (intercept)
+            CombatSystem.ApplyDamage(cart, 200, false, 2);
+
         RunSeconds(sim, 12);
+
         var end = sim.TakeEvents().OfType<CaravanEnded>().Single();
         Assert.That(end.Delivered, Is.EqualTo(intercept ? 0 : 100));
         Assert.That(end.Loot, Is.EqualTo(intercept ? 50 : 0));
@@ -166,6 +178,7 @@ public class KingdomTests
     {
         var sim = Teams();
         sim.GetFaction(0)!.Treasury.Add(500);
+
         var anchor = new Cell(28, 7);
         Assert.That(sim.CanBuild(0, "tower", anchor), Is.EqualTo(BuildError.None));
         Assert.That(sim.CanBuild(0, "barracks", anchor), Is.EqualTo(BuildError.NoUnitsNearby));
@@ -181,8 +194,10 @@ public class KingdomTests
         var sim = Teams();
         sim.Issue(new BuildCommand(0, "mine", new Cell(6, 6)));
         sim.Step();
+
         var mine = sim.Buildings.Single(b => b.Type.IsMine);
         Assert.That(mine.IsComplete, Is.False);
+
         int reserve = mine.Deposit!.Reserve;
         CombatSystem.ApplyDamage(mine, 9999, false, 2);
         sim.Step();
@@ -197,6 +212,7 @@ public class KingdomTests
         var sim = Teams();
         sim.Issue(new BuildCommand(0, "mine", new Cell(6, 6)));
         RunSeconds(sim, 11);
+
         var mine = sim.Buildings.Single(b => b.Type.IsMine);
         CombatSystem.ApplyDamage(mine, 30, false, 2);
         RunSeconds(sim, 9);
@@ -214,12 +230,14 @@ public class KingdomTests
         var sim = Teams();
         sim.Issue(Aid(AidKind.Request));
         sim.Step();
+
         int gold = sim.GetFaction(1)!.Treasury.Gold;
         RunTicks(sim, Simulation.RequestInterval * Simulation.TicksPerSecond - 2);
         sim.Issue(Aid(AidKind.Request));
         sim.Step();
         sim.Issue(Aid(AidKind.Request));
         sim.Step();
+
         var events = sim.TakeEvents();
         Assert.That(events.OfType<AidSent>().Count(), Is.EqualTo(2));
         Assert.That(events.OfType<AidRejected>().Single().Reason, Is.EqualTo(AidError.Cooldown));
@@ -235,12 +253,19 @@ public class KingdomTests
         sim.Issue(Aid(AidKind.Caravan));
         sim.Step();
         Assert.That(sim.Units.Count(u => u.IsCaravan), Is.EqualTo(1));
+
         var receiver = sim.GetFaction(1)!;
-        if (destroyedCastle) CombatSystem.ApplyDamage(sim.GetBuilding(receiver.CapitalId)!, 99999, false, 2);
-        else receiver.Treasury.Add(5000);
+
+        if (destroyedCastle)
+            CombatSystem.ApplyDamage(sim.GetBuilding(receiver.CapitalId)!, 99999, false, 2);
+        else
+            receiver.Treasury.Add(5000);
+
         RunSeconds(sim, 12);
+
         var events = sim.TakeEvents();
         Assert.That(events.OfType<AidRejected>().Single().Reason, Is.EqualTo(AidError.Cooldown));
+
         var end = events.OfType<CaravanEnded>().Single();
         Assert.That((end.Delivered, end.Loot, end.Refund), Is.EqualTo((0, 0, 100)));
         Assert.That(sim.Units.Any(u => u.IsCaravan), Is.False);
@@ -278,8 +303,12 @@ public class KingdomTests
         var b = Teams();
         int id = a.Units.First().Id;
         var orders = new InputMessage(1, [Aid(AidKind.Lend, 1, 0, id), Aid(AidKind.Caravan)]);
-        foreach (var cmd in orders.Commands) a.Issue(cmd);
-        foreach (var cmd in ((InputMessage)NetCodec.Decode(NetCodec.Encode(orders))).Commands) b.Issue(cmd);
+
+        foreach (var cmd in orders.Commands)
+            a.Issue(cmd);
+        foreach (var cmd in ((InputMessage)NetCodec.Decode(NetCodec.Encode(orders))).Commands)
+            b.Issue(cmd);
+
         for (int t = 0; t < 300; t++)
         {
             a.Step();

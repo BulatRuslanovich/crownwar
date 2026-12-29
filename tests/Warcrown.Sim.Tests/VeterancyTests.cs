@@ -15,6 +15,7 @@ public class VeterancyTests
         var victim = sim.SpawnUnit(typeId, 1, killer.Position + new Vector2(dx, 0f));
         victim.Health = 1;
         victim.AttackCooldownTicks = 1000; // does not strike back before it falls
+
         return victim;
     }
 
@@ -40,6 +41,7 @@ public class VeterancyTests
         var rank = sim.Rules.Veterancy.Ranks[0];
         var soldier = sim.SpawnUnit("infantry", 0, new Vector2(2.5f, 2.5f));
         soldier.Health = 40; // wounded: the wound stays, the new toughness comes on top
+
         var dummy = sim.SpawnUnit("infantry", 1, new Vector2(12.5f, 7.5f));
         int recruitDamage = soldier.DamageAgainst(dummy);
         var victim = Victim(sim, soldier, "heavy"); // worth more than the first rank needs
@@ -48,10 +50,12 @@ public class VeterancyTests
         RunSeconds(sim, 1f);
 
         Assert.That(soldier.Rank, Is.EqualTo(1));
+
         int max = (int)MathF.Round(soldier.Type.MaxHealth * rank.HealthFactor);
         Assert.That(soldier.MaxHealth, Is.EqualTo(max));
         Assert.That(soldier.Health, Is.EqualTo(40 + max - soldier.Type.MaxHealth));
         Assert.That(soldier.DamageAgainst(dummy), Is.EqualTo((int)MathF.Round(recruitDamage * rank.DamageFactor)));
+
         var promoted = sim.TakeEvents().OfType<UnitPromoted>().Single();
         Assert.That((promoted.UnitId, promoted.FactionId, promoted.Rank), Is.EqualTo((soldier.Id, 0, 1)));
     }

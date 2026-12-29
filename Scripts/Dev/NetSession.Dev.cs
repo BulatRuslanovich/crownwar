@@ -31,6 +31,7 @@ public partial class NetSession
         int delay = DevLagMs + _devRandom.Next(DevJitterMs + 1);
         _lastDueMs = Math.Max(_lastDueMs, Time.GetTicksMsec() + (ulong)delay);
         _delayed.Enqueue((_lastDueMs, peerId, channel, data));
+
         return true;
     }
 

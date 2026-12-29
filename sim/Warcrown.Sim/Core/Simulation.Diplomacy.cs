@@ -7,6 +7,7 @@ public enum Stance
 {
     /// <summary>The same team from the lobby: allies for good, who share sight and win together.</summary>
     Ally,
+
     /// <summary>A treaty: neither side's troops, towers or stones can harm the other's.</summary>
     Peace,
     War,
@@ -22,8 +23,10 @@ public sealed partial class Simulation
 {
     /// <summary>Treaties in force, by the pair of faction ids (kept symmetric).</summary>
     private bool[,] _peace = new bool[0, 0];
+
     /// <summary>Tick an offer of peace from the first faction to the second runs out; 0 for none.</summary>
     private int[,] _offerExpires = new int[0, 0];
+
     /// <summary>Tick the war the first faction declared on the second begins; 0 for none.</summary>
     private int[,] _warStarts = new int[0, 0];
 
@@ -58,6 +61,7 @@ public sealed partial class Simulation
     {
         if (!IsFactionSlot(factionA) || !IsFactionSlot(factionB))
             return null;
+
         int starts = Math.Max(_warStarts[factionA, factionB], _warStarts[factionB, factionA]);
         return starts > Tick ? (starts - Tick) / (float)TicksPerSecond : null;
     }
@@ -67,21 +71,25 @@ public sealed partial class Simulation
     private void ApplyProposePeace(ProposePeaceCommand offer)
     {
         int from = offer.FactionId, to = offer.OtherFactionId;
+
         if (Check(from, to, wantPeace: true) is { } error)
         {
             _events.Add(new DiplomacyRejected(from, to, error));
             return;
         }
+
         if (HasPeaceOffer(to, from))
         {
             MakePeace(to, from); // they had already offered: both want it
             return;
         }
+
         if (HasPeaceOffer(from, to))
         {
             _events.Add(new DiplomacyRejected(from, to, DiplomacyError.AlreadyOffered));
             return;
         }
+
         _offerExpires[from, to] = Tick + Ticks.FromSeconds(Rules.PeaceOfferSeconds);
         _events.Add(new PeaceOffered(from, to, Rules.PeaceOfferSeconds));
     }
@@ -89,11 +97,13 @@ public sealed partial class Simulation
     private void ApplyAnswerPeace(AnswerPeaceCommand answer)
     {
         int me = answer.FactionId, proposer = answer.OtherFactionId;
+
         if (!HasPeaceOffer(proposer, me))
         {
             _events.Add(new DiplomacyRejected(me, proposer, DiplomacyError.NoOffer));
             return;
         }
+
         if (answer.Accept)
         {
             if (Check(me, proposer, wantPeace: true) is { } error)
@@ -101,9 +111,11 @@ public sealed partial class Simulation
                 _events.Add(new DiplomacyRejected(me, proposer, error));
                 return;
             }
+
             MakePeace(proposer, me);
             return;
         }
+
         _offerExpires[proposer, me] = 0;
         _events.Add(new PeaceRefused(me, proposer, Expired: false));
     }
@@ -111,19 +123,23 @@ public sealed partial class Simulation
     private void ApplyDeclareWar(DeclareWarCommand declaration)
     {
         int from = declaration.FactionId, to = declaration.OtherFactionId;
+
         if (Check(from, to, wantPeace: false) is { } error)
         {
             _events.Add(new DiplomacyRejected(from, to, error));
             return;
         }
+
         if (SecondsToWar(from, to) != null)
         {
             _events.Add(new DiplomacyRejected(from, to, DiplomacyError.WarComing));
             return;
         }
+
         int starts = Tick + Ticks.FromSeconds(Rules.WarWarningSeconds);
         _warStarts[from, to] = starts;
         _events.Add(new WarDeclared(from, to, Rules.WarWarningSeconds));
+
         if (starts <= Tick)
             BeginWar(from, to);
     }
@@ -148,18 +164,22 @@ public sealed partial class Simulation
     {
         _offerExpires[proposer, accepter] = _offerExpires[accepter, proposer] = 0;
         _peace[proposer, accepter] = _peace[accepter, proposer] = true;
+
         // Fights between them stop at once: nobody keeps chasing or shooting at a friend.
         foreach (var unit in _units)
         {
             if (unit.Target is not { } target || StanceBetween(unit.FactionId, target.FactionId) != Stance.Peace)
                 continue;
+
             if (unit.Order == UnitOrder.AttackUnit)
                 unit.CompleteOrder();
             unit.Target = null;
         }
+
         foreach (var building in _buildings)
             if (building.Target is { } shotAt && StanceBetween(building.FactionId, shotAt.FactionId) == Stance.Peace)
                 building.Target = null;
+
         _events.Add(new PeaceMade(proposer, accepter));
     }
 
@@ -174,6 +194,7 @@ public sealed partial class Simulation
     private void UpdateDiplomacy()
     {
         int n = _teamOf.Length;
+
         for (int a = 0; a < n; a++)
             for (int b = 0; b < n; b++)
             {
@@ -182,6 +203,7 @@ public sealed partial class Simulation
                     _offerExpires[a, b] = 0;
                     _events.Add(new PeaceRefused(b, a, Expired: true));
                 }
+
                 if (_warStarts[a, b] != 0 && _warStarts[a, b] <= Tick)
                     BeginWar(a, b);
             }
@@ -190,6 +212,7 @@ public sealed partial class Simulation
     private void HashDiplomacy(ref Fnv hash)
     {
         int n = _teamOf.Length;
+
         for (int a = 0; a < n; a++)
             for (int b = 0; b < n; b++)
             {

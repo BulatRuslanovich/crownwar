@@ -26,6 +26,7 @@ public sealed class UnitSheets : IDisposable
 
         texture = ImageTexture.CreateFromImage(image);
         _byColor[(team, big)] = texture;
+
         return texture;
     }
 
@@ -54,6 +55,7 @@ public sealed class UnitSheets : IDisposable
         for (int y = 0; y < art.CellHeight; y++)
         {
             int run = 0;
+
             for (int x = 0; x < art.CellWidth; x++)
             {
                 run = image.GetPixel(left + x, top + y).A > 0.5f ? run + 1 : 0;
@@ -116,6 +118,7 @@ public sealed class UnitSheets : IDisposable
 
             image.ClearMipmaps();
             image.Convert(Image.Format.Rgba8);
+
             return image;
         }
     }

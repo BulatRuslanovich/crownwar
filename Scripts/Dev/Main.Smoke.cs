@@ -16,6 +16,7 @@ public partial class Main
         {
             await WaitForUi(0.5);
             CheckBackgroundMode();
+
             var match = StartTestBattle();
             await TestBattleControls(match);
             await TestSoloDefense();
@@ -73,6 +74,7 @@ public partial class Main
 
         var match = (MatchController)_screen!;
         Check(match.Config.BotCount == 2 && match.ActualSeed == 11, "Unexpected battle setup.");
+
         return match;
     }
 
@@ -92,12 +94,14 @@ public partial class Main
 
         match.Camera.SetZoomIndex(3);
         match.Camera.CenterOn(Vector2.Zero);
+
         var corner = match.Camera.Position;
         GetViewport().PushInput(new InputEventKey { PhysicalKeycode = Key.Home, Pressed = true });
         Check(match.Camera.Position != corner, "Home did not bring the camera back.");
         await WaitForUi();
 
         match.SetPaused(true);
+
         var pause = match.GetNode<Control>("PauseMenu/Dim/Center/Panel/Rows");
         Check(pause.GetNode<Button>("Seed").Text.Contains("11"), "Missing map seed on pause.");
 
@@ -106,6 +110,7 @@ public partial class Main
 
         var guide = match.GetNode<Control>("PauseMenu/HowToPlay/Center/Panel/Rows");
         var text = guide.GetNode<RichTextLabel>("Text");
+
         foreach (Button chapter in guide.GetNode<Container>("Chapters").GetChildren())
         {
             chapter.ButtonPressed = true;
@@ -136,6 +141,7 @@ public partial class Main
 
         var match = (MatchController)_screen!;
         Check(match.Config.IsDefense && match.Bots.Count == 0 && match.Sim.Defense != null, "Invalid solo Defense match.");
+
         int original = match.ActualSeed;
         match.RequestRestart();
         await WaitForUi();

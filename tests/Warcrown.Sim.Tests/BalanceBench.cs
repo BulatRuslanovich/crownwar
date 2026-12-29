@@ -33,33 +33,44 @@ public class BalanceBench
         var sim = new Simulation(arena, rules, MatchSetup.Sandbox);
         sim.GetFaction(0)!.Doctrine = doctrineA;
         sim.GetFaction(1)!.Doctrine = doctrineB;
+
         void Place(int faction, (string Type, int Count)[] army, Vector2 at, Vector2 toward)
         {
             var kinds = army.SelectMany(p => Enumerable.Repeat(p.Type, p.Count)).ToList();
+
             if (defendingSpacing is { } spacing && kinds[0] != "dragon")
             {
                 // Same ranks in both cases. Let normal automatic targeting take over as dragons approach.
                 int rows = (int)Math.Ceiling(Math.Sqrt(kinds.Count));
+
                 for (int i = 0; i < kinds.Count; i++)
                 {
                     var offset = new Vector2((i / rows) * Math.Sign(at.X - toward.X), i % rows - (rows - 1) / 2f);
                     sim.SpawnUnit(kinds[i], faction, at + offset * spacing);
                 }
+
                 return;
             }
+
             // Ranged and monks stand behind the melee line.
             kinds = kinds.OrderBy(k => rules.Units.Get(k).IsRanged || rules.Units.Get(k).IsHealer ? 1 : 0).ToList();
+
             var slots = Formation.ComputeSlots(sim.Map, at, kinds.Count, kinds.Max(k => rules.Units.Get(k).Radius));
             slots = slots.OrderBy(s => Vector2.Distance(s, toward)).ToList();
+
             var ids = kinds.Select((k, i) => sim.SpawnUnit(k, faction, slots[i]).Id).ToArray();
             sim.Issue(new MoveCommand(faction, ids, toward, MoveMode.AttackMove));
         }
+
         Place(0, a, new Vector2(16f, 12f), new Vector2(32f, 12f));
         Place(1, b, new Vector2(32f, 12f), new Vector2(16f, 12f));
+
         int t = 0;
+
         for (; t < 180 * Simulation.TicksPerSecond && sim.Units.Select(u => u.FactionId).Distinct().Count() > 1; t++)
             sim.Step();
         float Value(int f) => sim.Units.Where(u => u.FactionId == f).Sum(u => u.Type.Cost * (float)u.Health / u.MaxHealth);
+
         return ((Value(0) - Value(1)) / budget, t / (float)Simulation.TicksPerSecond);
     }
 
@@ -73,22 +84,25 @@ public class BalanceBench
                             or "spearman" or "guard" or "dragon" or "griffin"
                         where unit.Doctrine == null || unit.Doctrine == doctrine.Id
                         select (Doctrine: doctrine.Id, Type: doctrine.Apply(unit))).ToArray();
+
         foreach (int budget in new[] { 600, 1500 })
         {
             for (int i = 0; i < fighters.Length; i++)
-            for (int j = i + 1; j < fighters.Length; j++)
-            {
-                var x = fighters[i];
-                var y = fighters[j];
-                int nx = budget / x.Type.Cost, ny = budget / y.Type.Cost;
-                if (nx == 0 || ny == 0) continue;
-                var a = new[] { (x.Type.Id, nx) };
-                var b = new[] { (y.Type.Id, ny) };
-                var left = Fight(rules, a, b, budget, x.Doctrine, y.Doctrine);
-                var right = Fight(rules, b, a, budget, y.Doctrine, x.Doctrine);
-                TestContext.Out.WriteLine(FormattableString.Invariant(
-                    $"PAIR {budget} {x.Doctrine}/{x.Type.Id} {nx * x.Type.Cost} {y.Doctrine}/{y.Type.Id} {ny * y.Type.Cost} {left.Score:F3} {-right.Score:F3} {left.Seconds:F2} {right.Seconds:F2}"));
-            }
+                for (int j = i + 1; j < fighters.Length; j++)
+                {
+                    var x = fighters[i];
+                    var y = fighters[j];
+                    int nx = budget / x.Type.Cost, ny = budget / y.Type.Cost;
+                    if (nx == 0 || ny == 0)
+                        continue;
+
+                    var a = new[] { (x.Type.Id, nx) };
+                    var b = new[] { (y.Type.Id, ny) };
+                    var left = Fight(rules, a, b, budget, x.Doctrine, y.Doctrine);
+                    var right = Fight(rules, b, a, budget, y.Doctrine, x.Doctrine);
+                    TestContext.Out.WriteLine(FormattableString.Invariant(
+                        $"PAIR {budget} {x.Doctrine}/{x.Type.Id} {nx * x.Type.Cost} {y.Doctrine}/{y.Type.Id} {ny * y.Type.Cost} {left.Score:F3} {-right.Score:F3} {left.Seconds:F2} {right.Seconds:F2}"));
+                }
         }
     }
 
@@ -112,47 +126,54 @@ public class BalanceBench
             Assert.That(cost, Is.InRange(1450, budget));
             TestContext.Out.WriteLine($"ROSTER {doctrine} {cost} {string.Join(", ", army)}");
         }
+
         for (int i = 0; i < rosters.Length; i++)
-        for (int j = i + 1; j < rosters.Length; j++)
-        {
-            var a = rosters[i];
-            var b = rosters[j];
-            var left = Fight(rules, a.Army, b.Army, budget, a.Doctrine, b.Doctrine);
-            var right = Fight(rules, b.Army, a.Army, budget, b.Doctrine, a.Doctrine);
-            TestContext.Out.WriteLine($"MIX {i + 1}/{j + 1} {left.Score:F3}/{-right.Score:F3} seconds={left.Seconds}/{right.Seconds}");
-        }
+            for (int j = i + 1; j < rosters.Length; j++)
+            {
+                var a = rosters[i];
+                var b = rosters[j];
+                var left = Fight(rules, a.Army, b.Army, budget, a.Doctrine, b.Doctrine);
+                var right = Fight(rules, b.Army, a.Army, budget, b.Doctrine, a.Doctrine);
+                TestContext.Out.WriteLine($"MIX {i + 1}/{j + 1} {left.Score:F3}/{-right.Score:F3} seconds={left.Seconds}/{right.Seconds}");
+            }
     }
 
     [Test]
     public void SiegeEscort()
     {
         var rules = Rules();
+
         foreach (bool staged in new[] { false, true })
-        foreach (bool repair in new[] { false, true })
-        {
-            var map = TestMaps.Parse(TestMaps.Field(48, 24), "start 34 11") with
+            foreach (bool repair in new[] { false, true })
             {
-                UnitSpawns = new[] { new UnitSpawn("ram", 1, default, 0) }
-            };
-            var sim = new Simulation(map, rules, new MatchSetup(1, ShuffleStarts: false));
-            sim.GetFaction(1)!.Doctrine = "crown";
-            var castle = TestSim.CapitalOf(sim, 0);
-            // Both contingents cost 850. Compare a long approach with deployment at the walls.
-            int x = staged ? 33 : 10;
-            int[] rams = Enumerable.Range(0, 3).Select(i =>
-                sim.SpawnUnit("ram", 1, new Vector2(x, 11 + i)).Id).ToArray();
-            int[] escort = Enumerable.Range(0, repair ? 1 : 2).Select(i =>
-                sim.SpawnUnit(repair ? "engineer" : "infantry", 1, new Vector2(x - 1, 12 + i)).Id).ToArray();
-            sim.Issue(new AttackCommand(1, rams, castle.Id));
-            sim.Issue(new MoveCommand(1, escort, new Vector2(33, 12), MoveMode.AttackMove));
-            int healed = 0;
-            while (sim.Tick < 180 * Simulation.TicksPerSecond && castle.IsAlive && sim.Units.Any(u => u.FactionId == 1))
-            {
-                sim.Step();
-                healed += sim.TakeEvents().OfType<UnitHealed>().Count(e => e.FactionId == 1);
+                var map = TestMaps.Parse(TestMaps.Field(48, 24), "start 34 11") with
+                {
+                    UnitSpawns = new[] { new UnitSpawn("ram", 1, default, 0) }
+                };
+                var sim = new Simulation(map, rules, new MatchSetup(1, ShuffleStarts: false));
+                sim.GetFaction(1)!.Doctrine = "crown";
+
+                var castle = TestSim.CapitalOf(sim, 0);
+
+                // Both contingents cost 850. Compare a long approach with deployment at the walls.
+                int x = staged ? 33 : 10;
+                int[] rams = Enumerable.Range(0, 3).Select(i =>
+                    sim.SpawnUnit("ram", 1, new Vector2(x, 11 + i)).Id).ToArray();
+                int[] escort = Enumerable.Range(0, repair ? 1 : 2).Select(i =>
+                    sim.SpawnUnit(repair ? "engineer" : "infantry", 1, new Vector2(x - 1, 12 + i)).Id).ToArray();
+                sim.Issue(new AttackCommand(1, rams, castle.Id));
+                sim.Issue(new MoveCommand(1, escort, new Vector2(33, 12), MoveMode.AttackMove));
+
+                int healed = 0;
+
+                while (sim.Tick < 180 * Simulation.TicksPerSecond && castle.IsAlive && sim.Units.Any(u => u.FactionId == 1))
+                {
+                    sim.Step();
+                    healed += sim.TakeEvents().OfType<UnitHealed>().Count(e => e.FactionId == 1);
+                }
+
+                TestContext.Out.WriteLine($"ESCORT staged={staged} repair={repair} heals={healed} damage={castle.MaxHealth - castle.Health}");
             }
-            TestContext.Out.WriteLine($"ESCORT staged={staged} repair={repair} heals={healed} damage={castle.MaxHealth - castle.Health}");
-        }
     }
 
     [Test]
@@ -160,31 +181,37 @@ public class BalanceBench
     {
         var rules = Rules();
         int dragonCost = rules.FindDoctrine("fortress")!.Apply(rules.Units.Get("dragon")).Cost;
+
         foreach (int budget in new[] { 600, 1500 })
-        foreach (var doctrine in rules.Doctrines)
-        foreach (string type in new[] { "archer", "crossbowman" })
-        {
-            var unit = rules.Units.Get(type);
-            if (unit.Doctrine != null && unit.Doctrine != doctrine.Id) continue;
-            var defenders = new[] { (type, budget / doctrine.Apply(unit).Cost) };
-            var dragons = new[] { ("dragon", budget / dragonCost) };
-            foreach (float spacing in new[] { Formation.Spacing, 1.65f })
-            {
-                var left = Fight(rules, defenders, dragons, budget, doctrine.Id, "fortress", spacing);
-                var right = Fight(rules, dragons, defenders, budget, "fortress", doctrine.Id, spacing);
-                TestContext.Out.WriteLine(FormattableString.Invariant(
-                    $"AIR {budget} {doctrine.Id}/{type} spacing={spacing} defenderScores={left.Score:F3}/{-right.Score:F3} seconds={left.Seconds:F2}/{right.Seconds:F2}"));
-            }
-        }
+            foreach (var doctrine in rules.Doctrines)
+                foreach (string type in new[] { "archer", "crossbowman" })
+                {
+                    var unit = rules.Units.Get(type);
+                    if (unit.Doctrine != null && unit.Doctrine != doctrine.Id)
+                        continue;
+
+                    var defenders = new[] { (type, budget / doctrine.Apply(unit).Cost) };
+                    var dragons = new[] { ("dragon", budget / dragonCost) };
+
+                    foreach (float spacing in new[] { Formation.Spacing, 1.65f })
+                    {
+                        var left = Fight(rules, defenders, dragons, budget, doctrine.Id, "fortress", spacing);
+                        var right = Fight(rules, dragons, defenders, budget, "fortress", doctrine.Id, spacing);
+                        TestContext.Out.WriteLine(FormattableString.Invariant(
+                            $"AIR {budget} {doctrine.Id}/{type} spacing={spacing} defenderScores={left.Score:F3}/{-right.Score:F3} seconds={left.Seconds:F2}/{right.Seconds:F2}"));
+                    }
+                }
     }
 
     [Test]
     public void MonksInALongFight()
     {
         var rules = Rules();
+
         // The same gold: a mixed army with two monks against the same mix without them (spent on more spearmen).
         int monk = rules.Units.Get("monk").Cost, inf = rules.Units.Get("infantry").Cost;
         int extra = (int)MathF.Round(2f * monk / inf);
+
         foreach (int scale in new[] { 1, 2 })
         {
             var with = new[] { ("infantry", 8 * scale), ("archer", 6 * scale), ("monk", 2 * scale) };
@@ -205,13 +232,18 @@ public class BalanceBench
             {
                 var sim = new Simulation(TestMaps.Parse(TestMaps.Field(48, 24), "start 34 11"), rules, new MatchSetup(1, ShuffleStarts: false));
                 Building aim;
+
                 if (target == "tower")
                 {
                     sim.GetFaction(0)!.Treasury.Add(1000);
                     sim.SpawnUnit("infantry", 0, new Vector2(29.5f, 6.5f));
                     sim.Issue(new BuildCommand(0, "tower", new Cell(28, 4)));
-                    for (int i = 0; i < 40 * Simulation.TicksPerSecond; i++) sim.Step();
-                    foreach (var u in sim.Units.ToList()) CombatSystem.ApplyDamage(u, 9999, false, 1);
+
+                    for (int i = 0; i < 40 * Simulation.TicksPerSecond; i++)
+                        sim.Step();
+                    foreach (var u in sim.Units.ToList())
+                        CombatSystem.ApplyDamage(u, 9999, false, 1);
+
                     sim.Step();
                     aim = sim.Buildings.Single(b => b.Type.Id == "tower");
                 }
@@ -219,13 +251,17 @@ public class BalanceBench
                 {
                     aim = sim.Buildings.Single(b => b.Type.IsCapital);
                 }
+
                 int n = (int)MathF.Round(budget / (float)rules.Units.Get(kind).Cost);
                 var slots = Formation.ComputeSlots(sim.Map, new Vector2(10f, 12f), n, 0.45f);
                 var ids = slots.Select(s => sim.SpawnUnit(kind, 1, s).Id).ToArray();
                 sim.Issue(new AttackCommand(1, ids, aim.Id));
+
                 int t = 0;
+
                 for (; t < 600 * Simulation.TicksPerSecond && aim.IsAlive && sim.Units.Any(u => u.FactionId == 1); t++)
                     sim.Step();
+
                 TestContext.Out.WriteLine($"BAL siege {n} {kind} ({budget} g) vs {target}: {(aim.IsAlive ? $"stands at {aim.Health}/{aim.MaxHealth}" : "falls")} after {t / 20f:0} s, {sim.Units.Count(u => u.FactionId == 1)} left");
             }
         }
@@ -243,14 +279,19 @@ public class BalanceBench
         var difficulties = new[] { Warcrown.Sim.AI.BotDifficulty.Hard, Warcrown.Sim.AI.BotDifficulty.Normal, Warcrown.Sim.AI.BotDifficulty.Normal, Warcrown.Sim.AI.BotDifficulty.Easy };
         var bots = Enumerable.Range(0, 4).Select(i => new Warcrown.Sim.AI.BotBrain(sim, i, difficulties[i], seed * 10 + i)).ToList();
         var recruited = new Dictionary<string, int>();
+
         for (int t = 0; t < 90 * 60 * Simulation.TicksPerSecond && !sim.IsOver; t++)
         {
             sim.Step();
-            foreach (var b in bots) b.Update();
+
+            foreach (var b in bots)
+                b.Update();
+
             foreach (var e in sim.TakeEvents())
                 if (e is UnitRecruited u && sim.GetUnit(u.UnitId) is { } unit)
                     recruited[unit.Type.Id] = recruited.GetValueOrDefault(unit.Type.Id) + 1;
         }
+
         TestContext.Out.WriteLine($"BAL bots seed {seed}: over={sim.IsOver} at {sim.Tick / 20f / 60f:0.0} min, winner {sim.WinningTeam}; "
             + string.Join(", ", recruited.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")));
     }
@@ -266,14 +307,18 @@ public class BalanceBench
         var attackers = new[] { "infantry", "archer", "cavalry", "crossbowman", "heavy", "ram", "trebuchet" };
         TestContext.Out.WriteLine("BAL defence (attackers worth 2x the building): cells = attackers' gold lost / building's cost, '*' = building fell");
         TestContext.Out.WriteLine("BAL " + "".PadRight(12) + string.Join("", attackers.Select(a => a.PadLeft(12))));
+
         foreach (var kind in new[] { "tower", "catapult" })
         {
             var type = rules.GetBuildingType(kind);
+
             for (int tier = 1; tier <= type.MaxTier; tier++)
             {
                 int invested = type.Cost;
+
                 for (var t = type; t.Tier < tier; t = t.NextTier!)
                     invested += t.UpgradeCost;
+
                 var cells = attackers.Select(a =>
                 {
                     var (lost, fell) = Assault(rules, kind, tier, a, invested * 2);
@@ -289,26 +334,39 @@ public class BalanceBench
         var sim = new Simulation(TestMaps.Parse(TestMaps.Field(48, 24), "start 2 2"), rules, new MatchSetup(1, ShuffleStarts: false));
         var faction = sim.GetFaction(0)!;
         faction.Treasury.Add(5000);
+
         var builder = sim.SpawnUnit("infantry", 0, new Vector2(30.5f, 14.5f));
         sim.Issue(new BuildCommand(0, kind, new Cell(30, 11)));
-        for (int i = 0; i < 40 * Simulation.TicksPerSecond; i++) sim.Step();
+
+        for (int i = 0; i < 40 * Simulation.TicksPerSecond; i++)
+            sim.Step();
+
         var site = sim.Buildings.Single(b => b.Type.Id == kind);
+
         while (site.Type.Tier < tier)
         {
             sim.Issue(new UpgradeCommand(0, site.Id));
-            for (int i = 0; i < 40 * Simulation.TicksPerSecond; i++) sim.Step();
+
+            for (int i = 0; i < 40 * Simulation.TicksPerSecond; i++)
+                sim.Step();
         }
+
         foreach (var u in sim.Units.ToList())
             CombatSystem.ApplyDamage(u, 9999, false, 1);
+
         sim.Step();
+
         var type = rules.Units.Get(attacker);
         int n = Math.Max(1, (int)MathF.Round(budget / (float)type.Cost));
         var slots = Formation.ComputeSlots(sim.Map, new Vector2(14f, 12f), n, 0.45f);
         var ids = slots.Select(p => sim.SpawnUnit(attacker, 1, p).Id).ToArray();
         sim.Issue(new AttackCommand(1, ids, site.Id));
+
         for (int t = 0; t < 240 * Simulation.TicksPerSecond && site.IsAlive && sim.Units.Any(u => u.FactionId == 1); t++)
             sim.Step();
+
         int alive = sim.Units.Count(u => u.FactionId == 1);
+
         return ((n - alive) * type.Cost, !site.IsAlive);
     }
 }

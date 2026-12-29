@@ -41,13 +41,16 @@ public partial class DepositsView : Node2D
         var deposits = _match.Sim.Deposits;
         if (_drawn.Length != deposits.Count)
             _drawn = new Look[deposits.Count];
+
         bool changed = false;
+
         for (int i = 0; i < deposits.Count; i++)
         {
             var look = LookOf(deposits[i]);
             changed |= _drawn[i] != look;
             _drawn[i] = look;
         }
+
         if (changed)
             QueueRedraw();
     }
@@ -55,23 +58,28 @@ public partial class DepositsView : Node2D
     public override void _Draw()
     {
         float size = GoldDeposit.Size * SimConvert.TileSize;
+
         foreach (var deposit in _match.Sim.Deposits)
         {
             var origin = SimConvert.ToWorld(new System.Numerics.Vector2(deposit.Anchor.X, deposit.Anchor.Y));
+
             switch (LookOf(deposit))
             {
                 case Look.UnderMine:
                     continue;
+
                 case Look.Exhausted:
                     DrawTexture(_ore, origin, Exhausted);
                     continue;
             }
+
             if (deposit.Yield > MapLoader.DefaultDepositYield)
             {
                 DrawSetTransform(origin + new Vector2(size / 2, size / 2 + 8), 0f, new Vector2(1f, 0.55f));
                 _match.Disc.Draw(this, Vector2.Zero, size * 0.7f, Glint);
                 DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
             }
+
             DrawTexture(_ore, origin);
         }
     }

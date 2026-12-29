@@ -32,21 +32,29 @@ public partial class EffectsView : Node2D
         Sparkle,
         Ping,
         Impact,
+
         /// <summary>A fallen soldier lying on the ground for a while, then fading (ground layer).</summary>
         Corpse,
+
         /// <summary>Bits knocked off a target, thrown up, falling and lying a moment (Size: how hard they fly).</summary>
         Debris,
+
         /// <summary>Rocks of a shattered catapult stone flying out of the impact.</summary>
         Chunks,
+
         /// <summary>The bright burst of a stone striking home (bright even at night).</summary>
         Flash,
+
         /// <summary>A scorched pit left by a stone, fading after a while (ground layer).</summary>
         Crater,
+
         /// <summary>A dragon's fire licking over the ground it struck (Size: the reach of the blast).</summary>
         FireRing,
         Flames,
+
         /// <summary>Little green crosses rising from a soldier a monk has mended.</summary>
         Heal,
+
         /// <summary>A number floating up and fading (gold taken or given back), in <see cref="Effect.Text"/>.</summary>
         Text,
     }
@@ -74,6 +82,7 @@ public partial class EffectsView : Node2D
 
     /// <summary>The last seconds in which rubble and craters fade; the share of its time a body lies before it does.</summary>
     private const float RubbleFadeSeconds = 5f, CraterFadeSeconds = 3f, CorpseFadeFrom = 0.75f;
+
     /// <summary>A fallen soldier's death plays out over this long before he lies still.</summary>
     private const float FallSeconds = 0.55f;
     private const int PopupFontSize = 16;
@@ -85,6 +94,7 @@ public partial class EffectsView : Node2D
     private readonly List<Effect> _effects = new();
     private MatchController _match = null!;
     private int _seed;
+
     /// <summary>An effect began since the last frame: the layer must be drawn again.</summary>
     private bool _added;
 
@@ -100,52 +110,65 @@ public partial class EffectsView : Node2D
             case GoldLooted loot when !Ground && loot.FactionId == _match.LocalFactionId:
                 AddText(SimConvert.ToWorld(loot.Position) + new Vector2(0, -32), $"+{loot.Amount}", UiPalette.Gold);
                 break;
+
             case BuildingDemolished pulled when !Ground && pulled.FactionId == _match.LocalFactionId && pulled.Refund > 0:
                 AddText(SimConvert.ToWorld(pulled.Position) + new Vector2(0, -32), $"+{pulled.Refund}", UiPalette.Gold);
                 break;
+
             case BuildingPlaced placed when !Ground && _match.Sim.GetBuilding(placed.BuildingId) is { } site:
                 // Dust thrown out where the site thumps down.
                 var footing = SimConvert.ToWorld(site.Position + new System.Numerics.Vector2(0f, site.Type.Size / 2f));
                 Add(Kind.Impact, footing, 0.45f, site.Type.Size * SimConvert.TileSize * 0.55f, DustColor);
                 break;
+
             case SplashLanded { Fire: true } burst when !Ground:
                 var burnt = SimConvert.ToWorld(burst.Position);
                 Add(Kind.Flash, burnt + new Vector2(0, -6), 0.22f, 22f, FireColor);
                 Add(Kind.FireRing, burnt, 0.38f, burst.Radius * SimConvert.TileSize, FireColor);
                 Add(Kind.Flames, burnt, 0.9f, burst.Radius * SimConvert.TileSize, FireColor);
                 break;
+
             case SplashLanded splash when !Ground:
                 var landed = SimConvert.ToWorld(splash.Position);
                 Add(Kind.Impact, landed, 0.5f, splash.Radius * SimConvert.TileSize, DustColor);
                 Add(Kind.Flash, landed + new Vector2(0, -6), 0.16f, 18f, FlashColor);
                 Add(Kind.Chunks, landed, 1.1f, 1f, RockChunk);
                 break;
+
             case UnitPromoted promoted when !Ground:
                 var hero = SimConvert.ToWorld(promoted.Position) - new Vector2(0, Lift(promoted.UnitId));
                 Add(Kind.Sparkle, hero + new Vector2(0, -16), 0.8f, 16f, SparkleColor);
+
                 if (promoted.FactionId == _match.LocalFactionId && _match.Camera.ZoomLevel > 0.5f)
                 {
                     var position = hero + new Vector2(0, -44);
                     string rank = Tr(HudText.RankKey(promoted.Rank));
+
                     // A volley can promote a whole line at once. Keep the flash on every soldier and one label nearby.
                     if (!_effects.Exists(e => e.Kind == Kind.Text && e.Text == rank && e.Age < 0.8f &&
                                               e.Position.DistanceSquaredTo(position) < 100f * 100f))
                         AddText(position, rank, UiPalette.Gold);
                 }
+
                 break;
+
             case UnitHealed healed when !Ground && healed.Amount > 0:
                 Add(Kind.Heal, SimConvert.ToWorld(healed.Position) + new Vector2(0, -16 - Lift(healed.TargetId)), 0.9f, 1f, HealColor);
                 break;
+
             case SplashLanded splash when Ground:
                 Add(Kind.Crater, SimConvert.ToWorld(splash.Position), CraterSeconds, splash.Radius * SimConvert.TileSize * 0.55f,
                     splash.Fire ? ScorchColor : CraterColor);
                 break;
+
             case FortCaptured fort when !Ground:
                 Add(Kind.Banner, SimConvert.ToWorld(fort.Position) + Vector2.Up * 76f, 1.35f,
                     fort.FromFactionId, FactionColors.Get(fort.FactionId));
                 break;
+
             case StoneLanded stone:
                 var strike = SimConvert.ToWorld(stone.Position);
+
                 if (!Ground && _match.Camera.VisibleRect.Grow(100).HasPoint(strike) && ShowStrike(strike))
                 {
                     Add(Kind.Impact, strike, 0.42f, 22f, DustColor);
@@ -153,17 +176,21 @@ public partial class EffectsView : Node2D
                     Add(Kind.Chunks, strike, 0.95f, 0.8f, RockChunk);
                 }
                 break;
+
             case AttackLanded { Ranged: true, Splash: false, Glanced: false } shot when Ground && _effects.Count < 240:
                 if (_match.Sim.Map.IsWalkable(Cell.FromPosition(shot.Position)) && _match.Sim.GetBuilding(shot.TargetId) == null)
                     StickArrow(shot);
                 break;
+
             case AttackLanded hit when !Ground && !hit.Splash: // a stone's victims share its one impact cloud
                 bool building = _match.Sim.GetBuilding(hit.TargetId) != null;
                 var at = SimConvert.ToWorld(hit.Position) + new Vector2(0, (building ? -16 : -12) - Lift(hit.TargetId));
                 if (!_match.Camera.VisibleRect.Grow(100).HasPoint(at))
                     break;
+
                 if (!hit.Ranged && !building)
                     ClashAt(at);
+
                 if (!hit.Ranged && _match.Sim.GetUnit(hit.AttackerId) is { Type.Id: "ram" } ram)
                 {
                     var from = SimConvert.ToWorld(ram.Position);
@@ -171,35 +198,44 @@ public partial class EffectsView : Node2D
                     Add(Kind.Chunks, splinters, 0.88f, 0.65f, WoodChip);
                     Add(Kind.Impact, from, 0.35f, 14f, DustColor);
                 }
+
                 if (!ShowStrike(at))
                     break;
+
                 if (hit.Glanced)
                 {
                     Add(Kind.Ricochet, at, 0.32f, 1, new Color("bde6ff"));
                     break;
                 }
+
                 Add(building || hit.Ranged ? Kind.Dust : Kind.Spark, at, building ? 0.35f : 0.18f, building ? 12f : 6f, DustColor);
+
                 if (!hit.Ranged && _match.Camera.ZoomLevel >= 0.75f &&
                     _match.Sim.GetUnit(hit.AttackerId) is { Type.Id: "infantry" or "heavy" or "guard" or "engineer" or "warlord" } attacker)
                 {
                     var origin = SimConvert.ToWorld(attacker.Position) + Vector2.Up * 14;
                     Add(Kind.Slash, origin, 0.18f, (at - origin).Angle(), new Color("d9edea"));
                 }
+
                 Add(Kind.Debris, at, 0.75f, building ? 1.2f : 1f, DebrisColor(hit.TargetId, building));
                 break;
+
             case UnitDied { UnitTypeId: "dragon" } dragon when !Ground:
                 Add(Kind.DragonFall, SimConvert.ToWorld(dragon.Position), 1.32f, 34f, FireColor);
                 break;
+
             case UnitDied died when !Ground:
                 Add(Kind.Puff, SimConvert.ToWorld(died.Position) + new Vector2(0, -10 - ArtLayout.FlightAltitude(died.UnitTypeId)), 0.6f, 12f,
                     FactionColors.Get(died.FactionId));
                 break;
+
             case UnitDied died when Ground && died.UnitTypeId.Length > 0:
                 _corpseKinds[++_seed] = died.UnitTypeId;
                 _effects.Add(new Effect(Kind.Corpse, SimConvert.ToWorld(died.Position), 0f, CorpseSeconds, 0f, _seed,
                     FactionColors.Get(died.FactionId)));
                 _added = true;
                 break;
+
             case BuildingDestroyed or BuildingDemolished:
                 // Only combat leaves smouldering embers.
                 var (simPosition, footprint) = e switch
@@ -210,6 +246,7 @@ public partial class EffectsView : Node2D
                 };
                 float size = footprint * SimConvert.TileSize / 2f;
                 var center = SimConvert.ToWorld(simPosition);
+
                 if (Ground)
                     Add(Kind.Rubble, center, 30f, size, RubbleColor);
                 else
@@ -217,7 +254,9 @@ public partial class EffectsView : Node2D
                     Add(Kind.Collapse, center, 2.2f, size, e is BuildingDestroyed ? EmberColor : DustColor);
                     Add(Kind.Chunks, center, 1.2f, 0.8f, WoodChip);
                 }
+
                 break;
+
             case BuildingCompleted completed when !Ground && _match.Sim.GetBuilding(completed.BuildingId) is { } b:
                 Add(Kind.Sparkle, SimConvert.ToWorld(b.Position), 0.8f, b.Type.Size * SimConvert.TileSize / 2f, SparkleColor);
                 break;
@@ -251,16 +290,20 @@ public partial class EffectsView : Node2D
     {
         if (_effects.Count == 0)
             return;
+
         var viewport = _match.Camera.VisibleRect;
         bool overview = _match.Camera.ZoomLevel <= 0.25f;
         bool changed = _added || !_drawBounds.Encloses(viewport) || overview != _overview;
         _added = false;
+
         // Compact once, keeping the draw order even when a whole volley expires at once.
         int kept = 0;
+
         for (int i = 0; i < _effects.Count; i++)
         {
             var effect = _effects[i];
             effect.Age += (float)delta;
+
             if (effect.Age >= effect.Duration)
             {
                 if (effect.Kind == Kind.Corpse)
@@ -268,10 +311,13 @@ public partial class EffectsView : Node2D
                 changed = true;
                 continue;
             }
+
             _effects[kept++] = effect;
             changed |= !IsStill(effect, (float)delta);
         }
+
         _effects.RemoveRange(kept, _effects.Count - kept);
+
         // Lying rubble, craters and the fallen look the same frame after frame: the layer is drawn again only
         // when something moves, fades, comes or goes.
         if (changed)
@@ -294,42 +340,108 @@ public partial class EffectsView : Node2D
         _drawBounds = _match.Camera.VisibleRect.Grow(96);
         _overview = _match.Camera.ZoomLevel <= 0.25f;
         var bounds = _drawBounds.Grow(192);
+
         foreach (var e in _effects)
         {
             if (!bounds.HasPoint(e.Position) && !bounds.Grow(e.Size * 2).HasPoint(e.Position))
                 continue;
             if (_overview && e.Kind is Kind.Debris or Kind.Dust or Kind.Hoof or Kind.Arrow or Kind.Slash)
                 continue;
+
             float t = e.Age / e.Duration;
             var rng = new EffectRandom(e.Seed);
+
             switch (e.Kind)
             {
                 case Kind.Clash:
-                case Kind.Ricochet: DrawMetal(e, t, rng); break;
-                case Kind.Banner: DrawBanner(e, t); break;
-                case Kind.DragonFall: DrawDragonFall(e, rng); break;
-                case Kind.Spark: DrawSpark(e, t, rng); break;
-                case Kind.Slash: DrawSlash(e, t); break;
-                case Kind.Hoof: DrawHoof(e, t, rng); break;
-                case Kind.Arrow: DrawArrow(e, rng); break;
-                case Kind.Dust: DrawSpecks(e, t, rng, count: 5); break;
-                case Kind.Puff: DrawSpecks(e, t, rng, count: 9); break;
-                case Kind.Corpse: DrawCorpse(e, t); break;
+                case Kind.Ricochet:
+                    DrawMetal(e, t, rng);
+                    break;
+
+                case Kind.Banner:
+                    DrawBanner(e, t);
+                    break;
+
+                case Kind.DragonFall:
+                    DrawDragonFall(e, rng);
+                    break;
+
+                case Kind.Spark:
+                    DrawSpark(e, t, rng);
+                    break;
+
+                case Kind.Slash:
+                    DrawSlash(e, t);
+                    break;
+
+                case Kind.Hoof:
+                    DrawHoof(e, t, rng);
+                    break;
+
+                case Kind.Arrow:
+                    DrawArrow(e, rng);
+                    break;
+
+                case Kind.Dust:
+                    DrawSpecks(e, t, rng, count: 5);
+                    break;
+
+                case Kind.Puff:
+                    DrawSpecks(e, t, rng, count: 9);
+                    break;
+
+                case Kind.Corpse:
+                    DrawCorpse(e, t);
+                    break;
+
                 case Kind.Debris:
-                case Kind.Chunks: DrawDebris(e, t, rng); break;
-                case Kind.Flash: DrawFlash(e, t); break;
+                case Kind.Chunks:
+                    DrawDebris(e, t, rng);
+                    break;
+
+                case Kind.Flash:
+                    DrawFlash(e, t);
+                    break;
+
                 case Kind.FireRing:
                     DrawArc(e.Position, e.Size, 0, Mathf.Tau, _overview ? 20 : 48, _match.Lit(e.Color) with { A = 0.6f * (1f - t) }, 1.5f);
                     break;
-                case Kind.Flames: DrawFlames(e, t, rng); break;
-                case Kind.Crater: DrawCrater(e, rng); break;
-                case Kind.Heal: DrawHeal(e, t, rng); break;
-                case Kind.Impact: DrawImpact(e, t, rng); break;
-                case Kind.Collapse: DrawCollapse(e, t, rng); break;
-                case Kind.Rubble: DrawRubble(e, rng); break;
-                case Kind.Sparkle: DrawSparkle(e, t); break;
-                case Kind.Ping: DrawPing(e, t); break;
-                case Kind.Text: DrawText(e, t); break;
+
+                case Kind.Flames:
+                    DrawFlames(e, t, rng);
+                    break;
+
+                case Kind.Crater:
+                    DrawCrater(e, rng);
+                    break;
+
+                case Kind.Heal:
+                    DrawHeal(e, t, rng);
+                    break;
+
+                case Kind.Impact:
+                    DrawImpact(e, t, rng);
+                    break;
+
+                case Kind.Collapse:
+                    DrawCollapse(e, t, rng);
+                    break;
+
+                case Kind.Rubble:
+                    DrawRubble(e, rng);
+                    break;
+
+                case Kind.Sparkle:
+                    DrawSparkle(e, t);
+                    break;
+
+                case Kind.Ping:
+                    DrawPing(e, t);
+                    break;
+
+                case Kind.Text:
+                    DrawText(e, t);
+                    break;
             }
         }
     }
@@ -338,6 +450,7 @@ public partial class EffectsView : Node2D
     private void DrawSpark(Effect e, float t, EffectRandom rng)
     {
         float ray = e.Size * (1f - t) + 2f;
+
         for (int r = 0; r < 4; r++)
         {
             var dir = Vector2.Right.Rotated(Mathf.Pi / 4f * r + rng.NextSingle());
@@ -345,6 +458,7 @@ public partial class EffectsView : Node2D
             var ember = e.Position + dir * (6 + t * 10) + Vector2.Down * (7 * t * t);
             DrawRect(new Rect2(ember.Round(), Vector2.One * 2), _match.Lit(FireColor) with { A = 1 - t });
         }
+
         DrawRect(new Rect2(e.Position.Round() - Vector2.One, new Vector2(2, 2)), Colors.White with { A = 1f - t });
     }
 
@@ -352,6 +466,7 @@ public partial class EffectsView : Node2D
     private void DrawSpecks(Effect e, float t, EffectRandom rng, int count)
     {
         bool puff = e.Kind == Kind.Puff;
+
         for (int s = 0; s < count; s++)
         {
             var dir = Vector2.Right.Rotated(rng.NextSingle() * Mathf.Tau);
@@ -373,6 +488,7 @@ public partial class EffectsView : Node2D
     private void DrawHeal(Effect e, float t, EffectRandom rng)
     {
         var cross = _match.Lit(e.Color) with { A = 1f - t };
+
         for (int s = 0; s < 3; s++)
         {
             var p = (e.Position + new Vector2((rng.NextSingle() - 0.5f) * 20f, -20f * t - s * 6f)).Round();
@@ -387,6 +503,7 @@ public partial class EffectsView : Node2D
         DrawSetTransform(e.Position, 0f, new Vector2(1f, 0.5f));
         DrawArc(Vector2.Zero, e.Size * (0.3f + 0.7f * t), 0f, Mathf.Tau, _overview ? 16 : 32, DustColor with { A = 0.7f * (1f - t) }, 4f);
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+
         for (int s = 0; s < (_overview ? 4 : 14); s++)
         {
             var dir = Vector2.Right.Rotated(rng.NextSingle() * Mathf.Tau);
@@ -399,21 +516,25 @@ public partial class EffectsView : Node2D
     private void DrawCollapse(Effect e, float t, EffectRandom rng)
     {
         int plumes = _overview ? 5 : 12;
+
         for (int i = 0; i < plumes; i++)
         {
             float start = rng.NextSingle() * 0.28f;
             float age = Mathf.Max(0, (t - start) / (1 - start));
             var dir = Vector2.Right.Rotated(i * Mathf.Tau / plumes);
             dir.Y *= 0.56f;
+
             float radius = (e.Size * 0.24f + 6) * (0.5f + rng.NextSingle()) * Mathf.Sqrt(age);
             var p = e.Position + dir * e.Size * (0.35f + age * (2 - age))
                 + (_match.Wind + Vector2.Up * 24) * (age * 1.7f);
             float opacity = Mathf.Min(1, age * 10) * (1 - age);
             if (opacity <= 0)
                 continue;
+
             _match.Disc.Draw(this, p.Round(), radius, RubbleColor with { A = 0.65f * opacity });
             _match.Disc.Draw(this, (p - Vector2.One * radius * 0.3f).Round(), radius * 0.85f, DustColor with { A = 0.85f * opacity });
         }
+
         for (int i = 0; i < (_overview ? 5 : 16); i++)
         {
             var offset = new Vector2(rng.NextSingle() * 2 - 1, rng.NextSingle() - 0.5f) * e.Size;
@@ -423,6 +544,7 @@ public partial class EffectsView : Node2D
             var block = new Rect2(p.Round(), new Vector2(5 + i % 4, 4 + i % 3));
             DrawRect(block, RubbleColor with { A = 1 - t });
             DrawRect(new Rect2(block.Position, new Vector2(block.Size.X, 2)), StoneChip with { A = 1 - t });
+
             if (e.Color == EmberColor && !_overview)
             {
                 var ember = e.Position + offset + (_match.Wind + Vector2.Up * (15 + i * 2)) * e.Age;
@@ -436,6 +558,7 @@ public partial class EffectsView : Node2D
     private void DrawRubble(Effect e, EffectRandom rng)
     {
         float alpha = Mathf.Clamp((e.Duration - e.Age) / RubbleFadeSeconds, 0f, 1f);
+
         for (int s = 0; s < (int)(e.Size * 1.5f); s++)
         {
             var p = e.Position + new Vector2((rng.NextSingle() - 0.5f) * e.Size * 2f, (rng.NextSingle() - 0.5f) * e.Size * 1.6f);
@@ -450,6 +573,7 @@ public partial class EffectsView : Node2D
         for (int s = 0; s < 12; s++)
         {
             float angle = s / 12f * Mathf.Tau;
+
             // A little four-pointed twinkle.
             var p = (e.Position + Vector2.Right.Rotated(angle) * e.Size * (0.6f + 0.8f * t) + new Vector2(0, -e.Size * 0.6f)).Round();
             DrawRect(new Rect2(p - new Vector2(2, 1), new Vector2(4, 2)), e.Color with { A = 1f - t });
@@ -464,9 +588,11 @@ public partial class EffectsView : Node2D
         float rise = 1f - (1f - t) * (1f - t);
         float alpha = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
         var size = _font.GetStringSize(e.Text!, HorizontalAlignment.Left, -1, PopupFontSize);
+
         // Keep promotion and reward captions at their native pixel size when inspecting a fight up close.
         float scale = 1 / Mathf.Max(1f, _match.Camera.ZoomLevel);
         DrawSetTransform((e.Position + Vector2.Up * (36f * rise)).Round(), 0, Vector2.One * scale);
+
         var at = new Vector2(-size.X / 2f, 0).Round();
         DrawStringOutline(_font, at, e.Text!, HorizontalAlignment.Left, -1, PopupFontSize, 6, Colors.Black with { A = alpha });
         DrawString(_font, at, e.Text!, HorizontalAlignment.Left, -1, PopupFontSize, e.Color with { A = alpha });
@@ -494,20 +620,24 @@ public partial class EffectsView : Node2D
         const float gravity = 520f;
         float ground = e.Position.Y + (chunks ? 4f : 12f);
         float alpha = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
+
         for (int s = 0; s < count; s++)
         {
             float vx = (rng.NextSingle() - 0.5f) * (chunks ? 220f : 100f) * e.Size;
             float vy = -(chunks ? 100f : 50f) - rng.NextSingle() * (chunks ? 120f : 70f) * e.Size;
             float time = e.Age;
             var p = e.Position + new Vector2(vx * time, vy * time + 0.5f * gravity * time * time);
+
             if (p.Y > ground)
             {
                 // Landed: it stops where it hit the ground.
                 float landing = (-vy + Mathf.Sqrt(vy * vy + 2f * gravity * (ground - e.Position.Y))) / gravity;
                 p = new Vector2(e.Position.X + vx * landing, ground + 2 * (s % 3) - 2);
             }
+
             float size = chunks ? 4 + s % 3 : 2 + (s % 3 == 0 ? 1 : 0);
             var color = s % 3 == 0 ? e.Color.Lightened(0.25f) : e.Color;
+
             if (e.Color == WoodChip)
             {
                 var axis = Vector2.Right.Rotated(s + 11 * Mathf.Min(time, 0.55f));
@@ -549,6 +679,7 @@ public partial class EffectsView : Node2D
     private void DrawFlames(Effect e, float t, EffectRandom rng)
     {
         int tongues = _match.Camera.ZoomLevel <= 0.5f || _effects.Count > 140 ? 5 : 9;
+
         for (int s = 0; s < tongues; s++)
         {
             var dir = Vector2.Right.Rotated(rng.NextSingle() * Mathf.Tau);
@@ -559,7 +690,9 @@ public partial class EffectsView : Node2D
             float life = Mathf.Clamp((t - start) / (1f - start), 0f, 1f);
             if (life <= 0f || life >= 1f)
                 continue;
+
             tall *= Mathf.Sin(life * Mathf.Pi);
+
             for (int k = 0; k < FlameColors.Length; k++)
             {
                 float f = k / (float)FlameColors.Length;
@@ -590,8 +723,10 @@ public partial class EffectsView : Node2D
     {
         if (!_corpseKinds.TryGetValue(e.Seed, out var kind))
             return;
+
         var art = ArtLayout.UnitArtOf(kind);
         int w = art.CellWidth, h = art.CellHeight;
+
         // The death plays out (a stagger, buckling knees, the fall) and the last frame, lying, stays; a flyer drops out
         // of the sky meanwhile, gathering speed.
         float fall = Mathf.Min(1f, e.Age / FallSeconds);
@@ -601,6 +736,7 @@ public partial class EffectsView : Node2D
         float side = e.Seed % 2 == 0 ? 1f : -1f; // which way it faced
         float altitude = ArtLayout.FlightAltitude(kind) * (1f - fall * fall);
         DrawSetTransform(e.Position - new Vector2(0, altitude), 0f, new Vector2(side, 1f));
+
         var rect = new Rect2(-art.Feet.X, -art.Feet.Y, w, h);
         DrawTextureRectRegion(_match.UnitSheets.For(e.Color, art.Big), rect, region, Colors.White with { A = alpha });
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
@@ -616,6 +752,7 @@ public partial class EffectsView : Node2D
             if (other.Kind == Kind.Text && Mathf.Abs(other.Position.X - position.X) < 92f
                 && Mathf.Abs(other.Position.Y - position.Y) < 18f)
                 position.Y = other.Position.Y - 19f;
+
         _effects.Add(new Effect(Kind.Text, position, 0f, 1.3f, 0f, ++_seed, color, text));
         _added = true;
     }
@@ -626,15 +763,18 @@ public partial class EffectsView : Node2D
         if (_effects.Count >= 360 && (kind is Kind.Hoof or Kind.Arrow or Kind.Debris or Kind.Dust or Kind.Slash
             or Kind.Spark or Kind.Ricochet or Kind.Heal or Kind.Puff))
             return;
+
         if (kind is Kind.Flames or Kind.Flash)
         {
             // Keep the separate impact rings. Only merge the bright centres of coincident hits.
             float radius = Mathf.Max(22f, size * 0.8f);
+
             foreach (var other in _effects)
                 if (other.Kind == kind && other.Age < duration * 0.5f
                     && other.Position.DistanceSquaredTo(position) < radius * radius)
                     return;
         }
+
         _effects.Add(new Effect(kind, position, 0f, duration, size, ++_seed, color));
         _added = true;
     }
@@ -654,6 +794,7 @@ public partial class EffectsView : Node2D
             uint z = _state += 0x9E3779B9u;
             z = (z ^ (z >> 16)) * 0x85EBCA6Bu;
             z = (z ^ (z >> 13)) * 0xC2B2AE35u;
+
             return z ^ (z >> 16);
         }
 

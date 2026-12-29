@@ -14,6 +14,7 @@ namespace Warcrown.Audio;
 public partial class MatchSounds : Node
 {
     private const int WorldVoices = 12;
+
     /// <summary>World sounds further than this from the screen edge (pixels) are skipped.</summary>
     private const float AudibleMargin = 160f;
 
@@ -51,15 +52,18 @@ public partial class MatchSounds : Node
     public void Initialize(MatchController match)
     {
         _match = match;
+
         for (int i = 0; i < WorldVoices; i++)
         {
             var player = new AudioStreamPlayer2D { MaxDistance = 1400f, Attenuation = 1.5f, Bus = SoundBank.Bus };
             AddChild(player);
             _world.Add(player);
         }
+
         // Without a display (automated runs) nothing is heard: skip audio entirely.
         if (DisplayServer.GetName() != "headless")
             _bank = new SoundBank();
+
         for (int i = 0; i < UiVoices; i++)
         {
             var voice = new AudioStreamPlayer { Bus = SoundBank.Bus };
@@ -71,61 +75,79 @@ public partial class MatchSounds : Node
     public void OnSimEvent(SimEvent e)
     {
         int player = _match.LocalFactionId;
+
         switch (e)
         {
             case SplashLanded splash:
                 PlayAt(splash.Fire ? Sound.FireBurst : Sound.StoneImpact, splash.Position, 0f);
                 break;
+
             case AttackLanded { Splash: true }:
                 break; // the stone's own thud covers everyone it hit
+
             case StoneLanded stoneHit:
                 PlayAt(Sound.StoneImpact, stoneHit.Position, -3f);
                 break;
+
             case AttackLanded { Glanced: true } glanced:
                 PlayAt(Sound.Deflection, glanced.Position, -10f);
                 break;
+
             case AttackLanded hit:
                 bool building = _match.Sim.GetBuilding(hit.TargetId) != null;
                 bool ram = !hit.Ranged && _match.Sim.GetUnit(hit.AttackerId)?.Type.Id == "ram";
                 PlayAt(ram || building ? Sound.BuildingHit : hit.Ranged ? Sound.ArrowHit : Sound.SwordHit, hit.Position,
                     ram ? -2 : -6, pitch: ram ? 0.78f : 1f);
                 break;
+
             case ProjectileFired { Fire: true } breath:
                 PlayAt(Sound.DragonFire, breath.Position, -3f);
                 break;
+
             case ProjectileFired { Splash: true } stone:
                 PlayAt(Sound.CatapultShot, stone.Position, -4f);
                 break;
+
             case ProjectileFired shot:
                 PlayAt(Sound.ArrowShot, shot.Position, -12f);
                 break;
+
             case UnitHealed healed when healed.Amount > 0:
                 PlayAt(Sound.UnitReady, healed.Position, -18f); // a soft chime
                 break;
+
             case UnitDied died:
                 PlayAt(Sound.UnitDeath, died.Position, -6f);
                 break;
+
             case BuildingDestroyed destroyed:
                 PlayAt(Sound.BuildingDestroyed, destroyed.Position, 2f, margin: 600f);
                 break;
+
             case BuildingDemolished demolished:
                 PlayAt(Sound.BuildingDestroyed, demolished.Position, -2f, margin: 600f);
                 break;
+
             case BuildPlanned planned when planned.FactionId == player:
                 PlayUi(Sound.BuildingPlaced, -10f);
                 break;
+
             case BuildingPlaced placed when placed.FactionId == player:
                 PlayUi(Sound.BuildingPlaced, -6f);
                 break;
+
             case BuildingCompleted completed when completed.FactionId == player:
                 PlayUi(Sound.BuildingCompleted, -4f);
                 break;
+
             case FortCaptured taken when taken.FactionId == player:
                 PlayUi(Sound.BuildingCompleted, -2f);
                 break;
+
             case FortCaptured lost when lost.FromFactionId == player:
                 PlayAt(Sound.BuildingDestroyed, lost.Position, -2f, margin: 600f);
                 break;
+
             case OrderRejected order when order.FactionId == player:
             case AidRejected aid when aid.FactionId == player:
             case RecruitRejected rejected when rejected.FactionId == player:
@@ -133,37 +155,48 @@ public partial class MatchSounds : Node
             case UpgradeRejected upgrade when upgrade.FactionId == player:
                 PlayUi(Sound.Deny, -10f);
                 break;
+
             case GoldLooted loot when loot.FactionId == player:
                 PlayAt(Sound.Coin, loot.Position, -4f, margin: 600f);
                 break;
+
             case UnitPromoted promoted when promoted.FactionId == player:
                 PlayAt(Sound.Promotion, promoted.Position, -6f, margin: 600f);
                 break;
+
             case UnitRecruited recruited when recruited.FactionId == player:
                 PlayUi(Sound.UnitReady, -10f);
                 break;
+
             case PeaceOffered offer when offer.OtherFactionId == player:
                 PlayUi(Sound.BuildingCompleted, -4f); // a herald's call: someone wants peace
                 break;
+
             case PeaceMade made when made.FactionId == player || made.OtherFactionId == player:
                 PlayUi(Sound.UnitReady, -4f);
                 break;
+
             case WarDeclared war when war.OtherFactionId == player:
             case WarBegan began when began.FactionId == player || began.OtherFactionId == player:
                 PlayAlert();
                 break;
+
             case FactionEliminated eliminated when eliminated.FactionId == player:
                 PlayUi(Sound.Defeat, 0f);
                 break;
+
             case MatchEnded ended:
                 PlayUi(ended.WinningTeam == _match.LocalTeam ? Sound.Victory : Sound.Defeat, 0f);
                 break;
+
             case WaveIncoming:
                 PlayUi(Sound.Horn, -6f);
                 break;
+
             case WaveStarted:
                 PlayUi(Sound.Horn, 0f);
                 break;
+
             case WaveCleared:
                 PlayUi(Sound.BuildingCompleted, -2f);
                 break;
@@ -185,11 +218,13 @@ public partial class MatchSounds : Node
             voice.Stop();
             voice.Stream = null;
         }
+
         foreach (var voice in _ui)
         {
             voice.Stop();
             voice.Stream = null;
         }
+
         _bank?.Dispose();
         _bank = null;
     }
@@ -202,6 +237,7 @@ public partial class MatchSounds : Node
         var position = SimConvert.ToWorld(simPosition);
         if (_bank == null || !IsNearScreen(position, margin) || !Throttle(sound))
             return;
+
         var voice = _world[_nextVoice];
         _nextVoice = (_nextVoice + 1) % _world.Count;
         voice.Stream = _bank.Next(sound);
@@ -215,6 +251,7 @@ public partial class MatchSounds : Node
     {
         if (_bank == null || !Throttle(sound))
             return;
+
         var voice = _ui[_nextUi];
         _nextUi = (_nextUi + 1) % _ui.Count;
         voice.Stream = _bank.Next(sound);
@@ -227,7 +264,9 @@ public partial class MatchSounds : Node
         double now = Time.GetTicksMsec() / 1000.0;
         if (_lastPlayed.TryGetValue(sound, out double last) && now - last < MinInterval.GetValueOrDefault(sound, 0.0))
             return false;
+
         _lastPlayed[sound] = now;
+
         return true;
     }
 

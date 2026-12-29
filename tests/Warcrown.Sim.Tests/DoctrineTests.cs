@@ -21,6 +21,7 @@ public class DoctrineTests
     {
         foreach (var anchor in anchors)
             sim.Issue(new BuildCommand(0, "barracks", anchor));
+
         RunSeconds(sim, Rules.GetBuildingType("barracks").BuildTime + 0.5f);
     }
 
@@ -29,7 +30,9 @@ public class DoctrineTests
         sim.TakeEvents();
         sim.Issue(new ChooseDoctrineCommand(0, doctrine));
         sim.Step();
+
         var events = sim.TakeEvents();
+
         return events.OfType<DoctrineRejected>().SingleOrDefault()?.Reason ?? DoctrineError.None;
     }
 
@@ -83,6 +86,7 @@ public class DoctrineTests
         sim.Step();
         Assert.That(gold - sim.GetFaction(0)!.Treasury.Gold, Is.InRange(35, 40), "paid the raiders' price (less a tick of income)");
         RunSeconds(sim, raider.BuildTime + 0.2f);
+
         var recruit = sim.GetUnit(sim.TakeEvents().OfType<UnitRecruited>().Last().UnitId)!;
         Assert.That(recruit.Type, Is.SameAs(raider));
         Assert.That(before.Type, Is.SameAs(infantry), "trained before the choice");

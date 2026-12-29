@@ -67,6 +67,7 @@ public static class MapLoader
                 section = line[1..^1].Trim().ToLowerInvariant();
                 if (section is not ("tiles" or "objects"))
                     throw Error(lineNo, $"unknown section [{section}]");
+
                 continue;
             }
 
@@ -75,9 +76,11 @@ public static class MapLoader
                 case "tiles":
                     rows.Add(line);
                     break;
+
                 case "objects":
                     ParseObject(line, lineNo, units, starts, deposits, citadels, forts);
                     break;
+
                 default:
                     throw Error(lineNo, "content before the first section header");
             }
@@ -89,25 +92,31 @@ public static class MapLoader
         int width = rows[0].Length;
         int height = rows.Count;
         var tiles = new Terrain[width * height];
+
         for (int y = 0; y < height; y++)
         {
             if (rows[y].Length != width)
                 throw new FormatException($"Map row {y} has length {rows[y].Length}, expected {width}.");
+
             for (int x = 0; x < width; x++)
             {
                 if (!TerrainInfo.TryParse(rows[y][x], out var terrain))
                     throw new FormatException($"Map row {y}, column {x}: unknown tile '{rows[y][x]}'.");
+
                 tiles[y * width + x] = terrain;
             }
         }
 
         var grid = new TileGrid(width, height, tiles);
+
         foreach (var spawn in units)
         {
             if (!grid.IsWalkable(spawn.Cell))
                 throw new FormatException($"Unit spawn at {spawn.Cell} is not on a walkable tile.");
         }
+
         var depositCells = new HashSet<Cell>();
+
         foreach (var deposit in deposits)
         {
             for (int y = 0; y < GoldDeposit.Size; y++)
@@ -122,6 +131,7 @@ public static class MapLoader
                 }
             }
         }
+
         if (citadels.Count > 1)
             throw new FormatException("A map has at most one citadel.");
         return new MapDefinition(grid, units, starts, deposits, Citadel: citadels.Count == 1 ? citadels[0] : null, Forts: forts);
@@ -131,39 +141,52 @@ public static class MapLoader
         List<Cell> citadels, List<Cell> forts)
     {
         string[] parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
         switch (parts[0])
         {
             case "unit":
                 if (parts.Length is not (5 or 6))
                     throw Error(lineNo, "expected: unit <typeId> <faction> <x> <y> [count]");
+
                 int count = parts.Length == 6 ? ParseInt(parts[5], lineNo) : 1;
                 if (count < 1)
                     throw Error(lineNo, "unit count must be at least 1");
+
                 units.Add(new UnitSpawn(parts[1], ParseInt(parts[2], lineNo), ParseCell(parts, 3, lineNo), count));
                 break;
+
             case "start":
                 if (parts.Length != 3)
                     throw Error(lineNo, "expected: start <x> <y>");
+
                 starts.Add(ParseCell(parts, 1, lineNo));
                 break;
+
             case "gold":
                 if (parts.Length is not (3 or 4))
                     throw Error(lineNo, "expected: gold <x> <y> [yield]");
+
                 int yield = parts.Length == 4 ? ParseInt(parts[3], lineNo) : DefaultDepositYield;
                 if (yield <= 0)
                     throw Error(lineNo, "deposit yield must be positive");
+
                 deposits.Add(new DepositSpawn(ParseCell(parts, 1, lineNo), yield));
                 break;
+
             case "citadel":
                 if (parts.Length != 3)
                     throw Error(lineNo, "expected: citadel <x> <y>");
+
                 citadels.Add(ParseCell(parts, 1, lineNo));
                 break;
+
             case "fort":
                 if (parts.Length != 3)
                     throw Error(lineNo, "expected: fort <x> <y>");
+
                 forts.Add(ParseCell(parts, 1, lineNo));
                 break;
+
             default:
                 throw Error(lineNo, $"unknown object '{parts[0]}'");
         }

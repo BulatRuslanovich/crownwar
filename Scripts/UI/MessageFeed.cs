@@ -45,11 +45,14 @@ public partial class MessageFeed : VBoxContainer
             var (label, age) = _lines[i];
             if (!_recruits.TryGetValue(label, out var group) || group.Text != text)
                 continue;
+
             _recruits[label] = (text, group.Count + 1);
             label.Text = $"{text} ×{group.Count + 1}";
             _lines[i] = (label, Mathf.Min(age, FadeInSeconds));
+
             return;
         }
+
         Show(text);
         _recruits[_lines[0].Label] = (text, 1);
     }
@@ -61,6 +64,7 @@ public partial class MessageFeed : VBoxContainer
             _lines[0] = (_lines[0].Label, Mathf.Min(_lines[0].Age, FadeInSeconds)); // said again: it stays up
             return;
         }
+
         var label = (Label)_template.Duplicate();
         label.Visible = true;
         label.Text = text;
@@ -68,6 +72,7 @@ public partial class MessageFeed : VBoxContainer
         AddChild(label);
         MoveChild(label, 0);
         _lines.Insert(0, (label, 0f));
+
         while (_lines.Count > MaxLines)
             Drop(_lines.Count - 1);
     }
@@ -78,12 +83,15 @@ public partial class MessageFeed : VBoxContainer
         {
             var (label, age) = _lines[i];
             age += (float)delta;
+
             if (age >= _duration)
             {
                 Drop(i);
                 continue;
             }
+
             _lines[i] = (label, age);
+
             float alpha = Mathf.Min(1f, age / FadeInSeconds) * Mathf.Clamp((_duration - age) / FadeOutSeconds, 0f, 1f);
             label.Modulate = Colors.White with { A = alpha };
         }
