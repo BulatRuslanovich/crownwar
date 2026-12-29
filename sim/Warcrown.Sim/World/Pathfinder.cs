@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Warcrown.Sim.World;
 
@@ -22,13 +23,21 @@ public sealed class Pathfinder
     private readonly int[] _parent;
     private readonly int[] _seenStamp;
     private readonly int[] _closedStamp;
-    private readonly PriorityQueue<int, float> _open = new();
+    private readonly CellFrontier _open = new();
     private readonly List<Cell> _cells = new();
     private readonly List<Cell> _tail = new();
     /// <summary>Route fields of recent group orders, most recently used first (see <see cref="FindPathViaField"/>).</summary>
     private readonly List<RouteField> _fields = new();
     private const int KeptFields = 4;
     private readonly List<Vector2> _waypoints = new();
+
+    // Chasing a single target around a lake often repeats the same long A* search.
+    // Cache only cells. A unit's exact start, destination and radius still govern smoothing.
+    private const int CachedRoutes = 128;
+    private const int MinimumRouteLength = 16;
+    private readonly record struct Route(int Version, int Start, int Goal);
+    private readonly Dictionary<Route, List<Cell>> _routes = new();
+    private readonly Queue<Route> _oldestFirst = new();
 
     private int _stamp;
 
@@ -81,25 +90,28 @@ public sealed class Pathfinder
     /// <summary>The field towards <paramref name="goal"/>: a kept one if it is still valid, else the least recently used, started anew.</summary>
     private RouteField FieldTowards(Cell goal)
     {
-        int found = _fields.FindIndex(f => f.Goal == goal && f.MapVersion == _map.Version);
-        RouteField field;
-        if (found >= 0)
+        // The next soldier in a group almost always needs the first field.
+        for (int i = 0; i < _fields.Count; i++)
         {
-            field = _fields[found];
-            _fields.RemoveAt(found);
+            var candidate = _fields[i];
+            if (candidate.Goal != goal || candidate.MapVersion != _map.Version)
+                continue;
+
+            if (i > 0)
+            {
+                _fields.RemoveAt(i);
+                _fields.Insert(0, candidate);
+            }
+
+            return candidate;
         }
-        else if (_fields.Count < KeptFields)
-        {
-            field = new RouteField(_map);
-            field.Reset(goal);
-        }
-        else
-        {
-            field = _fields[^1];
-            _fields.RemoveAt(_fields.Count - 1);
-            field.Reset(goal);
-        }
-        _fields.Insert(0, field); // most recently used first
+
+        var field = _fields.Count < KeptFields ? new RouteField(_map) : _fields[^1];
+        if (_fields.Count == KeptFields)
+            _fields.RemoveAt(KeptFields - 1);
+
+        field.Reset(goal);
+        _fields.Insert(0, field);
         return field;
     }
 
@@ -111,6 +123,7 @@ public sealed class Pathfinder
     }
 
     /// <summary>Fills <paramref name="path"/> with the cells from start to goal inclusive; false when unreachable.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private bool SearchCells(Cell start, Cell goal, List<Cell> path)
     {
         path.Clear();
@@ -122,23 +135,34 @@ public sealed class Pathfinder
             return true;
         }
 
-        NextStamp();
-        _open.Clear();
         int startIndex = _map.Index(start.X, start.Y);
         int goalIndex = _map.Index(goal.X, goal.Y);
+        var route = new Route(_map.Version, startIndex, goalIndex);
+
+        if (_routes.TryGetValue(route, out var cached))
+        {
+            path.AddRange(cached);
+            return true;
+        }
+
+        NextStamp();
+        _open.Clear();
         _g[startIndex] = 0f;
         _parent[startIndex] = -1;
         _seenStamp[startIndex] = _stamp;
         _open.Enqueue(startIndex, Heuristic(start.X, start.Y, goal.X, goal.Y));
         int width = _map.Width, height = _map.Height;
 
-        while (_open.TryDequeue(out int current, out _))
+        while (_open.TryDequeue(out int current))
         {
             if (_closedStamp[current] == _stamp)
                 continue; // stale duplicate entry
             if (current == goalIndex)
             {
                 Reconstruct(goalIndex, path);
+                if (path.Count >= MinimumRouteLength)
+                    Remember(route, path);
+
                 return true;
             }
             _closedStamp[current] = _stamp;
@@ -171,6 +195,26 @@ public sealed class Pathfinder
             }
         }
         return false; // unreachable despite matching components would be a bug, but fail safely
+    }
+
+    private void Remember(Route route, List<Cell> path)
+    {
+        List<Cell> copy;
+        if (_oldestFirst.Count == CachedRoutes)
+        {
+            var oldest = _oldestFirst.Dequeue();
+            copy = _routes[oldest];
+            _routes.Remove(oldest);
+            copy.Clear();
+        }
+        else
+        {
+            copy = new List<Cell>(path.Count);
+        }
+
+        copy.AddRange(path);
+        _routes.Add(route, copy);
+        _oldestFirst.Enqueue(route);
     }
 
     /// <summary>

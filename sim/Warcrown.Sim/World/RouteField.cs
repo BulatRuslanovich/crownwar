@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Warcrown.Sim.World;
 
 /// <summary>
@@ -13,7 +15,7 @@ internal sealed class RouteField
     private readonly int[] _next;
     private readonly int[] _seenStamp;
     private readonly int[] _settledStamp;
-    private readonly PriorityQueue<int, float> _open = new();
+    private readonly CellFrontier _open = new();
     private int _stamp;
 
     public RouteField(TileGrid map)
@@ -54,10 +56,11 @@ internal sealed class RouteField
     public int Next(int index) => _next[index];
 
     /// <summary>Whether the way from this cell (flat index) is known, searching on as far as needed; false if unreachable.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public bool Reaches(int index)
     {
         int width = _map.Width, height = _map.Height;
-        while (_settledStamp[index] != _stamp && _open.TryDequeue(out int current, out _))
+        while (_settledStamp[index] != _stamp && _open.TryDequeue(out int current))
         {
             if (_settledStamp[current] == _stamp)
                 continue;

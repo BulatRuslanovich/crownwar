@@ -6,6 +6,43 @@ namespace Warcrown.Sim.Tests;
 public class PathfinderTests
 {
     [Test]
+    public void RepeatedLongRoutesAreIndependentAndRespectBuildingChanges()
+    {
+        var grid = TestMaps.Parse(["........................", "........................"]).Grid;
+        var finder = new Pathfinder(grid);
+        var start = new Cell(0, 0);
+        var goal = new Cell(23, 0);
+        var site = new Cell(10, 0);
+
+        var original = finder.FindCellPath(start, goal)!;
+        var expected = original.ToArray();
+        original.Clear();
+        Assert.That(finder.FindCellPath(start, goal), Is.EqualTo(expected));
+
+        grid.SetOccupied(site, 1, true);
+        Assert.That(finder.FindCellPath(start, goal), Does.Not.Contain(site));
+        grid.SetOccupied(site, 1, false);
+        Assert.That(finder.FindCellPath(start, goal), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void SharedCellRoutesStillUseEachSoldiersExactDestinationAndRadius()
+    {
+        var grid = TestMaps.Parse(["........................", ".......~~~~.............", "........................"]).Grid;
+        var finder = new Pathfinder(grid);
+        var start = new Vector2(0.5f, 1.5f);
+        var goal = new Vector2(23.5f, 1.5f);
+        finder.FindPath(start, goal, 0.1f);
+
+        var next = new Vector2(23.25f, 1.25f);
+        var expected = new Pathfinder(grid).FindPath(start, next, 0.35f);
+        var actual = finder.FindPath(start, next, 0.35f);
+
+        Assert.That(actual, Is.EqualTo(expected));
+        Assert.That(actual![^1], Is.EqualTo(next));
+    }
+
+    [Test]
     public void StraightLineOnOpenGround()
     {
         var grid = TestMaps.Parse(new[] { "......" }).Grid;
