@@ -3,8 +3,7 @@ using System.Numerics;
 namespace Warcrown.Sim.Core;
 
 /// <summary>
-/// The Defense mode as it stands: who holds the citadel, who the horde is, and where the waves are. Read by the
-/// interface (wave counter, warnings, the end screen); only the simulation changes it.
+/// Citadel ownership, wave timing and the team's score. Only the simulation advances the waves.
 /// </summary>
 public sealed class DefenseState
 {
@@ -24,13 +23,12 @@ public sealed class DefenseState
     public int HordeFactionId { get; }
     public int CitadelId { get; }
 
-    /// <summary>The number of the latest wave that has come (0 before the first).</summary>
+    /// <summary>One-based wave number. Zero until the horde first appears.</summary>
     public int WavesLaunched { get; internal set; }
 
-    /// <summary>Waves wiped out to the last man: the team's score.</summary>
+    /// <summary>The team scores a point when the last unit in a wave falls.</summary>
     public int WavesCleared { get; internal set; }
 
-    /// <summary>The tick the next wave comes.</summary>
     public int NextWaveTick { get; internal set; }
 
     /// <summary>Where the next wave will come from, once it has been announced; empty before that.</summary>

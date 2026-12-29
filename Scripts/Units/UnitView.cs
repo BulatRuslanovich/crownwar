@@ -8,94 +8,94 @@ using Warcrown.World;
 namespace Warcrown.Units;
 
 /// <summary>
-/// A unit drawn from Assets/Sprites/units.png: a body sprite plus a faction-colour mask sprite tinted
-/// with the owner's colour, animated and turned towards where it goes. Standing, it breathes; marching, it steps
-/// through a four-frame stride; fighting, it winds up as its next blow comes due (timed by the simulation's attack
-/// cooldown), strikes, and an archer's bow recoils after the shot. A hit unit briefly brightens and is knocked back a
-/// pixel. The selection ring is drawn below, the health bar above with a veteran's stars over it (the ground shadow is drawn by
-/// <see cref="World.ShadowsView"/>). The node origin is the unit's feet — for a flyer, the spot on the ground under it: its
-/// picture and bars hang <see cref="ArtLayout.FlightAltitude"/> above, bobbing on its wing beats, which never stop.
-/// All animation is cosmetic: hits are decided by the simulation.
+/// Animates a unit between simulation ticks. The node stays at ground level, even in flight.
+/// Its pose is shared by the sprite, the overview renderer and the ground shadow.
 /// </summary>
 public partial class UnitView : Node2D
 {
-    /// <summary>How long a blow plays out: the strike, the follow-through and settling back.</summary>
     private const float LungeDuration = 0.32f;
     private const float LungeDistance = 6f;
     private const float FlashDuration = 0.1f;
     private const float KnockDuration = 0.14f;
     private const float KnockDistance = 3f;
+    private const float MarkSeconds = 0.5f;
+    private const float PromoteSeconds = 0.8f;
 
-    /// <summary>Frames of the stride a second on the march.</summary>
     private const float StepsPerSecond = 16f;
-
-    /// <summary>Frames of the slow wing beat a second of a hovering flyer, and how far it rises and sinks with them.</summary>
     private const float HoverBeatsPerSecond = 7f;
     private const float HoverBob = 3f;
-
-    /// <summary>How long before its blow a fighter winds up (a melee swing, a ram drawing back its log).</summary>
-    private const float WindupSeconds = 0.35f;
-
-    /// <summary>How long before the shot an archer draws the bow, and how long the bow quivers after it.</summary>
-    private const float DrawSeconds = 0.55f;
-    private const float ReleaseSeconds = 0.22f;
-
-    /// <summary>After the bow quivers, the archer settles back for this long.</summary>
-    private const float RecoverSeconds = 0.18f;
-
-    /// <summary>A breath every few seconds while standing.</summary>
     private const float BreathPeriod = 2.6f;
 
-    private static readonly Color SelectionColor = UiPalette.Friendly;
+    // Melee wind-up and the archer's draw, release and recovery are timed to the attack cooldown.
+    private const float WindupSeconds = 0.35f;
+    private const float DrawSeconds = 0.55f;
+    private const float ReleaseSeconds = 0.22f;
+    private const float RecoverSeconds = 0.18f;
+
     private static readonly Color BarBack = new(0f, 0f, 0f, 0.7f);
+    private static readonly Color MarkTint = new(1.8f, 0.5f, 0.45f);
+    private static readonly Color HitFlash = new(1.9f, 1.7f, 1.55f);
+    private static readonly Color PromoteTint = new(2f, 1.7f, 0.6f);
+    private static readonly Color StarColor = UiPalette.Gold;
+    private static readonly Color StarOutline = new(0.15f, 0.1f, 0f, 0.9f);
+    private static readonly Color Brass = new("8d5327");
+    private static readonly Color GoldTrim = new("ffe189");
 
     private Unit _unit = null!;
-
-    /// <summary>The soldier in his faction's colour (see <see cref="UnitSheets"/>).</summary>
     private Sprite2D _sprite = null!;
     private Node2D _overlay = null!;
     private ArtLayout.UnitArt _art;
     private float _altitude;
     private float _height;
+
     private bool _selected;
-    private int _drawnHealth;
+    private bool _compact;
+    private bool _batched;
     private bool _facingLeft;
     private Vector2 _lungeDirection;
+    private Vector2 _knockDirection;
     private float _lungeTime;
     private float _flashTime;
-
-    /// <summary>Picked as the target of an attack order: a red pulse, for this long.</summary>
-    private const float MarkSeconds = 0.5f;
-    private static readonly Color MarkTint = new(1.8f, 0.5f, 0.45f);
-    private static readonly Color HitFlash = new(1.9f, 1.7f, 1.55f);
-    private float _markTime;
-
-    /// <summary>Just promoted: a golden glow fading for this long.</summary>
-    private const float PromoteSeconds = 0.8f;
-    private static readonly Color PromoteTint = new(2f, 1.7f, 0.6f);
-    private static readonly Color StarColor = UiPalette.Gold;
-    private static readonly Color StarOutline = new(0.15f, 0.1f, 0f, 0.9f);
-    private float _promoteTime;
-    private int _drawnRank;
-    private Vector2 _knockDirection;
     private float _knockTime;
+    private float _markTime;
+    private float _promoteTime;
     private float _walkTime;
     private float _idleTime;
 
-    /// <summary>The frame shown (column in the sheet), for the shadow.</summary>
+    // Cache the last values sent to Godot so an unchanged pose costs no native calls.
+    private int _drawnHealth;
+    private int _drawnRank;
+    private Color _light = Colors.White;
+    private int _lastFrame = -1;
+    private bool _lastFlip;
+    private Vector2 _lastOffset;
+
+    public Unit Unit => _unit;
+    public ArtLayout.UnitArt Art => _art;
+    public bool OnScreen { get; private set; }
+    public Vector2 Feet { get; private set; }
+    public Color Tint { get; private set; } = Colors.White;
     public int Frame { get; private set; }
     public bool FacingLeft => _facingLeft;
 
-    /// <summary>Where the sprites are drawn relative to the feet (lunges and knock-backs move them).</summary>
+    /// <summary>Attack and knockback displacement, measured from the unit's feet.</summary>
     public Vector2 SpriteOffset { get; private set; }
 
-    /// <summary>Which sheet, row and cell the unit is drawn from.</summary>
-    public ArtLayout.UnitArt Art => _art;
-
-    /// <summary>How high its picture floats above the node now (a flyer's altitude with its bob; 0 on foot).</summary>
+    /// <summary>Height above the ground including wing beats. Zero for ground troops.</summary>
     public float Lift { get; private set; }
 
-    public Unit Unit => _unit;
+    public bool Selected
+    {
+        set
+        {
+            if (_selected == value)
+                return;
+
+            _selected = value;
+            QueueRedraw();
+            _overlay.QueueRedraw();
+        }
+    }
 
     public void Initialize(Unit unit, UnitSheets sheets, bool showOverlay)
     {
@@ -104,7 +104,7 @@ public partial class UnitView : Node2D
         _altitude = ArtLayout.FlightAltitude(unit.Type.Id);
         _drawnHealth = unit.Health;
 
-        // Every soldier breathes in his own time.
+        // Stagger idle animations across the formation.
         _idleTime = unit.Id * 0.73f % BreathPeriod;
         _sprite = MakeSprite(sheets.For(FactionColors.Get(unit.FactionId), _art.Big));
         _height = sheets.HeightOf(_art);
@@ -119,6 +119,7 @@ public partial class UnitView : Node2D
     {
         _lungeDirection = worldDirection.Normalized();
         _lungeTime = LungeDuration;
+
         if (Mathf.Abs(worldDirection.X) > 0.01f)
             _facingLeft = worldDirection.X < 0;
     }
@@ -138,14 +139,21 @@ public partial class UnitView : Node2D
     {
         _promoteTime = PromoteSeconds;
         _sprite.Scale = new Vector2(0.8f, 1.35f);
-        CreateTween().TweenProperty(_sprite, "scale", Vector2.One, 0.4).SetTrans(Tween.TransitionType.Elastic).SetEase(Tween.EaseType.Out);
+        Bounce(0.4, Tween.TransitionType.Elastic);
     }
 
     /// <summary>A recruit steps out: squashed flat, then springing up past its height and settling.</summary>
     public void Pop()
     {
         _sprite.Scale = new Vector2(1.45f, 0.5f);
-        CreateTween().TweenProperty(_sprite, "scale", Vector2.One, 0.32).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        Bounce(0.32, Tween.TransitionType.Back);
+    }
+
+    private void Bounce(double seconds, Tween.TransitionType transition)
+    {
+        CreateTween().TweenProperty(_sprite, "scale", Vector2.One, seconds)
+            .SetTrans(transition)
+            .SetEase(Tween.EaseType.Out);
     }
 
     /// <summary>Briefly brightens and staggers away from the blow (visual only).</summary>
@@ -156,40 +164,15 @@ public partial class UnitView : Node2D
         _knockDirection = fromDirection.LengthSquared() > 0.001f ? fromDirection.Normalized() : Vector2.Zero;
     }
 
-    public bool Selected
-    {
-        set
-        {
-            if (_selected == value)
-                return;
-
-            _selected = value;
-            QueueRedraw();
-            _overlay.QueueRedraw();
-        }
-    }
-
-    public Vector2 Feet { get; private set; }
-    public Color Tint { get; private set; } = Colors.White;
-    private Color _light = Colors.White;
-    private bool _onScreen;
-    private int _lastFrame = -1;
-    private bool _lastFlip;
-    private Vector2 _lastOffset;
-
     public void Cull()
     {
-        if (!_onScreen)
+        if (!OnScreen)
             return;
 
-        _onScreen = false;
+        OnScreen = false;
         Visible = false;
         _lungeTime = _flashTime = _knockTime = _markTime = _promoteTime = 0;
     }
-
-    public bool OnScreen => _onScreen;
-
-    private bool _batched;
 
     public void Animate(Vector2 feet, float dt, bool batched)
     {
@@ -199,14 +182,35 @@ public partial class UnitView : Node2D
             _sprite.Visible = !batched;
         }
 
-        if (!_onScreen)
+        if (!OnScreen)
         {
-            _onScreen = true;
+            OnScreen = true;
             Visible = true;
         }
 
         if (Feet != feet)
             Position = Feet = feet;
+
+        AdvanceEffects(dt);
+        UpdateFacing();
+        UpdatePose(dt);
+
+        bool spriteChanged = !batched && ApplySprite();
+        bool badgeMoved = spriteChanged && ShowBadge;
+
+        if (badgeMoved || _unit.Health != _drawnHealth || _unit.Rank != _drawnRank)
+        {
+            _drawnHealth = _unit.Health;
+            _drawnRank = _unit.Rank;
+            _overlay.QueueRedraw();
+        }
+    }
+
+    private void AdvanceEffects(float dt)
+    {
+        if (_lungeTime == 0 && _knockTime == 0 && _flashTime == 0
+            && _markTime == 0 && _promoteTime == 0 && Tint == Colors.White)
+            return;
 
         _lungeTime = Mathf.Max(0f, _lungeTime - dt);
         _flashTime = Mathf.Max(0f, _flashTime - dt);
@@ -214,14 +218,19 @@ public partial class UnitView : Node2D
         _markTime = Mathf.Max(0f, _markTime - dt);
         _promoteTime = Mathf.Max(0f, _promoteTime - dt);
 
-        var tint = Colors.White.Lerp(PromoteTint, _promoteTime / PromoteSeconds);
+        var tint = _promoteTime > 0f ? Colors.White.Lerp(PromoteTint, _promoteTime / PromoteSeconds) : Colors.White;
+
         if (_flashTime > 0)
             tint = tint.Lerp(HitFlash, _flashTime / FlashDuration * (_compact ? 0.65f : 1f));
         if (_markTime > 0f)
             tint *= Colors.White.Lerp(MarkTint, _markTime / MarkSeconds * (0.6f + 0.4f * Mathf.Sin(_markTime * 30f)));
+
         if (Tint != tint)
             Modulate = Tint = tint;
+    }
 
+    private void UpdateFacing()
+    {
         // Face the way we walk, or the enemy we fight.
         float dx = _unit.Position.X - _unit.PreviousPosition.X;
 
@@ -229,7 +238,10 @@ public partial class UnitView : Node2D
             _facingLeft = dx < 0;
         else if (_unit.Target is { } target && Mathf.Abs(target.Position.X - _unit.Position.X) > 0.05f)
             _facingLeft = target.Position.X < _unit.Position.X;
+    }
 
+    private void UpdatePose(float dt)
+    {
         var offset = Vector2.Zero;
         Frame = PickFrame(dt, ref offset);
 
@@ -247,61 +259,49 @@ public partial class UnitView : Node2D
         SpriteOffset = offset.Round();
 
         if (_altitude > 0f)
-        {
-            // Rises on the down-stroke, sinks on the up-stroke.
-            float phase = Frame < ArtLayout.FrameWalk ? (Frame - ArtLayout.FrameIdle) / (float)ArtLayout.IdleFrames
-                : Frame < ArtLayout.FrameAttack ? (Frame - ArtLayout.FrameWalk) / (float)ArtLayout.WalkFrames
-                : 0.25f;
-            float previousLift = Lift;
-            Lift = Mathf.Round(_altitude + HoverBob * (0.5f + 0.5f * Mathf.Sin(phase * Mathf.Tau)));
+            UpdateLift();
+    }
 
-            if (Lift != previousLift)
-                _overlay.Position = new Vector2(0, -Lift);
-        }
+    private void UpdateLift()
+    {
+        // Rises on the down-stroke, sinks on the up-stroke.
+        float phase = Frame < ArtLayout.FrameWalk ? (Frame - ArtLayout.FrameIdle) / (float)ArtLayout.IdleFrames
+            : Frame < ArtLayout.FrameAttack ? (Frame - ArtLayout.FrameWalk) / (float)ArtLayout.WalkFrames
+            : 0.25f;
+        float previousLift = Lift;
+        Lift = Mathf.Round(_altitude + HoverBob * (0.5f + 0.5f * Mathf.Sin(phase * Mathf.Tau)));
 
-        if (!batched && Frame != _lastFrame)
+        if (Lift != previousLift)
+            _overlay.Position = new Vector2(0, -Lift);
+    }
+
+    private bool ApplySprite()
+    {
+        var position = SpriteOffset - new Vector2(0, Lift);
+        if (Frame == _lastFrame && _lastFlip == _facingLeft && _lastOffset == position)
+            return false;
+
+        if (Frame != _lastFrame)
         {
             _lastFrame = Frame;
             _sprite.Frame = _art.Row * ArtLayout.UnitFrames + Frame;
         }
 
-        if (!batched && _lastFlip != _facingLeft)
+        if (_lastFlip != _facingLeft)
             _sprite.FlipH = _lastFlip = _facingLeft;
+        if (_lastOffset != position)
+            _sprite.Position = _lastOffset = position;
 
-        var spritePosition = SpriteOffset - new Vector2(0, Lift);
-        if (!batched && _lastOffset != spritePosition)
-            _sprite.Position = _lastOffset = spritePosition;
-
-        if (_unit.Rank > 0 && !_compact && !_batched
-            && (_badgeOffset != SpriteOffset || _badgeLeft != _facingLeft || _badgeFrame != Frame))
-        {
-            _badgeOffset = SpriteOffset;
-            _badgeLeft = _facingLeft;
-            _badgeFrame = Frame;
-            _overlay.QueueRedraw();
-        }
-
-        if (_unit.Health != _drawnHealth || _unit.Rank != _drawnRank)
-        {
-            _drawnHealth = _unit.Health;
-            _drawnRank = _unit.Rank;
-            _overlay.QueueRedraw();
-        }
+        return true;
     }
 
-    /// <summary>
-    /// The frame to show: after a blow, the strike, the follow-through and settling back; fighting, the wind-up as the
-    /// next blow comes due (an archer drawing the bow); struck, a flinch; on the march, the stride (a flyer's wing
-    /// beats, which go on while it hovers); standing, breathing.
-    /// </summary>
+    /// <summary>Attack and recoil take priority over the walking or idle cycle.</summary>
     private int PickFrame(float dt, ref Vector2 offset)
     {
         if (_lungeTime > 0f)
             return Attack(LungeDuration - _lungeTime);
 
-        bool fighting = _unit.State == UnitState.Attacking;
-
-        if (fighting)
+        if (_unit.State == UnitState.Attacking)
         {
             float due = _unit.AttackCooldownTicks / (float)Simulation.TicksPerSecond;
             float since = Mathf.Max(0, _unit.LastSwingTicks - _unit.AttackCooldownTicks) / (float)Simulation.TicksPerSecond;
@@ -356,11 +356,9 @@ public partial class UnitView : Node2D
         float ring = _unit.Type.Radius * SimConvert.TileSize + 4f;
         DrawSetTransform(new Vector2(0, 1f), 0f, new Vector2(1f, 0.5f));
         DrawArc(Vector2.Zero, ring, 0f, Mathf.Tau, 32, UiPalette.Outline, 4f);
-        DrawArc(Vector2.Zero, ring, 0f, Mathf.Tau, 32, SelectionColor, 2f);
+        DrawArc(Vector2.Zero, ring, 0f, Mathf.Tau, 32, UiPalette.Friendly, 2f);
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
     }
-
-    private bool _compact;
 
     public void UpdateAppearance(bool compact, Color light)
     {
@@ -374,26 +372,24 @@ public partial class UnitView : Node2D
         }
     }
 
-    private Vector2 _badgeOffset;
-    private bool _badgeLeft;
-    private int _badgeFrame;
+    private bool ShowBadge => !_compact && !_batched && _unit.Rank > 0 && !_art.Big && !_unit.Type.IsFlying;
 
     private void DrawOverlay()
     {
-        if (!_compact && !_batched && _unit.Rank > 0 && !_art.Big && !_unit.Type.IsFlying)
+        if (ShowBadge)
         {
             // A brass shoulder guard, then gold trim. Mounted and siege crews wear it higher.
-            float side = _badgeLeft ? 1f : -1f;
+            float side = _facingLeft ? 1f : -1f;
             float yBadge = _unit.Type.Id == "cavalry" ? -23f : _unit.Type.IsSiege ? -15f : -14f;
-            if (_badgeFrame >= ArtLayout.FrameWalk && _badgeFrame < ArtLayout.FrameAttack && _badgeFrame % 2 == 0)
+            if (Frame >= ArtLayout.FrameWalk && Frame < ArtLayout.FrameAttack && Frame % 2 == 0)
                 yBadge -= 1f;
 
-            Vector2 point = _badgeOffset + new Vector2(side * 3, yBadge);
-            _overlay.DrawRect(new Rect2(point - new Vector2(2, 1), new Vector2(5, 3)), new Color("8d5327"));
+            Vector2 point = SpriteOffset + new Vector2(side * 3, yBadge);
+            _overlay.DrawRect(new Rect2(point - new Vector2(2, 1), new Vector2(5, 3)), Brass);
             _overlay.DrawRect(new Rect2(point - new Vector2(2, 1), new Vector2(4, 2)), StarColor);
 
             if (_unit.Rank > 1)
-                _overlay.DrawLine(point + new Vector2(-1, 2), point + new Vector2(-side * 5, 6), new Color("ffe189"), 1.4f);
+                _overlay.DrawLine(point + new Vector2(-1, 2), point + new Vector2(-side * 5, 6), GoldTrim, 1.4f);
         }
 
         float y = -_height - 4;

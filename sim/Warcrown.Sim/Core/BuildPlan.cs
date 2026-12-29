@@ -5,9 +5,8 @@ using Warcrown.Sim.World;
 namespace Warcrown.Sim.Core;
 
 /// <summary>
-/// A building ordered where none of the faction's troops stand: it is paid for at once, and the nearest free soldier
-/// walks over; once someone is in building range the site is laid out like any other. If the builder falls, is sent
-/// elsewhere or gets stuck, or the place is taken meanwhile, the order is dropped and the gold handed back.
+/// A prepaid order outside building range. Construction starts when a soldier arrives.
+/// Cancelling the order before work begins refunds the full cost.
 /// </summary>
 public sealed class BuildPlan
 {
@@ -26,13 +25,9 @@ public sealed class BuildPlan
     public int FactionId { get; }
     public BuildingType Type { get; }
     public Cell Anchor { get; }
-
-    /// <summary>The soldier walking over to build.</summary>
     public int BuilderId { get; }
-
-    /// <summary>Gold already spent, returned if the order is dropped.</summary>
     public int Paid { get; }
 
-    /// <summary>Where the builder was sent; a builder given another destination has been called off.</summary>
+    /// <summary>A new destination for the builder cancels the order.</summary>
     internal Vector2? Goal { get; }
 }
