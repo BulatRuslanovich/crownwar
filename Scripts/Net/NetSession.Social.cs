@@ -133,7 +133,7 @@ public partial class NetSession
 
     private void UpdateLinks(double delta)
     {
-        if (_peer == null || (_linkTime -= delta) > 0)
+        if (!Connected || (_linkTime -= delta) > 0)
             return;
 
         _linkTime = 0.75;

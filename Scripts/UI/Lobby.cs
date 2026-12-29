@@ -75,13 +75,18 @@ public partial class Lobby : Control
     private void ConfigureHeader(VBoxContainer rows)
     {
         var info = rows.GetNode<Label>("Info");
-        info.Text = _session.IsHost ? string.Format(Tr("NET_HOST_ADDRESS"), string.Join(", ", LocalAddresses())) : "";
+        info.Visible = _session.IsHost && _session.Room == null;
+        if (_session.Room is { } room)
+            RoomInvitation.AddTo(rows, info.GetIndex(), room);
+        else if (_session.IsHost)
+        {
+            info.Text = string.Format(Tr("NET_HOST_ADDRESS"), string.Join(", ", LocalAddresses()));
+            if (!_session.CanAnswerSearch)
+                info.Text += " " + Tr("NET_NO_PROBES");
 
-        if (_session.IsHost && !_session.CanAnswerSearch)
-            info.Text += " " + Tr("NET_NO_PROBES");
+            info.AddThemeFontSizeOverride("font_size", 14);
+        }
 
-        info.Visible = _session.IsHost;
-        info.AddThemeFontSizeOverride("font_size", 14);
         _hint = rows.GetNode<Label>("Hint");
 
         var buttons = rows.GetNode<HBoxContainer>("Buttons");

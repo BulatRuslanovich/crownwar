@@ -4,12 +4,12 @@ using System.Linq;
 using Godot;
 using Warcrown.Core;
 using Warcrown.Net;
+using Warcrown.Online;
 
 namespace Warcrown.UI;
 
 /// <summary>
-/// Network game screen: pick a name, host a game, or join one found on the local network
-/// (or typed in by IP address). Switching to the lobby is up to <see cref="Main"/>, which listens to the session.
+/// Create an Internet room or join a local game. <see cref="Main"/> opens the lobby when the session is ready.
 /// </summary>
 public partial class NetMenu : Control
 {
@@ -79,7 +79,7 @@ public partial class NetMenu : Control
             if (!_join.Disabled)
                 _status.Text = "";
         };
-        _host.Pressed += Host;
+        _host.Pressed += () => Host(null);
 
         if (MatchSaveStore.TryLoad() is { } save)
         {
@@ -87,7 +87,8 @@ public partial class NetMenu : Control
             int minutes = save.Frames.Count / Sim.Core.Simulation.TicksPerSecond / 60;
             var resume = new Button { Text = string.Format(Tr("NET_RESUME_SAVED"), save.Start.Seed, minutes) };
             _resume = resume;
-            resume.Pressed += () => Resume(save);
+            _onlineSave = NetSession.IsOnlineSave(save);
+            resume.Pressed += () => Host(save);
 
             var rows = GetNode<Control>("Center/Panel/Rows");
             rows.AddChild(resume);
@@ -100,22 +101,18 @@ public partial class NetMenu : Control
 
         _discovery = new LanDiscovery();
         AddChild(_discovery);
-        _discovery.Listen(_known);
-
-        if (!_discovery.IsListening)
-            _empty.Text = "NET_DISCOVERY_UNAVAILABLE";
-
-        var header = new Control { CustomMinimumSize = new Vector2(0, 20), Modulate = new Color("e4bf79") };
+        _columns = new Control { CustomMinimumSize = new Vector2(0, 20), Modulate = new Color("e4bf79") };
         var rowsPanel = GetNode<Control>("Center/Panel/Rows");
-        rowsPanel.AddChild(header);
-        rowsPanel.MoveChild(header, _games.GetParent().GetIndex());
+        rowsPanel.AddChild(_columns);
+        rowsPanel.MoveChild(_columns, _games.GetParent().GetIndex());
 
-        var headings = CreateColumns(header);
+        var headings = CreateColumns(_columns);
         string[] titles = { "NET_HOST_COLUMN", "NET_MODE_COLUMN", "NET_SEATS", "NET_LATENCY", "NET_IP", "NET_STATE" };
 
         for (int i = 0; i < titles.Length; i++)
             headings[i].Text = titles[i];
 
+        ConfigureModes(rowsPanel);
         _host.GrabFocus();
     }
 
@@ -134,11 +131,14 @@ public partial class NetMenu : Control
         {
             _retryIn = -1;
             _attempt++;
-            _status.Text = string.Format(Tr("NET_RETRY"), _retry.Address, _attempt, MaxRetries);
+            _status.Text = string.Format(Tr("NET_RETRY"), _address.Text, _attempt, MaxRetries);
 
             if (_session.Join(_retry.Address, _retry.Name, _retry) != Error.Ok)
-                RetryFailed("NET_CONNECT_FAILED");
+                ShowConnectionFailure("NET_CONNECT_FAILED");
         }
+
+        if (_internet)
+            return;
 
         _sinceRefresh += delta;
 
@@ -151,20 +151,29 @@ public partial class NetMenu : Control
 
     private void SetConnecting(bool busy)
     {
-        _host.Disabled = _join.Disabled = busy;
-        _name.Editable = _address.Editable = !busy;
+        _onlineTab.Disabled = _lanTab.Disabled = _paste.Disabled = busy;
+        _host.Disabled = _join.Disabled = _server.Disabled = _resetServer.Disabled = busy;
+        _name.Editable = _address.Editable = _endpoint.Editable = !busy;
+        _status.AddThemeColorOverride("font_color", new Color(busy ? "e4bf79" : "ff8a80"));
         _recent.Disabled = busy || _known.Length == 0;
 
         if (_resume != null)
             _resume.Disabled = busy;
 
-        RefreshGames();
+        if (!_internet)
+            RefreshGames();
     }
 
     public void BeginRetry(NetSession.ReturnTarget target)
     {
         _retry = target;
-        _address.Text = target.Address;
+        var room = RoomAddress.Parse("", target.Address);
+        SelectMode(room != null);
+        if (room != null)
+            ShowRoom(room);
+        else
+            _address.Text = target.Address;
+
         _name.Text = target.Name;
         SetConnecting(true);
         _retryIn = 1;
@@ -172,10 +181,17 @@ public partial class NetMenu : Control
         GetNode<Button>("Center/Panel/Rows/Back").GrabFocus();
     }
 
-    public bool RetryFailed(string reason)
+    public bool ShowConnectionFailure(string reason)
     {
         if (_retry == null)
-            return false;
+        {
+            if (!_join.Disabled)
+                return false;
+
+            SetConnecting(false);
+            _status.Text = Tr(reason);
+            return true;
+        }
 
         if (_attempt >= MaxRetries || reason is "NET_MATCH_CHANGED" or "NET_REJECT_VERSION")
         {
@@ -295,24 +311,18 @@ public partial class NetMenu : Control
         return name;
     }
 
-    private void Host()
+    private void Host(Sim.Net.SavedMatch? save)
     {
-        // The lobby takes over the discovery port's role; stop listening first so a game hosted
-        // on this PC does not show up in our own list.
-        _discovery.Stop();
-        var error = _session.Host(SaveName());
-
-        if (error != Error.Ok)
+        if (_internet)
         {
-            _status.Text = Tr("NET_HOST_FAILED");
-            _discovery.Listen(_known);
+            _ = ConnectRoomAsync(null, save);
+            return;
         }
-    }
 
-    private void Resume(Sim.Net.SavedMatch save)
-    {
+        // Release the discovery port before advertising the new LAN game.
         _discovery.Stop();
-        var error = _session.HostResume(SaveName(), save);
+        string name = SaveName();
+        var error = save == null ? _session.Host(name) : _session.HostResume(name, save);
 
         if (error != Error.Ok)
         {
@@ -325,6 +335,12 @@ public partial class NetMenu : Control
     {
         if (_join.Disabled)
             return;
+
+        if (_internet)
+        {
+            JoinRoom(address);
+            return;
+        }
 
         address = address.Trim();
 

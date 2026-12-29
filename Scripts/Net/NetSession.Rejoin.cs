@@ -13,10 +13,22 @@ public partial class NetSession
     /// </summary>
     public Error HostResume(string playerName, SavedMatch save)
     {
+        if (IsOnlineSave(save))
+            return Error.InvalidParameter;
+
         var error = Host(playerName);
         if (error != Error.Ok)
             return error;
 
+        ResumeMatch(save);
+        return Error.Ok;
+    }
+
+    public static bool IsOnlineSave(SavedMatch save) =>
+        save.Start.RejoinToken.StartsWith("online-", System.StringComparison.Ordinal);
+
+    private void ResumeMatch(SavedMatch save)
+    {
         Resumed = save;
 
         int own = save.Start.YourFaction;
@@ -32,8 +44,6 @@ public partial class NetSession
         InMatch = true;
         StartedWith = save.Start;
         MatchStarting?.Invoke(save.Start with { Rejoin = true });
-
-        return Error.Ok;
     }
 
     /// <summary>Host: a faction's rejoin key.</summary>
@@ -58,6 +68,10 @@ public partial class NetSession
         foreach (int faction in _departed)
             if (hello.RejoinToken.Length > 0 && _players[faction].Token == hello.RejoinToken)
                 return faction;
+
+        // A public invitation and a display name are not proof of ownership.
+        if (_online != null)
+            return null;
 
         var byName = _departed.Where(f => _players[f].Name == Trim(hello.Name)).ToList();
         return byName.Count == 1 ? byName[0] : null;

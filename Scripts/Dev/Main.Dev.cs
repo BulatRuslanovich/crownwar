@@ -3,6 +3,7 @@ using System.Linq;
 using Godot;
 using Warcrown.Dev;
 using Warcrown.Net;
+using Warcrown.Online;
 using Warcrown.Sim.AI;
 using Warcrown.Sim.Net;
 using Warcrown.UI;
@@ -54,6 +55,21 @@ public partial class Main
     /// <summary>Demo or network options start a match (or a network game) without the menu; true if they did.</summary>
     private bool StartFromDevOptions(string[] args)
     {
+        if (DevTools.Arg(args, "--screenshot") != null)
+        {
+            // Preview a layout without changing the saved display and language preferences.
+            if (DevTools.Arg(args, "--screenshot-size")?.Split('x') is [var w, var h]
+                && int.TryParse(w, out int width) && int.TryParse(h, out int height) && width > 0 && height > 0)
+            {
+                GetWindow().Mode = Window.ModeEnum.Windowed;
+                GetWindow().Size = new Vector2I(width, height);
+            }
+
+            var lang = DevTools.Arg(args, "--screenshot-lang");
+            if (lang is "en" or "ru")
+                TranslationServer.SetLocale(lang);
+        }
+
         if (DevTools.WantsDirectStart(args))
             DevTools.Apply(StartMatch(DevTools.DirectStartConfig(args)), args);
         else if (DevTools.WantsNetwork(args))
@@ -69,21 +85,6 @@ public partial class Main
     {
         if (DevTools.Has(args, "--no-music"))
             _music.SetProcess(false);
-
-        if (DevTools.Arg(args, "--screenshot") != null)
-        {
-            // Preview a layout without changing the saved display and language preferences.
-            if (DevTools.Arg(args, "--screenshot-size")?.Split('x') is [var w, var h]
-                && int.TryParse(w, out int width) && int.TryParse(h, out int height) && width > 0 && height > 0)
-            {
-                GetWindow().Mode = Window.ModeEnum.Windowed;
-                GetWindow().Size = new Vector2I(width, height);
-            }
-
-            var lang = DevTools.Arg(args, "--screenshot-lang");
-            if (lang is "en" or "ru")
-                TranslationServer.SetLocale(lang);
-        }
 
         if (_screen is MainMenu menu)
         {
@@ -112,6 +113,8 @@ public partial class Main
 
         if (DevTools.Has(args, "--smoke-flow"))
             _ = RunSmokeFlow();
+        else if (DevTools.Has(args, "--smoke-rooms"))
+            _ = RunRoomSmoke();
 
         if (DevTools.Arg(args, "--screenshot") is { } screenshot)
         {
@@ -146,7 +149,7 @@ public partial class Main
 
     /// <summary>
     /// Dev-only, for two copies on one PC: --net-browse opens the network menu; --net-host or --net-join=ADDRESS
-    /// skip the menus; --net-players=N
+    /// skip the menus; --net-relay=URL uses rooms and --net-join=CODE. --net-players=N
     /// makes the host start once N players are in (open slots become Hard bots), --net-teams=0,0,1,1 sets the
     /// slots' teams; --net-diplo-test plays a scripted round of diplomacy (see DevDiplomacyTest); --net-autoplay lets a bot
     /// play the local faction through the network; --net-log prints checksums to compare the copies' logs;
@@ -177,8 +180,26 @@ public partial class Main
         if (DevTools.Has(args, "--net-browse"))
             return;
 
+        string? endpoint = DevTools.Arg(args, "--net-relay");
+        var relay = endpoint == null ? null : RoomAddress.ParseServer(endpoint);
+        if (endpoint != null && relay == null)
+        {
+            GD.PushError("Invalid relay endpoint");
+            return;
+        }
+
+        if (relay != null)
+            Session().Failed += reason => GD.PushError($"[room] {reason}");
+
         if (DevTools.Has(args, "--net-resume") && Net.MatchSaveStore.TryLoad() is { } save)
         {
+            if (relay != null)
+            {
+                if (!Session().HostOnline(relay, name, save))
+                    GD.PushError("This match was saved on a different server.");
+                return;
+            }
+
             var resumed = Session().HostResume(name, save);
             if (resumed != Error.Ok)
                 GD.PushError($"Could not resume: {resumed}");
@@ -187,12 +208,33 @@ public partial class Main
 
         if (DevTools.Arg(args, "--net-join") is { } address)
         {
-            Session().Join(address, name);
+            if (relay == null)
+                Session().Join(address, name);
+            else if (RoomAddress.Parse(relay.AbsoluteUri, address) is { } room)
+                Session().JoinOnline(room, name);
+            else
+                GD.PushError("Invalid room code");
             return;
         }
 
         _devAutoStartPlayers = Session().LocalTest ? 0 : int.Parse(DevTools.Arg(args, "--net-players") ?? "2", CultureInfo.InvariantCulture);
         _devTeams = DevTools.Arg(args, "--net-teams")?.Split(',').Select(t => int.Parse(t, CultureInfo.InvariantCulture)).ToArray();
+
+        if (relay != null)
+        {
+            var session = Session();
+            void RoomOpened()
+            {
+                session.LobbyUpdated -= RoomOpened;
+                GD.Print($"[room] {session.Room?.DisplayCode}");
+                if (DevTools.Has(args, "--net-defense"))
+                    session.SetMode(Sim.Core.MatchMode.Defense);
+            }
+
+            session.LobbyUpdated += RoomOpened;
+            session.HostOnline(relay, name);
+            return;
+        }
 
         var error = Session().Host(name);
 

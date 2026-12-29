@@ -43,7 +43,7 @@ public partial class NetSession
 
     partial void SendDue()
     {
-        while (_peer != null && _delayed.TryPeek(out var next) && next.DueMs <= Time.GetTicksMsec())
+        while (Connected && _delayed.TryPeek(out var next) && next.DueMs <= Time.GetTicksMsec())
         {
             _delayed.Dequeue();
             if (next.PeerId <= 1 || _greeted.Contains(next.PeerId))

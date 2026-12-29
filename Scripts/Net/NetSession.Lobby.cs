@@ -279,7 +279,7 @@ public partial class NetSession
 
             _factionOfPeer[slot.PeerId] = faction;
 
-            string token = GD.Randi().ToString("x8") + GD.Randi().ToString("x8");
+            string token = CreatePlayerToken(slot.PeerId);
             _players[faction] = (token, slot.Name);
 
             if (slot.PeerId != 1)
@@ -334,7 +334,7 @@ public partial class NetSession
         {
             if (ReturningFaction(hello) is not { } faction)
             {
-                Reject(peer, "NET_REJECT_STARTED");
+                Reject(peer, _online == null ? "NET_REJECT_STARTED" : "NET_ROOM_PRIVATE");
                 return;
             }
 
@@ -381,6 +381,6 @@ public partial class NetSession
         Send(peer, new RejectMessage(reason));
 
         // Let the message leave before dropping the connection.
-        _peer?.DisconnectPeer(peer, force: false);
+        DropPeer(peer);
     }
 }

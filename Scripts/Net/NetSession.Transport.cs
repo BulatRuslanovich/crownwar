@@ -5,7 +5,7 @@ using Warcrown.Sim.Net;
 
 namespace Warcrown.Net;
 
-/// <summary>Sending: ordered reliable packets, flushing, and what ENet knows of each link.</summary>
+/// <summary>Ordered reliable packets, flushing and link measurements for both transports.</summary>
 public partial class NetSession
 {
     // Channel 0 keeps lobby/start ordered. Live frames and input use 1, replay uses 2.
@@ -18,17 +18,35 @@ public partial class NetSession
     public void Send(int peerId, NetMessage message) =>
         Send(peerId, message, message is InputMessage or FrameMessage or CaughtUpMessage ? 1 : 0);
 
-    public void SendReplay(int peerId, NetMessage message) => Send(peerId, message, 2);
+    public void SendReplay(int peerId, IEnumerable<FrameMessage> history, StartMessage start)
+    {
+        if (_online == null)
+        {
+            foreach (var frame in history)
+                Send(peerId, frame, 2);
+        }
+        else
+            _online.SendHistory(peerId, history.Select(NetCodec.Encode));
+
+        Send(peerId, start, 2);
+    }
+
+    private void DropPeer(int peer)
+    {
+        _online?.Kick(peer);
+        _peer?.DisconnectPeer(peer, force: false);
+    }
 
     private void Send(int peerId, NetMessage message, int channel)
     {
-        if (_peer == null)
+        if (!Connected)
             return;
 
         byte[] data = NetCodec.Encode(message);
 
 #if DEBUG
-        if (DelayPacket(peerId, channel, data))
+        // A rejected peer is removed immediately and will never enter the delayed send list.
+        if (message is not RejectMessage && DelayPacket(peerId, channel, data))
             return;
 #endif
 
@@ -37,6 +55,19 @@ public partial class NetSession
 
     private void Put(int peerId, int channel, byte[] data)
     {
+        if (_online != null)
+        {
+            if (peerId == (int)MultiplayerPeer.TargetPeerBroadcast)
+            {
+                foreach (int id in _greeted)
+                    _online.Send(id, data);
+            }
+            else
+                _online.Send(peerId, data);
+
+            return;
+        }
+
         _peer!.TransferMode = MultiplayerPeer.TransferModeEnum.Reliable;
         _peer.TransferChannel = channel;
         _peer.SetTargetPeer(peerId);
@@ -58,9 +89,12 @@ public partial class NetSession
         _peer?.Host?.Flush();
     }
 
-    /// <summary>Round-trip time and its variance (ms) to a connected peer, as ENet measures them.</summary>
+    /// <summary>Round-trip time and its variance (ms) to a connected peer, including both legs through the relay.</summary>
     public (double RoundTrip, double Variance)? LinkTo(int peerId)
     {
+        if (_online != null)
+            return _online.LinkTo(peerId);
+
         if (_peer?.GetPeer(peerId) is not { } link || !link.IsActive())
             return null;
         return (link.GetStatistic(ENetPacketPeer.PeerStatistic.RoundTripTime),

@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Warcrown"
-config/version="1.2.0"
+config/version="1.3.0"
 run/main_scene="res://Scenes/Main/Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Mobile")
 boot_splash/bg_color=Color(0.08, 0.065, 0.05, 1)
@@ -39,6 +39,10 @@ project/assembly_name="warcrown"
 [internationalization]
 
 locale/translations=PackedStringArray("res://Translations/strings.en.translation", "res://Translations/strings.ru.translation")
+
+[network]
+
+warcrown/server_file_url="https://github.com/BulatRuslanovich/crownwar/releases/latest/download/warcrown-server.txt"
 
 [physics]
 

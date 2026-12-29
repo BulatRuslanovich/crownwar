@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Warcrown.Core;
+using Warcrown.Online;
 using Warcrown.Sim.AI;
 using Warcrown.Sim.Core;
 using Warcrown.Sim.Net;
@@ -10,7 +11,7 @@ using Warcrown.Sim.Net;
 namespace Warcrown.Net;
 
 /// <summary>
-/// A network game from lobby to the end of the match, over ENet (reliable, ordered).
+/// A network game from lobby to the end of the match over LAN or an Internet room.
 /// The host owns the lobby: it assigns slots to joining players, lets them pick teams, adds bots and
 /// starts the match. During the match this node only carries lockstep messages (see <see cref="NetMatchDriver"/>).
 /// Peer id 1 is always the host.
@@ -50,7 +51,8 @@ public partial class NetSession : Node
     internal bool LocalTest { get; set; }
     public bool IsHost { get; private set; }
     public bool InMatch { get; private set; }
-    public int LocalPeerId => _peer?.GetUniqueId() ?? 0;
+    public int LocalPeerId => _peer?.GetUniqueId() ?? _onlineId;
+    private bool Connected => _peer != null || _online != null;
 
     /// <summary>The lobby as the host sees it (clients receive copies).</summary>
     public List<NetSlot> Slots { get; private set; } = new();
@@ -109,13 +111,7 @@ public partial class NetSession : Node
         }
 
         Wire();
-        IsHost = true;
-        _localName = Trim(playerName);
-        MapSeed = (int)(GD.Randi() & int.MaxValue);
-        Slots = new List<NetSlot> { new(NetSlotKind.Human, _localName, (byte)BotDifficulty.Normal, 0, 1, Color: 0, Position: 0) };
-
-        for (int i = 1; i < MaxSlots; i++)
-            Slots.Add(new NetSlot(NetSlotKind.Empty, "", (byte)BotDifficulty.Normal, (byte)i, 0, Color: (byte)i));
+        SetUpHost(playerName);
 
         if (LocalTest)
         {
@@ -137,8 +133,26 @@ public partial class NetSession : Node
         return Error.Ok;
     }
 
+    private void SetUpHost(string playerName)
+    {
+        IsHost = true;
+        _accepted = true;
+        _localName = Trim(playerName);
+        MapSeed = (int)(GD.Randi() & int.MaxValue);
+        Slots = new List<NetSlot> { new(NetSlotKind.Human, _localName, (byte)BotDifficulty.Normal, 0, 1, Color: 0, Position: 0) };
+
+        for (int i = 1; i < MaxSlots; i++)
+            Slots.Add(new NetSlot(NetSlotKind.Empty, "", (byte)BotDifficulty.Normal, (byte)i, 0, Color: (byte)i));
+    }
+
     public Error Join(string address, string playerName, ReturnTarget? retry = null)
     {
+        if (retry != null && RoomAddress.Parse("", address) is { } room)
+        {
+            JoinOnline(room, playerName, retry);
+            return Error.Ok;
+        }
+
         Close();
         _peer = new ENetMultiplayerPeer();
 
@@ -170,6 +184,7 @@ public partial class NetSession : Node
             _peer = null;
         }
 
+        CloseOnline();
         _discovery?.Stop();
         _discovery?.QueueFree();
         _discovery = null;
@@ -202,73 +217,81 @@ public partial class NetSession : Node
     /// </summary>
     public void Receive()
     {
-        if (PollPeer())
-            ReadPackets();
-    }
-
-    /// <summary>Sends what is due and lets ENet take in what has arrived; false when there is (no longer) a session.</summary>
-    [System.Diagnostics.CodeAnalysis.MemberNotNullWhen(true, nameof(_peer))]
-    private bool PollPeer()
-    {
-        if (_peer == null)
-            return false;
+        if (!Connected)
+            return;
 
         SendDue();
-        _peer.Poll();
 
-        return _peer != null; // a handler may have closed the session
+        if (_online != null)
+        {
+            PollOnline(_online);
+            return;
+        }
+
+        _peer!.Poll();
+        while (_peer != null && _peer.GetAvailablePacketCount() > 0)
+        {
+            int from = _peer.GetPacketPeer();
+            ReadPacket(from, _peer.GetPacket());
+        }
     }
 
     public override void _Process(double delta)
     {
-        if (!PollPeer())
+        Receive();
+        if (!Connected)
             return;
 
-        if (!IsHost && !_accepted)
+        if (!_accepted)
         {
             _connectingFor += delta;
+            double timeout = _online == null ? ConnectTimeout : OnlineConnectTimeout;
+            if (_helloSent && _early.Count > 0)
+                timeout = ReplayTimeout;
 
-            if (_peer.GetConnectionStatus() == MultiplayerPeer.ConnectionStatus.Disconnected ||
-                _connectingFor > (_helloSent && _early.Count > 0 ? ReplayTimeout : ConnectTimeout))
+            if (_peer?.GetConnectionStatus() == MultiplayerPeer.ConnectionStatus.Disconnected || _connectingFor > timeout)
             {
-                Fail("NET_CONNECT_FAILED");
+                Fail(_online == null ? "NET_CONNECT_FAILED" : "NET_ROOM_UNAVAILABLE");
                 return;
             }
         }
 
-        ReadPackets();
         UpdateCountdown(delta);
         UpdateLinks(delta);
     }
 
-    private void ReadPackets()
+    private void ReadPacket(int from, ReadOnlyMemory<byte> data, bool replay = false)
     {
-        while (_peer != null && _peer.GetAvailablePacketCount() > 0)
+        NetMessage message;
+
+        try
         {
-            int from = _peer.GetPacketPeer();
-            byte[] data = _peer.GetPacket();
-            NetMessage message;
-
-            try
-            {
-                message = NetCodec.Decode(data);
-            }
-            catch (FormatException)
-            {
-                if (IsHost)
-                    _peer.DisconnectPeer(from); // garbage from a client: drop it
-                continue;
-            }
-
-            // Chat and diagnostic packets can arrive while the channel carrying live inputs is stalled.
-            if (!InMatch || message is InputMessage or FrameMessage or StartMessage or CaughtUpMessage)
-                _lastPacket[from] = Time.GetTicksMsec();
-
-            if (IsHost)
-                HandleAsHost(from, message);
-            else if (from == 1)
-                HandleAsClient(message);
+            message = NetCodec.DecodePacket(data);
         }
+        catch (FormatException)
+        {
+            if (IsHost)
+                DropPeer(from);
+            else if (_online != null)
+                Fail("NET_ROOM_INVALID");
+
+            return;
+        }
+
+        if (replay && message is not FrameMessage)
+        {
+            Fail("NET_ROOM_INVALID");
+            return;
+        }
+
+        // Chat and diagnostic packets can arrive while the channel carrying live inputs is stalled.
+        if (!InMatch || message is InputMessage or FrameMessage or StartMessage or CaughtUpMessage)
+            _lastPacket[from] = Time.GetTicksMsec();
+
+        if (IsHost)
+            HandleAsHost(from, message);
+        else if (from == 1)
+            HandleAsClient(message);
     }
 
     private void HandleAsClient(NetMessage message)
@@ -313,7 +336,7 @@ public partial class NetSession : Node
                 StartedWith = start;
                 _retry = null;
                 InMatch = true;
-                RejoinStore.Save(start.RejoinToken); // survives a crash, so the player can come back
+                RejoinStore.Save(start.RejoinToken, Room); // survives a crash, so the player can come back
                 MatchStarting?.Invoke(start);
                 break;
 
@@ -328,11 +351,13 @@ public partial class NetSession : Node
 
     private void AcceptHost()
     {
-        if (!_accepted)
-        {
-            _accepted = true;
+        if (_accepted)
+            return;
+
+        _accepted = true;
+
+        if (_online == null)
             ServerHistory.Remember(_address);
-        }
     }
 
     private void Wire()
@@ -345,14 +370,17 @@ public partial class NetSession : Node
     {
         // A player whose game crashed sends no goodbye: notice the silence after seconds, not ENet's default 30 s,
         // since everyone else's match stands still meanwhile.
-        _peer!.GetPeer((int)id)?.SetTimeout(PeerTimeoutLimit, PeerTimeoutMinMs, PeerTimeoutMaxMs);
+        _peer?.GetPeer((int)id)?.SetTimeout(PeerTimeoutLimit, PeerTimeoutMinMs, PeerTimeoutMaxMs);
         _lastPacket[(int)id] = Time.GetTicksMsec();
 
         if (!IsHost && id == 1 && !_helloSent)
         {
             _helloSent = true;
-            _address = _peer.GetPeer(1).GetRemoteAddress();
-            Send(1, new HelloMessage(GameVersion.Network, _localName, _retry?.Token ?? RejoinStore.Load()));
+
+            if (_peer != null)
+                _address = _peer.GetPeer(1).GetRemoteAddress();
+
+            Send(1, new HelloMessage(GameVersion.Network, _localName, _retry?.Token ?? RejoinStore.Load(Room)));
         }
     }
 

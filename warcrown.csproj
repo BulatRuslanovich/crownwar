@@ -11,6 +11,7 @@
        the simulation library, tests and dev tools are separate projects. -->
   <ItemGroup>
     <Compile Remove="build/**" />
+    <Compile Remove="server/**" />
     <Compile Remove="sim/**" />
     <Compile Remove="tests/**" />
     <Compile Remove="tools/**" />
@@ -19,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="sim\Warcrown.Sim\Warcrown.Sim.csproj" />
+    <ProjectReference Include="server\Warcrown.Online\Warcrown.Online.csproj" />
   </ItemGroup>
 
 </Project>

@@ -22,7 +22,7 @@ public static class MatchSaveStore
             using var stream = File.OpenRead(FilePath);
             var save = MatchSave.Read(stream);
 
-            return save is { Frames.Count: > 0 } && save.Version == GameVersion.Current ? save : null;
+            return save is { Frames.Count: > 0 } && GameVersion.CanLoad(save.Version) ? save : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

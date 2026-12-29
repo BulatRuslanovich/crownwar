@@ -39,6 +39,9 @@ public sealed partial class NetMatchDriver
     {
         _unsaved.Clear();
 
+        if (!IsHost && _session.Room is { } room)
+            RejoinStore.Forget(room);
+
         if (_save == null)
             return;
 

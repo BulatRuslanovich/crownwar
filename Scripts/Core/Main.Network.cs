@@ -56,7 +56,7 @@ public partial class Main
 
     private void OnLobbyUpdated()
     {
-        if (_session == null || _session.InMatch)
+        if (_session == null || _session.InMatch || _session.Slots.Count == 0)
             return;
 
         if (_screen is NetMenu)
@@ -98,7 +98,7 @@ public partial class Main
     {
         if (_session == null)
             return;
-        if (_screen is NetMenu menu && menu.RetryFailed(reasonKey))
+        if (_screen is NetMenu menu && menu.ShowConnectionFailure(reasonKey))
             return;
 
         if (_screen is MatchController { Sim.IsOver: false } && reasonKey == "NET_HOST_LEFT"

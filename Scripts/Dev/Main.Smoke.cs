@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Warcrown.Net;
 using Warcrown.Sim.AI;
 using Warcrown.UI;
 
@@ -16,6 +17,7 @@ public partial class Main
         {
             await WaitForUi(0.5);
             CheckBackgroundMode();
+            await TestNetworkMenu();
 
             var match = StartTestBattle();
             await TestBattleControls(match);
@@ -50,6 +52,102 @@ public partial class Main
 
         _Notification((int)NotificationApplicationFocusIn);
         Check(Engine.MaxFps == original && _backdrop!.CanProcess(), "Menu did not resume.");
+    }
+
+    /// <summary>Optional live test: exercise both sides of the Internet menu on the configured service.</summary>
+    private async Task RunRoomSmoke()
+    {
+        try
+        {
+            await WaitForUi();
+            MenuRows.GetNode<Button>("Network").EmitSignal(BaseButton.SignalName.Pressed);
+            var menu = _screen!.GetNode<Control>("Center/Panel/Rows");
+            menu.GetNode<Button>("Modes/Online").EmitSignal(BaseButton.SignalName.Pressed);
+            menu.GetNode<Button>("Host").EmitSignal(BaseButton.SignalName.Pressed);
+            await WaitForNetwork(() => _screen is Lobby);
+
+            var room = Session().Room!;
+            var invite = _screen!.GetNode<Button>("Center/Panel/Rows/RoomInvitation");
+            Check(invite.Text.Contains(room.DisplayCode), "The lobby did not show the room code.");
+            _screen.GetNode<Button>("Center/Panel/Rows/Buttons/Leave").EmitSignal(BaseButton.SignalName.Pressed);
+            await WaitForUi();
+
+            var host = new NetSession();
+            AddChild(host);
+            host.HostOnline(room.Server, "Host");
+            await WaitForNetwork(() => host.LocalPeerId == 1);
+
+            menu = _screen!.GetNode<Control>("Center/Panel/Rows");
+            var input = menu.GetNode<LineEdit>("AddressRow/Address");
+            input.Text = host.Room!.Invitation;
+            input.EmitSignal(LineEdit.SignalName.TextChanged, input.Text);
+            menu.GetNode<Button>("AddressRow/Join").EmitSignal(BaseButton.SignalName.Pressed);
+            await WaitForNetwork(() => _screen is Lobby);
+
+            Check(Session().LocalPeerId == 2 && Session().Room == host.Room, "Joined the wrong room.");
+            Check(host.Slots.Count(slot => slot.Kind == Sim.Net.NetSlotKind.Human) == 2, "Host did not admit player.");
+            GD.Print("Internet room smoke finished");
+            Session().Close();
+            host.Close();
+            host.QueueFree();
+            QuitGame();
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"Internet room smoke failed. {error}");
+            GetTree().Quit(1);
+        }
+    }
+
+    private async Task WaitForNetwork(Func<bool> ready)
+    {
+        ulong deadline = Time.GetTicksMsec() + 25000;
+        while (!ready())
+        {
+            Check(Time.GetTicksMsec() < deadline, "Room connection timed out.");
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+    }
+
+    private async Task TestNetworkMenu()
+    {
+        MenuRows.GetNode<Button>("Network").EmitSignal(BaseButton.SignalName.Pressed);
+        await WaitForUi();
+
+        var rows = _screen!.GetNode<Control>("Center/Panel/Rows");
+        var internet = rows.GetNode<Button>("Modes/Online");
+        var local = rows.GetNode<Button>("Modes/Local");
+        var address = rows.GetNode<LineEdit>("AddressRow/Address");
+        bool wasOnline = internet.ButtonPressed;
+        var endpoint = rows.GetNode<LineEdit>("ServerRow/Endpoint");
+        string original = endpoint.Text;
+
+        local.EmitSignal(BaseButton.SignalName.Pressed);
+        Check(rows.GetNode<Control>("List").Visible, "LAN list hidden.");
+        address.Text = "127.0.0.1";
+
+        internet.EmitSignal(BaseButton.SignalName.Pressed);
+        Check(!rows.GetNode<Control>("List").Visible && rows.GetNode<Control>("Server").Visible, "Wrong room controls.");
+        address.Text = "bad-code";
+        address.EmitSignal(LineEdit.SignalName.TextSubmitted, address.Text);
+        Check(_session!.Room == null && rows.GetNode<Label>("Status").Text.Length > 0, "Invalid code accepted.");
+
+        address.Text = "wss://example.org/ws#abcde-fghjk";
+        address.EmitSignal(LineEdit.SignalName.TextChanged, address.Text);
+        Check(address.Text == "ABCDE-FGHJK" && rows.GetNode<Button>("Server").Text.Contains("example.org"),
+            "The invitation did not select its own relay.");
+        rows.GetNode<Button>("ServerRow/Default").EmitSignal(BaseButton.SignalName.Pressed);
+        Check(endpoint.Text.Length == 0, "Default kept the manual endpoint.");
+        endpoint.Text = original;
+
+        local.EmitSignal(BaseButton.SignalName.Pressed);
+        Check(address.Text == "127.0.0.1", "Lost the LAN address when switching tabs.");
+        if (wasOnline)
+            internet.EmitSignal(BaseButton.SignalName.Pressed);
+
+        rows.GetNode<Button>("Back").EmitSignal(BaseButton.SignalName.Pressed);
+        await WaitForUi();
+        Check(_screen is MainMenu && _session == null, "Leaving the network menu kept a session alive.");
     }
 
     private MatchController StartTestBattle()

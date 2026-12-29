@@ -66,6 +66,18 @@ public class NetCodecTests
     }
 
     [Test]
+    public void DecodingAReplaySliceDoesNotReadTheNextMessage()
+    {
+        var first = new CaughtUpMessage(42);
+        byte[] bytes = NetCodec.Encode(first);
+        byte[] batch = [7, 8, 9, .. bytes, .. NetCodec.Encode(new CaughtUpMessage(43))];
+
+        Assert.That(NetCodec.DecodePacket(batch.AsMemory(3, bytes.Length)), Is.EqualTo(first));
+        Assert.Throws<FormatException>(() => NetCodec.DecodePacket(batch.AsMemory(3, bytes.Length - 1)));
+        Assert.Throws<FormatException>(() => NetCodec.DecodePacket(batch.AsMemory(3, bytes.Length + 1)));
+    }
+
+    [Test]
     public void TheModeTravelsWithTheStartAndOlderMessagesMeanVersus()
     {
         var slots = new[] { new NetSlot(NetSlotKind.Human, "Аня", 0, 0, 1) };

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text;
 using Warcrown.Sim.Core;
 using Warcrown.Sim.World;
@@ -150,14 +151,20 @@ public static class NetCodec
         return stream.ToArray();
     }
 
-    public static NetMessage Decode(byte[] data)
+    public static NetMessage Decode(byte[] data) => DecodePacket(data);
+
+    /// <summary>Decode a single packet, including a slice of a batched match replay.</summary>
+    public static NetMessage DecodePacket(ReadOnlyMemory<byte> data)
     {
         if (data.Length == 0 || data.Length > MaxMessageBytes)
             throw new FormatException("Bad message size.");
 
         try
         {
-            using var r = new BinaryReader(new MemoryStream(data), Encoding.UTF8);
+            if (!MemoryMarshal.TryGetArray(data, out var bytes))
+                bytes = new ArraySegment<byte>(data.ToArray());
+
+            using var r = new BinaryReader(new MemoryStream(bytes.Array!, bytes.Offset, bytes.Count, writable: false), Encoding.UTF8);
             NetMessage message = (Tag)r.ReadByte() switch
             {
                 Tag.Hello => new HelloMessage(ReadString(r), ReadString(r), ReadString(r)),

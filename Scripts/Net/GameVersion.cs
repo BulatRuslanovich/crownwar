@@ -19,6 +19,10 @@ public static class GameVersion
     private static string? _current;
     public static string Current => _current ??= $"{Number}+{DataHash():x8}.sim{SimulationRevision}";
 
+    // 1.3 adds a second transport. Its simulation and replay format are unchanged from 1.2.0.
+    public static bool CanLoad(string version) =>
+        version == Current || Number == "1.3.0" && version == "1.2.0" + Current[Number.Length..];
+
     private static uint DataHash()
     {
         uint hash = 2166136261;

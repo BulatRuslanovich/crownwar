@@ -1,25 +1,58 @@
 using Godot;
+using Warcrown.Online;
 
 namespace Warcrown.Net;
 
-/// <summary>
-/// The rejoin key of the last network match, kept in user://rejoin.cfg so that it survives a crash:
-/// after restarting the game the player can connect again and get their faction back.
-/// </summary>
+/// <summary>Keep LAN and Internet credentials separate. Never send a key to another server or room.</summary>
 public static class RejoinStore
 {
     private const string FilePath = "user://rejoin.cfg";
 
-    public static void Save(string token)
+    public static void Save(string token, RoomAddress? room)
     {
         var config = new ConfigFile();
-        config.SetValue("rejoin", "token", token);
+        config.Load(FilePath);
+
+        if (room == null)
+            config.SetValue("rejoin", "token", token);
+        else
+        {
+            config.SetValue("online", "invitation", room.Invitation);
+            config.SetValue("online", "token", token);
+        }
+
         config.Save(FilePath);
     }
 
-    public static string Load()
+    public static string Load(RoomAddress? room)
     {
         var config = new ConfigFile();
-        return config.Load(FilePath) == Error.Ok ? (string)config.GetValue("rejoin", "token", "") : "";
+        if (config.Load(FilePath) != Error.Ok)
+            return "";
+
+        if (room == null)
+            return (string)config.GetValue("rejoin", "token", "");
+
+        return (string)config.GetValue("online", "invitation", "") == room.Invitation
+            ? (string)config.GetValue("online", "token", "")
+            : "";
+    }
+
+    public static void Forget(RoomAddress room)
+    {
+        var config = new ConfigFile();
+        if (config.Load(FilePath) == Error.Ok && (string)config.GetValue("online", "invitation", "") == room.Invitation)
+        {
+            config.EraseSection("online");
+            config.Save(FilePath);
+        }
+    }
+
+    public static RoomAddress? LastRoom()
+    {
+        var config = new ConfigFile();
+        return config.Load(FilePath) == Error.Ok
+            ? RoomAddress.Parse("", (string)config.GetValue("online", "invitation", ""))
+            : null;
     }
 }

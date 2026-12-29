@@ -34,6 +34,9 @@ public partial class PauseMenu : CanvasLayer
         _seed.Icon = Icons.Glyph(Icons.Symbol.Copy);
         _seed.Pressed += CopySeed;
 
+        if (_match.Net?.Session.Room is { } room)
+            RoomInvitation.AddTo(rows, _seed.GetIndex() + 1, room);
+
         _resume = rows.GetNode<Button>("Resume");
         _resume.Pressed += () => _match.SetPaused(false);
 
