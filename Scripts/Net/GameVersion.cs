@@ -9,28 +9,25 @@ namespace Warcrown.Net;
 /// </summary>
 public static class GameVersion
 {
-    public const string Number = "1.2.0";
+    public static string Number { get; } = ProjectSettings.GetSetting("application/config/version").AsString();
 
     // Transport changes do not invalidate deterministic match saves.
     public static string Network => Current + "/3";
 
-    private static string? _current;
-
     // Duel forts now occupy opposite sides of the map for the same seed.
     private const int SimulationRevision = 4;
+    private static string? _current;
     public static string Current => _current ??= $"{Number}+{DataHash():x8}.sim{SimulationRevision}";
 
     private static uint DataHash()
     {
         uint hash = 2166136261;
-        foreach (string path in new[] { "res://Data/rules.json" })
+        foreach (byte value in FileAccess.GetFileAsBytes("res://Data/rules.json"))
         {
-            foreach (byte b in FileAccess.GetFileAsBytes(path))
-            {
-                hash ^= b;
-                hash *= 16777619;
-            }
+            hash ^= value;
+            hash *= 16777619;
         }
+
         return hash;
     }
 }

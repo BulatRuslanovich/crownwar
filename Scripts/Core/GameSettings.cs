@@ -50,6 +50,9 @@ public partial class GameSettings : Node
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
+
+        // The global theme references imported textures and a font. Load them after the editor's first import.
+        ThemeDB.GetDefaultTheme().MergeWith(GD.Load<Theme>("res://Assets/UI/theme.tres"));
         Load();
         Apply();
         SetFullscreen(Fullscreen);

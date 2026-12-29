@@ -36,10 +36,6 @@ window/stretch/aspect="expand"
 
 project/assembly_name="warcrown"
 
-[gui]
-
-theme/custom="res://Assets/UI/theme.tres"
-
 [internationalization]
 
 locale/translations=PackedStringArray("res://Translations/strings.en.translation", "res://Translations/strings.ru.translation")

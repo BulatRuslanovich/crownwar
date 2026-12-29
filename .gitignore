@@ -3,5 +3,13 @@
 /android/
 bin/
 obj/
-/build/
-.claude/*
+/build/*
+!/build/.gdignore
+
+# Local editor state and test output
+.vs/
+.idea/
+*.csproj.user
+*.sln.DotSettings.user
+TestResults/
+.claude/
