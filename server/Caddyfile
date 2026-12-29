@@ -1,0 +1,4 @@
+{$WARCROWN_DOMAIN} {
+	redir / https://github.com/BulatRuslanovich/crownwar
+	reverse_proxy warcrown-relay:8080
+}

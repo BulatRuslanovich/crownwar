@@ -13,3 +13,7 @@ obj/
 *.sln.DotSettings.user
 TestResults/
 .claude/
+
+# Per-installation room server overrides
+/warcrown-server.txt
+/server/.env

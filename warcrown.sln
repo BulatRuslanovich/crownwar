@@ -6,6 +6,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Warcrown.Sim", "sim\Warcrow
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Warcrown.Sim.Tests", "tests\Warcrown.Sim.Tests\Warcrown.Sim.Tests.csproj", "{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D03}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Warcrown.Online", "server\Warcrown.Online\Warcrown.Online.csproj", "{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D04}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Warcrown.Relay", "server\Warcrown.Relay\Warcrown.Relay.csproj", "{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D05}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Warcrown.Relay.Tests", "tests\Warcrown.Relay.Tests\Warcrown.Relay.Tests.csproj", "{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D06}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -29,5 +35,19 @@ Global
 		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D03}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D03}.ExportDebug|Any CPU.ActiveCfg = Debug|Any CPU
 		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D03}.ExportRelease|Any CPU.ActiveCfg = Debug|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D04}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D04}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D04}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D04}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D04}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D04}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D05}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D05}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D05}.ExportDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D05}.ExportRelease|Any CPU.ActiveCfg = Debug|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D06}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D06}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D06}.ExportDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6F0B4C35-6C1E-4F7A-9B0B-2E7F4A7C1D06}.ExportRelease|Any CPU.ActiveCfg = Debug|Any CPU
 	EndGlobalSection
 EndGlobal
