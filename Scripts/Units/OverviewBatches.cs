@@ -13,7 +13,8 @@ internal sealed class OverviewBatches
     private readonly BuildingsView _buildings;
     private readonly List<float> _cuts = new();
     private readonly List<UnitView> _troops = new();
-    private readonly List<MultiMeshInstance2D> _bands = new();
+    private readonly List<(MultiMeshInstance2D Node, InstanceBuffer2D Instances)> _bands = new();
+    private int _activeBands;
     private readonly QuadMesh _quad = new() { Size = Vector2.One };
     private readonly ShaderMaterial _material = new() { Shader = GD.Load<Shader>("res://Scripts/Units/Overview.gdshader") };
 
@@ -67,41 +68,29 @@ internal sealed class OverviewBatches
             _troops.Clear();
         }
 
-        for (int i = used; i < _bands.Count; i++)
-            _bands[i].Hide();
+        for (int i = used; i < _activeBands; i++)
+            _bands[i].Node.Hide();
+
+        _activeBands = used;
     }
 
     private void DrawBand(int index, int start, int end, Color light)
     {
         if (index == _bands.Count)
         {
-            var node = new MultiMeshInstance2D
-            {
-                Material = _material,
-                Multimesh = new MultiMesh
-                {
-                    TransformFormat = MultiMesh.TransformFormatEnum.Transform2D,
-                    UseColors = true,
-                    UseCustomData = true,
-                    Mesh = _quad,
-                },
-            };
+            var buffer = new InstanceBuffer2D(_quad, useColors: true);
+            var node = new MultiMeshInstance2D { Material = _material, Multimesh = buffer.Mesh };
             _parent.AddChild(node);
-            _parent.MoveChild(node, 0); // bars at the same Y go above the batch
-            _bands.Add(node);
+            _parent.MoveChild(node, 0); // Keep health bars above units at the same Y.
+            _bands.Add((node, buffer));
         }
 
-        var band = _bands[index];
-        band.Show();
+        var (band, instances) = _bands[index];
+        if (index >= _activeBands)
+            band.Show();
 
         var origin = new Vector2(0, _troops[start].Feet.Y);
         band.Position = origin;
-
-        var mesh = band.Multimesh;
-        if (mesh.InstanceCount < end - start)
-            mesh.InstanceCount = Mathf.NearestPo2(end - start);
-
-        mesh.VisibleInstanceCount = end - start;
 
         for (int i = start; i < end; i++)
         {
@@ -110,12 +99,14 @@ internal sealed class OverviewBatches
             var size = new Vector2(art.CellWidth, art.CellHeight);
             var center = view.Feet - origin + view.SpriteOffset + size * 0.5f - (Vector2)art.Feet;
             var x = view.FacingLeft ? Vector2.Left : Vector2.Right;
-            mesh.SetInstanceTransform2D(i - start, new Transform2D(x * size.X, Vector2.Down * size.Y, center));
-            mesh.SetInstanceColor(i - start, view.Tint * light);
 
-            // The sign selects the sheet. Offset by one so the sign also distinguishes the first frame.
+            // The sign selects the sheet. Use one-based cells so the first frame also has a sign.
             int cell = art.Row * ArtLayout.UnitFrames + view.Frame + 1;
-            mesh.SetInstanceCustomData(i - start, FactionColors.Get(view.Unit.FactionId) with { A = art.Big ? -cell : cell });
+            var team = FactionColors.Get(view.Unit.FactionId);
+            var data = new Vector4(team.R, team.G, team.B, art.Big ? -cell : cell);
+            instances.Add(center, x * size.X, Vector2.Down * size.Y, data, view.Tint * light);
         }
+
+        instances.Flush();
     }
 }

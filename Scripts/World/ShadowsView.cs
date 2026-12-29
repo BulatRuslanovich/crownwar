@@ -40,9 +40,12 @@ public partial class ShadowsView : CanvasGroup
         _drawer.Draw += DrawShadows;
         AddChild(_drawer);
 
-        _footings = new ShadowBatch(this, "Footings", Vector2.One);
-        _soldiers = new ShadowBatch(this, "Soldiers", new Vector2(ArtLayout.UnitFrames, ArtLayout.UnitKinds.Length));
-        _beasts = new ShadowBatch(this, "Beasts", new Vector2(ArtLayout.UnitFrames, ArtLayout.BigKinds.Length));
+        _footings = new ShadowBatch(this, "Footings", Vector2.One, () => match.Disc.Texture);
+        _soldiers = new ShadowBatch(this, "Soldiers", new Vector2(ArtLayout.UnitFrames, ArtLayout.UnitKinds.Length),
+            () => match.UnitSheets.For(Colors.White));
+        _beasts = new ShadowBatch(this, "Beasts", new Vector2(ArtLayout.UnitFrames, ArtLayout.BigKinds.Length),
+            () => match.UnitSheets.For(Colors.White, big: true));
+
         ProcessPriority = 1; // After UnitsView has interpolated this frame's positions.
         FollowSun(1f / Follow);
     }
@@ -142,9 +145,9 @@ public partial class ShadowsView : CanvasGroup
             batch.Add(origin, facing * art.CellWidth, shear * art.CellHeight, view.Frame, art.Row);
         }
 
-        _footings.Flush(_match.Disc.Texture);
-        _soldiers.Flush(_match.UnitSheets.For(Colors.White));
-        _beasts.Flush(_match.UnitSheets.For(Colors.White, big: true));
+        _footings.Flush();
+        _soldiers.Flush();
+        _beasts.Flush();
     }
 
     private void AddEllipse(Vector2 center, float radius, float aspect, float opacity = 1f)
