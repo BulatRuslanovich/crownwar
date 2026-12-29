@@ -36,9 +36,6 @@ public sealed class DefenseState
     /// <summary>Where the next wave will come from, once it has been announced; empty before that.</summary>
     public IReadOnlyList<Vector2> IncomingFrom => Incoming;
 
-    /// <summary>Horde units of each wave still alive, by wave number.</summary>
-    public int AliveIn(int wave) => AliveInWave.GetValueOrDefault(wave);
-
     public bool IsPlayer(int factionId) => factionId >= 0 && factionId < Players;
 
     internal readonly List<Vector2> Incoming = new();

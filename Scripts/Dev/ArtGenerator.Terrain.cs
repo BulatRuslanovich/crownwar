@@ -422,12 +422,6 @@ public static partial class ArtGenerator
 
     private static bool InTile(int x, int y) => x >= 0 && y >= 0 && x < T && y < T;
 
-    private static void Plot(PixelCanvas c, int x, int y, Color color)
-    {
-        if (InTile(x, y))
-            c.Px(x, y, color, solid: false);
-    }
-
     // Each tree belongs to exactly one cell. The transparent margin accommodates the
     // whole silhouette even at a concave forest edge or a change of biome.
     private static void ForestRangeTile(PixelCanvas c, int mask, int variant, int frame)

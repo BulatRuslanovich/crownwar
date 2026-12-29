@@ -39,7 +39,6 @@ public partial class UnitView : Node2D
     private const float RecoverSeconds = 0.18f;
     /// <summary>A breath every few seconds while standing.</summary>
     private const float BreathPeriod = 2.6f;
-    private const float BreathHold = 0.7f;
 
     private static readonly Color SelectionColor = UiPalette.Friendly;
     private static readonly Color BarBack = new(0f, 0f, 0f, 0.7f);
@@ -323,7 +322,6 @@ public partial class UnitView : Node2D
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
     }
 
-    /// <summary>Top of the picture above the feet: the soldiers' cell, or the (lower than its cell) back of a big beast.</summary>
     /// <summary>How far above the feet the picture's head reaches (kinds differ in height; see <see cref="HeightOf"/>).</summary>
     private float Height => _height;
     private float _height;

@@ -22,8 +22,6 @@ public static partial class ArtGenerator
     private static readonly Ramp BootR = Ramp.Of(new Color("3a2a26"), mood: FigureMood);
     private static readonly Ramp WoodR = Ramp.Of(new Color("946338"), mood: FigureMood);
     private static readonly Ramp DarkWoodR = Ramp.Of(new Color("5e3d24"), mood: FigureMood);
-    private static readonly Ramp HoodR = Ramp.Of(new Color("4a6a33"), mood: FigureMood);
-    private static readonly Ramp RobeR = Ramp.Of(new Color("6b452b"), mood: FigureMood);
     private static readonly Ramp RopeR = Ramp.Of(new Color("d8c99e"), mood: FigureMood);
     private static readonly Ramp GoldR = Ramp.Of(new Color("eab43a"), mood: FigureMood);
     private static readonly Ramp HorseR = Ramp.Of(new Color("8a5530"), mood: FigureMood);
@@ -212,8 +210,8 @@ public static partial class ArtGenerator
     }
 
     /// <summary>
-    /// A figure drawn in the coordinates of the soldiers' 32×40 cell (feet at 16, 39), placed at <paramref name="Feet"/>
-    /// of the canvas cell and scaled by <paramref name="Scale"/> (the warlord is the same rig, half as big again).
+    /// A figure drawn in the coordinates of the soldiers' 32×40 cell (feet at 16, 39), placed at <see cref="Feet"/>
+    /// of the canvas cell and scaled by <see cref="Scale"/> (the warlord is the same rig, half as big again).
     /// <see cref="Shift"/> moves what follows (the upper body bobbing and leaning).
     /// </summary>
     private sealed class Figure
@@ -296,15 +294,6 @@ public static partial class ArtGenerator
             C.Rect((int)Mathf.Floor(p.X), (int)Mathf.Floor(p.Y), pw, ph, color);
         }
 
-        public void TeamDot(float x, float y, float shade, float w = 1f, float h = 1f)
-        {
-            var p = P(x, y);
-            int pw = Math.Max(1, (int)Mathf.Round(w * Scale)), ph = Math.Max(1, (int)Mathf.Round(h * Scale));
-            for (int j = 0; j < ph; j++)
-                for (int i = 0; i < pw; i++)
-                    C.Team((int)Mathf.Floor(p.X) + i, (int)Mathf.Floor(p.Y) + j, shade);
-        }
-
         /// <summary>The smear of a blow: a crescent of light round (cx, cy) from one angle (degrees) to another.</summary>
         public void Smear(float cx, float cy, float radius, float fromDeg, float toDeg, float thickness, Color tint, float alpha = 0.85f)
         {
@@ -349,10 +338,7 @@ public static partial class ArtGenerator
     private static readonly Ramp DoubletR = Ramp.Of(new Color("3e2e33"), mood: FigureMood);
     private static readonly Ramp GambesonR = Ramp.Of(new Color("8c7b5c"), mood: FigureMood);
     private static readonly Ramp CloakR = Ramp.Of(new Color("3a3437"), mood: FigureMood);
-    private static readonly Ramp OliveR = Ramp.Of(new Color("38402c"), mood: FigureMood);
     private static readonly Ramp ParchmentR = Ramp.Of(new Color("d4c296"), mood: FigureMood);
-    private static readonly Ramp PriestRobeR = Ramp.Of(new Color("4a3427"), mood: FigureMood);
-    private static readonly Ramp SkullR = Ramp.Of(new Color("d8ceb4"), mood: FigureMood);
     private static readonly Ramp WaxR = Ramp.Of(new Color("9a1e1e"), mood: FigureMood);
     private static readonly Ramp PaviseR = Ramp.Of(new Color("5a4632"), mood: FigureMood);
     private static readonly Ramp HabitR = Ramp.Of(new Color("d6ccb4"), 0.8f, mood: FigureMood);
@@ -644,8 +630,6 @@ public static partial class ArtGenerator
         }
 
         public void Line(Vector2 a, Vector2 b, float width, Ramp r, float bias = 0f) => F.Stroke(a.X, a.Y, b.X, b.Y, width, r, bias);
-
-        public void TeamLine(Vector2 a, Vector2 b, float width, float bias = 0f) => F.TeamStroke(a.X, a.Y, b.X, b.Y, width, bias);
 
         public void Shadow() => F.Shadow(16f, Lying ? 12f : 4f + B.Shoulder);
 

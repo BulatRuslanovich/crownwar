@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Godot;
 using Warcrown.World;
 
@@ -11,82 +12,37 @@ namespace Warcrown.Dev;
 /// </summary>
 public static partial class ArtGenerator
 {
-    // Palette.
-    private static readonly Color Outline = new("1c1a17");
-    private static readonly Color Grass = new("5a9a3c");
-    private static readonly Color GrassDark = new("4b8634");
-    private static readonly Color GrassLight = new("6db04a");
-    private static readonly Color Leaf = new("2e6a2c");
-    private static readonly Color LeafLight = new("3f8836");
-    private static readonly Color LeafHighlight = new("5aa04a");
-    private static readonly Color LeafDark = new("21501f");
-    private static readonly Color TreeOutline = new("163a15");
-    private static readonly Color Bark = new("5b3a1f");
-    private static readonly Color BarkDark = new("432a15");
-    private static readonly Color ForestShadow = new("426f2c");
-    private static readonly Color SnowShade = new("c9d3dc");
-    private static readonly Color Dirt = new("a8864f");
-    private static readonly Color DirtDark = new("8d6d3c");
-    private static readonly Color DirtLight = new("bf9d64");
-    private static readonly Color Water = new("2f6db0");
-    private static readonly Color WaterLight = new("4f8fd2");
-    private static readonly Color WaterDark = new("285d98");
-    private static readonly Color Sand = new("d8c48a");
-    private static readonly Color SandDark = new("b9a46c");
-    private static readonly Color Foam = new("dceeff");
-    private static readonly Color Rock = new("6e6862");
-    private static readonly Color RockLight = new("9d968e");
-    private static readonly Color RockDark = new("4a4642");
-    private static readonly Color Snow = new("eef2f4");
-    private static readonly Color Stone = new("8c8781");
-    private static readonly Color StoneLight = new("aaa59e");
-    private static readonly Color StoneDark = new("6b6762");
-    private static readonly Color Mortar = new("75716b");
-    private static readonly Color Wood = new("8a6239");
-    private static readonly Color WoodDark = new("5e4026");
-    private static readonly Color WoodLight = new("a87a4a");
-    private static readonly Color Door = new("3e2716");
-    private static readonly Color Window = new("2a2420");
-    private static readonly Color Skin = new("e8b98a");
-    private static readonly Color SkinDark = new("c99467");
-    private static readonly Color Steel = new("b8bcc4");
-    private static readonly Color SteelLight = new("dfe2e7");
-    private static readonly Color SteelDark = new("7d828c");
-    private static readonly Color Boots = new("3b2f2a");
-    private static readonly Color Hood = new("4d6b34");
-    private static readonly Color HoodDark = new("3a5227");
-    private static readonly Color Leather = new("7a5530");
-    private static readonly Color Gold = new("ffd44a");
-    private static readonly Color GoldDark = new("c79a22");
-    private static readonly Color String = new("e8e2d0");
-
     public static void ExportAll(string projectDir, string previewDir)
     {
-        string assets = System.IO.Path.Combine(projectDir, "Assets");
-        System.IO.Directory.CreateDirectory(System.IO.Path.Combine(assets, "Tilesets"));
-        System.IO.Directory.CreateDirectory(System.IO.Path.Combine(assets, "Sprites"));
+        string assets = Path.Combine(projectDir, "Assets");
+        string tilesets = Path.Combine(assets, "Tilesets");
+        string sprites = Path.Combine(assets, "Sprites");
+        string ui = Path.Combine(assets, "UI");
+
+        Directory.CreateDirectory(tilesets);
+        Directory.CreateDirectory(sprites);
+        Directory.CreateDirectory(ui);
+        Directory.CreateDirectory(previewDir);
 
         foreach (var land in new[] { MeadowLand, WinterLand, DesertLand })
         {
             var sheet = Terrain(land);
             string suffix = land == MeadowLand ? "" : "_" + land.Name;
-            sheet.Save(System.IO.Path.Combine(assets, "Tilesets", "terrain" + suffix + ".png"));
-            SavePreview(sheet, System.IO.Path.Combine(previewDir, "terrain" + suffix + ".png"));
+            sheet.Save(Path.Combine(tilesets, "terrain" + suffix + ".png"));
+            SavePreview(sheet, Path.Combine(previewDir, "terrain" + suffix + ".png"));
         }
         Land = MeadowLand;
 
         var (units, bigUnits) = Units();
-        units.Save(System.IO.Path.Combine(assets, "Sprites", "units.png"), System.IO.Path.Combine(assets, "Sprites", "units_team.png"));
-        bigUnits.Save(System.IO.Path.Combine(assets, "Sprites", "units_big.png"), System.IO.Path.Combine(assets, "Sprites", "units_big_team.png"));
+        units.Save(Path.Combine(sprites, "units.png"), Path.Combine(sprites, "units_team.png"));
+        bigUnits.Save(Path.Combine(sprites, "units_big.png"), Path.Combine(sprites, "units_big_team.png"));
 
-        System.IO.Directory.CreateDirectory(System.IO.Path.Combine(assets, "UI"));
-        AppIcon(System.IO.Path.Combine(assets, "UI"));
-        Interface(System.IO.Path.Combine(assets, "UI"));
+        AppIcon(ui);
+        Interface(ui);
+        SaveKingdomBuildings(sprites, previewDir);
 
-        SaveKingdomBuildings(System.IO.Path.Combine(assets, "Sprites"), previewDir);
-
-        SavePreview(units, System.IO.Path.Combine(previewDir, "units.png"));
-        SavePreview(bigUnits, System.IO.Path.Combine(previewDir, "units_big.png"));
+        SavePreview(units, Path.Combine(previewDir, "units.png"));
+        SavePreview(bigUnits, Path.Combine(previewDir, "units_big.png"));
     }
 
     /// <summary>
@@ -117,14 +73,14 @@ public static partial class ArtGenerator
             return square;
         }
 
-        Scaled(256).SavePng(System.IO.Path.Combine(uiDir, "icon.png"));
-        Scaled(400).SavePng(System.IO.Path.Combine(uiDir, "splash.png"));
+        Scaled(256).SavePng(Path.Combine(uiDir, "icon.png"));
+        Scaled(400).SavePng(Path.Combine(uiDir, "splash.png"));
 
         // .ico with PNG-compressed entries (supported since Windows Vista).
         int[] sizes = { 16, 24, 32, 48, 64, 128, 256 };
         var images = Array.ConvertAll(sizes, s => Scaled(s).SavePngToBuffer());
-        using var file = System.IO.File.Create(System.IO.Path.Combine(uiDir, "icon.ico"));
-        using var w = new System.IO.BinaryWriter(file);
+        using var file = File.Create(Path.Combine(uiDir, "icon.ico"));
+        using var w = new BinaryWriter(file);
         w.Write((ushort)0);
         w.Write((ushort)1);
         w.Write((ushort)sizes.Length);

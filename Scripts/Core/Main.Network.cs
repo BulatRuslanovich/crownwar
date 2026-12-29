@@ -39,7 +39,9 @@ public partial class Main
         EnsureBackdrop();
         var menu = NetMenuScene.Instantiate<NetMenu>();
         menu.Initialize(Session(), problemKey);
+#if DEBUG
         menu.LogDiscovery = _devNetLog;
+#endif
         menu.BackRequested += ShowMenu;
         Replace(menu);
         if (target != null)
@@ -61,8 +63,10 @@ public partial class Main
             };
             Replace(lobby);
         }
+#if DEBUG
         if (_devAutoStartPlayers > 0 && _session.IsHost)
             DevAutoStart(_session);
+#endif
     }
 
     private void StartNetworkMatch(StartMessage start)
@@ -71,21 +75,14 @@ public partial class Main
             return;
         var slots = start.Slots.Select(s => new SlotConfig(
             s.Kind == NetSlotKind.Bot ? SlotKind.Bot : SlotKind.Human, s.Name, (BotDifficulty)s.Difficulty, s.Team, s.Color, s.Position)).ToList();
-        var driver = new NetMatchDriver(_session, start) { LogChecksums = _devNetLog };
+        var driver = new NetMatchDriver(_session, start);
         var match = CreateMatch(new MatchConfig(slots, start.Seed, start.YourFaction, Mode: start.Mode, Options: start.Options), driver);
         match.MenuRequested += ShowMenu;
-        if (_devAutoplay)
-            match.AddBot(match.LocalFactionId, BotDifficulty.Hard).CommandSink = match.Issue;
-        if (_devPauseTest)
-        {
-            // Dev: this player pauses the match for everyone at 20 s and resumes it at 26 s.
-            GetTree().CreateTimer(20.0).Timeout += () => { if (IsInstanceValid(match)) match.SetPaused(true); };
-            GetTree().CreateTimer(26.0, processAlways: true).Timeout += () => { if (IsInstanceValid(match)) match.SetPaused(false); };
-        }
-        if (_devDiplomacyTest)
-            DevDiplomacyTest(match);
-        if (_session.LocalTest)
-            SocialMatchTest(match, start);
+
+#if DEBUG
+        driver.LogChecksums = _devNetLog;
+        RunNetworkChecks(match, start);
+#endif
     }
 
     /// <summary>Only a dropped client in a live match should retry automatically.</summary>

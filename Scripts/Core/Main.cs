@@ -1,10 +1,5 @@
-using System.Globalization;
-using System.Linq;
 using Godot;
-using Warcrown.Dev;
 using Warcrown.Net;
-using Warcrown.Sim.AI;
-using Warcrown.Sim.Net;
 using Warcrown.UI;
 
 namespace Warcrown.Core;
@@ -31,6 +26,7 @@ public partial class Main : Node
     private NetSession? _session;
     private Audio.MusicPlayer _music = null!;
     private Audio.UiSounds? _uiSounds;
+    private bool _quitting;
 
     public override void _EnterTree()
     {
@@ -48,27 +44,40 @@ public partial class Main : Node
     {
         _ui = new CanvasLayer { Name = "Ui", Layer = 10 };
         AddChild(_ui);
-        // Developer options only in debug builds; a released game ignores its command line.
-        var args = OS.IsDebugBuild() ? OS.GetCmdlineUserArgs() : System.Array.Empty<string>();
+
+#if DEBUG
+        var args = OS.GetCmdlineUserArgs();
         if (RunDevExport(args))
             return;
+#endif
+
         _music = new Audio.MusicPlayer { Name = "Music" };
         AddChild(_music);
         GetTree().AutoAcceptQuit = false; // closing the window goes through QuitGame too
+
+#if DEBUG
         if (!StartFromDevOptions(args))
             ShowMenu();
+
         ScheduleDevRuns(args);
+#else
+        ShowMenu();
+#endif
     }
 
     public override void _Process(double delta)
     {
-        // Menus get the menu theme; a match plays the day's or the night's piece, as tense as the fighting.
-        if (_music != null)
+        if (_music == null || _quitting)
+            return;
+
+        var match = _screen as MatchController;
+        _music.Track = match switch
         {
-            var match = _screen as MatchController;
-            _music.Track = match == null ? Audio.MusicTrack.Menu : match.Sim.IsNight ? Audio.MusicTrack.Night : Audio.MusicTrack.Day;
-            _music.Intensity = match?.MusicLevel ?? 0;
-        }
+            null => Audio.MusicTrack.Menu,
+            { Sim.IsNight: true } => Audio.MusicTrack.Night,
+            _ => Audio.MusicTrack.Day,
+        };
+        _music.Intensity = match?.MusicLevel ?? 0;
     }
 
     public void ShowMenu()
@@ -178,9 +187,16 @@ public partial class Main : Node
     /// </summary>
     public async void QuitGame()
     {
+        if (_quitting)
+            return;
+
+        _quitting = true;
         _music?.StopAll();
         _uiSounds?.StopAll();
-        if (_screen is MatchController match) match.StopSounds();
+
+        if (_screen is MatchController match)
+            match.StopSounds();
+
         await ToSignal(GetTree().CreateTimer(0.15, processAlways: true), SceneTreeTimer.SignalName.Timeout);
         GetTree().Quit();
     }

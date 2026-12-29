@@ -18,7 +18,7 @@ public sealed partial class Simulation
     private const int GiveUpAfterChecks = 5;
     /// <summary>A unit stuck this close to its slot (crowded by neighbours) simply counts as arrived.</summary>
     internal const float ArrivalSlack = 1.5f;
-    /// <summary>Groups at least this big share one route search (see <see cref="Pathfinder.BuildField"/>).</summary>
+    /// <summary>Groups at least this big share one route search (see <see cref="Pathfinder.FindPathViaField"/>).</summary>
     internal const int SharedRouteGroupSize = 6;
 
     /// <summary>

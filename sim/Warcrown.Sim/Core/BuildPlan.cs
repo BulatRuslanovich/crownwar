@@ -32,6 +32,4 @@ public sealed class BuildPlan
     public int Paid { get; }
     /// <summary>Where the builder was sent; a builder given another destination has been called off.</summary>
     internal Vector2? Goal { get; }
-
-    public Vector2 Center => Building.CenterOf(Anchor, Type.Size);
 }

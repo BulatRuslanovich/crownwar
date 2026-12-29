@@ -133,14 +133,6 @@ public sealed class PixelCanvas
         _occupied[y * Width + x] = false;
     }
 
-    /// <summary>Fills a rectangle as background (never outlined).</summary>
-    public void Ground(int x, int y, int w, int h, Color color)
-    {
-        for (int j = 0; j < h; j++)
-            for (int i = 0; i < w; i++)
-                Px(x + i, y + j, color, solid: false);
-    }
-
     /// <summary>A faction-coloured pixel; <paramref name="shade"/> 1 = full colour, lower = darker.</summary>
     public void Team(int x, int y, float shade = 1f)
     {
@@ -154,10 +146,6 @@ public sealed class PixelCanvas
     /// <summary>A faction-coloured pixel lit to <paramref name="light"/> (-2..2), dithered between the mask's tones.</summary>
     public void TeamLit(int x, int y, float light) => Team(x, y, TeamTones[Tone(x, y, light) + 2]);
 
-    /// <summary>Whether local (x, y) holds faction colour.</summary>
-    public bool IsTeam(int x, int y) => Inside(x, y, out x, out y) && Mask.GetPixel(x, y).A > 0f;
-
-    /// <summary>Marks a rectangle as shining at night in <paramref name="color"/> (the day picture is not changed).</summary>
     /// <summary>
     /// Marks the ellipse inscribed in a rectangle as shining at night in <paramref name="color"/>, full in its middle
     /// and fading to nothing at its rim: the glow of a fire or of lamplight deep in an opening, not a lit box (the
@@ -208,16 +196,6 @@ public sealed class PixelCanvas
                 float light = j == 0 ? 1.4f : i == 0 ? 0.8f : j == h - 1 ? -1.4f : i == w - 1 ? -0.8f : 0f;
                 TeamLit(x + i, y + j, light);
             }
-    }
-
-    /// <summary>Rectangle with a highlight on top/left and a shadow on bottom/right.</summary>
-    public void Shaded(int x, int y, int w, int h, Color mid, Color light, Color dark)
-    {
-        Rect(x, y, w, h, mid);
-        Rect(x, y, w, 1, light);
-        Rect(x, y, 1, h, light);
-        Rect(x, y + h - 1, w, 1, dark);
-        Rect(x + w - 1, y, 1, h, dark);
     }
 
     public void Disc(int cx, int cy, float radius, Color color)
@@ -600,19 +578,6 @@ public sealed class PixelCanvas
                 Base.SetPixel(ax, ay, color with { A = fade });
             }
         }
-    }
-
-    /// <summary>Erases everything in a rectangle (canvas pixels).</summary>
-    public void ClearRect(Rect2I area)
-    {
-        for (int y = area.Position.Y; y < area.End.Y; y++)
-            for (int x = area.Position.X; x < area.End.X; x++)
-            {
-                Base.SetPixel(x, y, Colors.Transparent);
-                Mask.SetPixel(x, y, Colors.Transparent);
-                Glow.SetPixel(x, y, Colors.Transparent);
-                _occupied[y * Width + x] = false;
-            }
     }
 
     /// <summary>The picture as it shows in the game: the faction-colour mask tinted with <paramref name="team"/> over the colours.</summary>

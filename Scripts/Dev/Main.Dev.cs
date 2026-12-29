@@ -158,6 +158,24 @@ public partial class Main
             Session().SetMode(Sim.Core.MatchMode.Defense);
     }
 
+    private void RunNetworkChecks(MatchController match, StartMessage start)
+    {
+        if (_devAutoplay)
+            match.AddBot(match.LocalFactionId, BotDifficulty.Hard).CommandSink = match.Issue;
+
+        if (_devPauseTest)
+        {
+            GetTree().CreateTimer(20.0).Timeout += () => { if (IsInstanceValid(match)) match.SetPaused(true); };
+            GetTree().CreateTimer(26.0).Timeout += () => { if (IsInstanceValid(match)) match.SetPaused(false); };
+        }
+
+        if (_devDiplomacyTest)
+            DevDiplomacyTest(match);
+
+        if (_session!.LocalTest)
+            SocialMatchTest(match, start);
+    }
+
     private void DevAutoStart(NetSession session)
     {
         if (session.Slots.Count(s => s.Kind == NetSlotKind.Human) < _devAutoStartPlayers)

@@ -10,9 +10,11 @@
   <!-- Godot compiles every *.cs under the project folder by default;
        the simulation library, tests and dev tools are separate projects. -->
   <ItemGroup>
+    <Compile Remove="build/**" />
     <Compile Remove="sim/**" />
     <Compile Remove="tests/**" />
     <Compile Remove="tools/**" />
+    <Compile Remove="Scripts/Dev/**" Condition="'$(Configuration)' == 'ExportRelease'" />
   </ItemGroup>
 
   <ItemGroup>
