@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using Warcrown.Core;
 using Warcrown.Sim.World;
@@ -13,6 +14,8 @@ namespace Warcrown.World;
 /// </summary>
 public partial class MapView : TileMapLayer
 {
+
+    private static readonly Biome[] AllBiomes = System.Enum.GetValues<Biome>();
 
     private TileMapLayer _shore = null!;
     /// <summary>A second shore layer, for water bordering the land of two biomes.</summary>
@@ -30,7 +33,7 @@ public partial class MapView : TileMapLayer
     private const int ClumpDecorPerMille = 190, SparseDecorPerMille = 45;
 
     private TileGrid _map = null!;
-    private System.Collections.Generic.IReadOnlyList<Biome>? _biomes;
+    private IReadOnlyList<Biome>? _biomes;
     private ShaderMaterial _terrain = null!;
     private static readonly StringName WeatherParameter = new("weather");
 
@@ -39,29 +42,21 @@ public partial class MapView : TileMapLayer
         _terrain.SetShaderParameter(WeatherParameter, new Vector4(windTravel, daylight, dusk, Mathf.SmoothStep(0.25f, 1, zoom)));
     }
 
-    /// <param name="biomes">The biome of every cell, row by row; null for an all-meadow map.</param>
-    public void Build(TileGrid map, System.Collections.Generic.IReadOnlyList<Biome>? biomes = null)
+    public void Build(TileGrid map, IReadOnlyList<Biome>? biomes, TileSet? tiles)
     {
         _map = map;
         _biomes = biomes;
-        TileSet = CreateTileSet();
-        _edges = new TileMapLayer { Name = "BiomeEdges", TileSet = TileSet };
-        _edges2 = new TileMapLayer { Name = "BiomeEdges2", TileSet = TileSet };
-        AddChild(_edges);
-        AddChild(_edges2);
-        _features = new TileMapLayer { Name = "TerrainFeatures", TileSet = TileSet, UseParentMaterial = true };
-        AddChild(_features);
-        _decor = new TileMapLayer { Name = "Decor", TileSet = TileSet };
-        _shore = new TileMapLayer { Name = "Shore", TileSet = TileSet };
-        AddChild(_shore);
-        _shore2 = new TileMapLayer { Name = "Shore2", TileSet = TileSet };
-        AddChild(_shore2);
-        AddChild(_decor);
-        _bridges = new TileMapLayer { Name = "Bridges", TileSet = TileSet };
-        AddChild(_bridges);
+        TileSet = tiles ?? CreateTileSet();
         Material = _terrain = new ShaderMaterial { Shader = GD.Load<Shader>("res://Scripts/World/Terrain.gdshader") };
-        foreach (var layer in new[] { _edges, _edges2, _decor, _shore, _shore2, _bridges })
-            layer.UseParentMaterial = true;
+
+        // Child order is draw order. Only the cells change when a match restarts.
+        _edges = AddLayer("BiomeEdges");
+        _edges2 = AddLayer("BiomeEdges2");
+        _features = AddLayer("TerrainFeatures");
+        _shore = AddLayer("Shore");
+        _shore2 = AddLayer("Shore2");
+        _decor = AddLayer("Decor");
+        _bridges = AddLayer("Bridges");
 
         Clear();
         for (int y = 0; y < map.Height; y++)
@@ -81,40 +76,53 @@ public partial class MapView : TileMapLayer
                 if (IsLand(map, x, y) && WaterMask(map, cell) is var water and not 0)
                 {
                     _shore.SetCell(coords, source, ArtLayout.CoastTile(water));
-                    if (source == (int)Biome.Meadow && map.GetTerrain(cell) == Terrain.Grass && Hash(x, y, 42) % 4 == 0)
+                    if (source == (int)Biome.Meadow && terrain == Terrain.Grass && Hash(x, y, 42) % 4 == 0)
                         _decor.SetCell(coords, source, new Vector2I(4, ArtLayout.SceneryRow));
                     edge = true; // no decor under the beach
                 }
-                if (!edge && map.GetTerrain(cell) == Terrain.Grass)
+                if (!edge && terrain == Terrain.Grass)
                     AddDecor(cell, (Biome)source);
-                if (map.GetTerrain(cell) == Terrain.Bridge)
+                if (terrain == Terrain.Bridge)
                     _bridges.SetCell(coords, source, new Vector2I(NeighbourMask(map, cell, IsWay), ArtLayout.BridgeRow));
-                if (map.GetTerrain(cell) is Terrain.Water or Terrain.Bridge)
-                {
-                    // Each side's shore in the colours of the land it lies against (white snow, sand, meadow sand),
-                    // so a lake across a biome border changes its shore with the land, not with the water's own cell.
-                    // All eight neighbours count, so the coast rounds the corners of the land instead of following
-                    // the grid.
-                    var layer = _shore;
-                    foreach (var biome in System.Enum.GetValues<Biome>())
-                    {
-                        int land = 0;
-                        for (int i = 0; i < 8; i++)
-                        {
-                            var (dx, dy) = ArtLayout.BlendNeighbours[i];
-                            int nx = x + dx, ny = y + dy;
-                            if (IsLand(map, nx, ny) && (biomes?[ny * map.Width + nx] ?? Biome.Meadow) == biome)
-                                land |= 1 << i;
-                        }
-                        if (land == 0)
-                            continue;
-                        layer.SetCell(coords, (int)biome, ArtLayout.ShoreTile(land));
-                        if (biome == Biome.Meadow && map.GetTerrain(cell) == Terrain.Water && Hash(x, y, 45) % 6 == 0)
-                            _decor.SetCell(coords, (int)biome, new Vector2I(5, ArtLayout.SceneryRow));
-                        layer = _shore2;
-                    }
-                }
+                if (terrain is Terrain.Water or Terrain.Bridge)
+                    AddShore(cell, terrain);
             }
+        }
+    }
+
+    private TileMapLayer AddLayer(string name)
+    {
+        var layer = new TileMapLayer { Name = name, TileSet = TileSet, UseParentMaterial = true };
+        AddChild(layer);
+        return layer;
+    }
+
+    /// <summary>Each shore follows the biome of the adjacent land, even across a biome boundary.</summary>
+    private void AddShore(Cell cell, Terrain terrain)
+    {
+        var layer = _shore;
+
+        foreach (var biome in AllBiomes)
+        {
+            int land = 0;
+            for (int i = 0; i < ArtLayout.BlendNeighbours.Length; i++)
+            {
+                var (dx, dy) = ArtLayout.BlendNeighbours[i];
+                int x = cell.X + dx, y = cell.Y + dy;
+                if (IsLand(_map, x, y) && (_biomes?[y * _map.Width + x] ?? Biome.Meadow) == biome)
+                    land |= 1 << i;
+            }
+
+            if (land == 0)
+                continue;
+
+            var coords = new Vector2I(cell.X, cell.Y);
+            layer.SetCell(coords, (int)biome, ArtLayout.ShoreTile(land));
+
+            if (biome == Biome.Meadow && terrain == Terrain.Water && Hash(cell.X, cell.Y, 45) % 6 == 0)
+                _decor.SetCell(coords, (int)biome, new Vector2I(5, ArtLayout.SceneryRow));
+
+            layer = _shore2;
         }
     }
 
@@ -123,16 +131,16 @@ public partial class MapView : TileMapLayer
     /// (by all eight neighbours), so snow, sand and meadow meet along a smooth curve rather than the tile grid.
     /// </summary>
     /// <returns>Whether the cell borders another biome (it then gets no decor: it would not match the ground around it).</returns>
-    private bool AddBiomeEdges(TileGrid map, System.Collections.Generic.IReadOnlyList<Biome> biomes, Cell cell, Biome own)
+    private bool AddBiomeEdges(TileGrid map, IReadOnlyList<Biome> biomes, Cell cell, Biome own)
     {
         bool any = false;
         var layer = _edges;
-        foreach (var other in System.Enum.GetValues<Biome>())
+        foreach (var other in AllBiomes)
         {
             if (other == own)
                 continue;
             int mask = 0;
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < ArtLayout.BlendNeighbours.Length; i++)
             {
                 var (dx, dy) = ArtLayout.BlendNeighbours[i];
                 // Clamp at map edges so both tiles sample the same field up to the boundary.
@@ -224,10 +232,10 @@ public partial class MapView : TileMapLayer
     }
 
     /// <summary>One atlas source per biome, its id the biome's number.</summary>
-    private static TileSet CreateTileSet()
+    internal static TileSet CreateTileSet()
     {
         var tileSet = new TileSet { TileSize = new Vector2I(ArtLayout.Tile, ArtLayout.Tile) };
-        foreach (var biome in System.Enum.GetValues<Biome>())
+        foreach (var biome in AllBiomes)
             tileSet.AddSource(CreateSource(Biomes.TilesetPath(biome)), (int)biome);
         return tileSet;
     }
@@ -318,7 +326,7 @@ public partial class MapView : TileMapLayer
     private static int WaterMask(TileGrid map, Cell c)
     {
         int mask = 0;
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < ArtLayout.BlendNeighbours.Length; i++)
         {
             var (dx, dy) = ArtLayout.BlendNeighbours[i];
             int x = c.X + dx, y = c.Y + dy;

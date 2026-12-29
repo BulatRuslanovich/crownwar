@@ -23,6 +23,9 @@ public partial class ShadowsView : CanvasGroup
     private UnitsView _units = null!;
     private BuildingsView _buildings = null!;
     private Node2D _drawer = null!;
+    private ShadowBatch _footings = null!;
+    private ShadowBatch _soldiers = null!;
+    private ShadowBatch _beasts = null!;
     private float _lean = -0.6f;
     private float _length = 0.55f;
     private float _alpha = DayAlpha;
@@ -35,6 +38,11 @@ public partial class ShadowsView : CanvasGroup
         _drawer = new Node2D { Name = "Silhouettes" };
         _drawer.Draw += DrawShadows;
         AddChild(_drawer);
+
+        _footings = new ShadowBatch(this, "Footings", Vector2.One);
+        _soldiers = new ShadowBatch(this, "Soldiers", new Vector2(ArtLayout.UnitFrames, ArtLayout.UnitKinds.Length));
+        _beasts = new ShadowBatch(this, "Beasts", new Vector2(ArtLayout.UnitFrames, ArtLayout.BigKinds.Length));
+        ProcessPriority = 1; // After UnitsView has interpolated this frame's positions.
         FollowSun(1f / Follow);
     }
 
@@ -43,6 +51,7 @@ public partial class ShadowsView : CanvasGroup
         FollowSun((float)delta);
         SelfModulate = new Color(0f, 0f, 0.05f, _alpha);
         _drawer.QueueRedraw();
+        UpdateUnitShadows();
     }
 
     private void FollowSun(float delta)
@@ -87,46 +96,50 @@ public partial class ShadowsView : CanvasGroup
             _drawer.DrawTextureRectRegion(body, rect, region, Colors.Black);
             _drawer.DrawTextureRectRegion(team, rect, region, Colors.Black);
         }
-        // All the footings, then all the silhouettes (from one sheet): black on black in one group, the order does not
-        // show, and the renderer batches each pass instead of switching for every soldier.
+        _drawer.DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+    }
+
+    private void UpdateUnitShadows()
+    {
+        var shear = new Vector2(-_lean, _length);
+
         foreach (var view in _units.Views)
         {
             if (view.Lift > 0f)
             {
-                // Far below a flyer: a blot the size of its wingspan, shrinking a little as it rises on a beat.
-                float span = (view.Art.Big ? 20f : 12f) * (1f - (view.Lift - ArtLayout.FlightAltitude(view.Unit.Type.Id)) * 0.03f);
-                _drawer.DrawSetTransform(view.Feet + new Vector2(-_lean * view.Lift * 0.4f, 1f), 0f, new Vector2(1f, 0.4f));
-                _match.Disc.Draw(_drawer, Vector2.Zero, span, Colors.Black);
+                float bob = view.Lift - ArtLayout.FlightAltitude(view.Unit.Type.Id);
+                float span = (view.Art.Big ? 20f : 12f) * (1f - bob * 0.03f);
+                var center = view.Feet + new Vector2(-_lean * view.Lift * 0.4f, 1f);
+                AddEllipse(center, span, 0.4f);
                 continue;
             }
+
             var cell = Sim.World.Cell.FromPosition(view.Unit.Position);
-            if (_match.Sim.Map.InBounds(cell) && _match.Sim.Map.GetTerrain(cell) == Sim.World.Terrain.Forest)
-            {
-                // In the shared shadow group overlaps do not accumulate into black patches.
-                _drawer.DrawSetTransform(view.Feet + new Vector2(0, -12), 0f, new Vector2(1f, 1.15f));
-                _match.Disc.Draw(_drawer, Vector2.Zero, 17f, new Color(0, 0, 0, 0.65f));
-            }
-            _drawer.DrawSetTransform(view.Feet + view.SpriteOffset + new Vector2(0, 1f), 0f, new Vector2(1f, 0.45f));
-            _match.Disc.Draw(_drawer, Vector2.Zero, view.Art.Big ? 18f : 11f, new Color(0, 0, 0, 0.38f));
-            _match.Disc.Draw(_drawer, Vector2.Zero, view.Art.Big ? 14f : 8f, Colors.Black);
+            var map = _match.Sim.Map;
+            if (map.InBounds(cell) && map.GetTerrain(cell) == Sim.World.Terrain.Forest)
+                AddEllipse(view.Feet + new Vector2(0, -12), 17, 1.15f, 0.65f);
+
+            var art = view.Art;
+            var feet = view.Feet + view.SpriteOffset;
+            var contact = feet + Vector2.Down;
+            AddEllipse(contact, art.Big ? 18 : 11, 0.45f, 0.38f);
+            AddEllipse(contact, art.Big ? 14 : 8, 0.45f);
+
+            // The quad is centred, while the sprite is anchored at the feet.
+            var facing = view.FacingLeft ? Vector2.Left : Vector2.Right;
+            var origin = feet + facing * (art.CellWidth / 2f - art.Feet.X) + shear * (art.CellHeight / 2f - art.Feet.Y);
+            var batch = art.Big ? _beasts : _soldiers;
+            batch.Add(origin, facing * art.CellWidth, shear * art.CellHeight, view.Frame, art.Row);
         }
-        for (int sheet = 0; sheet < 2; sheet++)
-        {
-            bool big = sheet == 1;
-            var silhouettes = _match.UnitSheets.For(Colors.White, big);
-            foreach (var view in _units.Views)
-            {
-                if (view.Art.Big != big || view.Lift > 0f)
-                    continue;
-                var art = view.Art;
-                int w = art.CellWidth, h = art.CellHeight;
-                var feet = view.Feet + view.SpriteOffset;
-                var region = new Rect2(view.Frame * w, art.Row * h, w, h);
-                var rect = new Rect2(-art.Feet.X, -art.Feet.Y, w, h);
-                _drawer.DrawSetTransformMatrix(new Transform2D(view.FacingLeft ? Vector2.Left : Vector2.Right, shear, feet));
-                _drawer.DrawTextureRectRegion(silhouettes, rect, region, Colors.Black);
-            }
-        }
-        _drawer.DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+
+        _footings.Flush(_match.Disc.Texture);
+        _soldiers.Flush(_match.UnitSheets.For(Colors.White));
+        _beasts.Flush(_match.UnitSheets.For(Colors.White, big: true));
+    }
+
+    private void AddEllipse(Vector2 center, float radius, float aspect, float opacity = 1f)
+    {
+        float diameter = radius * 2;
+        _footings.Add(center, Vector2.Right * diameter, Vector2.Down * (diameter * aspect), opacity: opacity);
     }
 }

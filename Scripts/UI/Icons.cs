@@ -38,7 +38,7 @@ public static class Icons
             Symbol.Heal => UiPalette.Friendly,
             _ => new Color("deb264"),
         };
-        var image = Image.CreateEmpty(9, 9, false, Image.Format.Rgba8);
+        using var image = Image.CreateEmpty(9, 9, false, Image.Format.Rgba8);
         for (int y = 0; y < 9; y++)
             for (int x = 0; x < 9; x++)
                 if (pixels[y][x] != '.')
@@ -49,15 +49,14 @@ public static class Icons
     /// <summary>A head-and-shoulders crop for soldiers, full silhouette for beasts and siege engines.</summary>
     public static Texture2D Portrait(string id, Color team)
     {
-        using var sprite = Unit(id, team);
-        using var source = sprite.GetImage();
+        using var source = UnitImage(id, team);
         int side = id is "infantry" or "archer" or "heavy" or "monk" or "crossbowman" or "warlord"
             ? Mathf.Min(23, source.GetHeight()) : Mathf.Max(source.GetWidth(), source.GetHeight());
         var crop = new Rect2I((source.GetWidth() - side) / 2, 0, side, side)
             .Intersection(new Rect2I(Vector2I.Zero, source.GetSize()));
-        var bust = source.GetRegion(crop);
+        using var bust = source.GetRegion(crop);
         bust.Resize(42 * crop.Size.X / side, 42 * crop.Size.Y / side, Image.Interpolation.Nearest);
-        var image = Image.CreateEmpty(46, 46, false, Image.Format.Rgba8);
+        using var image = Image.CreateEmpty(46, 46, false, Image.Format.Rgba8);
         image.Fill(new Color("ae884d"));
         for (int y = 1; y < 45; y++)
             image.FillRect(new Rect2I(1, y, 44, 1), new Color("131821").Lerp(team, y / 98f));
@@ -71,26 +70,42 @@ public static class Icons
     /// </summary>
     public static Texture2D Unit(string unitTypeId, Color team, float scale = 1f)
     {
+        using var image = UnitImage(unitTypeId, team, scale);
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private static Image UnitImage(string unitTypeId, Color team, float scale = 1f)
+    {
         var art = ArtLayout.UnitArtOf(unitTypeId);
         var region = new Rect2I(ArtLayout.FrameIdle * art.CellWidth, art.Row * art.CellHeight, art.CellWidth, art.CellHeight);
+        var image = Compose(Sprites.Units(art.Big), Sprites.Units(art.Big, "_team"), region, team, trim: true);
+
         if (art.Big)
             scale *= ArtLayout.UnitCellHeight / (float)ArtLayout.BigCellSize;
-        return Compose(Sprites.Units(art.Big), Sprites.Units(art.Big, "_team"), region, team, scale, trim: true);
+
+        if (!Mathf.IsEqualApprox(scale, 1f))
+            Resize(image, scale);
+
+        return image;
     }
 
     /// <summary>The building sprite (its sheet's first frame) at its natural size (or scaled), tinted for its owner.</summary>
-    public static Texture2D Building(string buildingTypeId, Color team, float scale = 1f) =>
-        Compose(Sprites.Path(buildingTypeId), Sprites.Path(buildingTypeId, "_team"), null, team, scale,
-            frames: ArtLayout.BuildingFrames);
+    public static Texture2D Building(string id, Color team)
+    {
+        using var image = BuildingImage(id, team);
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private static Image BuildingImage(string id, Color team) =>
+        Compose(Sprites.Path(id), Sprites.Path(id, "_team"), null, team, frames: ArtLayout.BuildingFrames);
 
     public static Texture2D BuildingCard(string id, Color team)
     {
-        using var sprite = Building(id, team);
-        using var source = sprite.GetImage();
-        var art = source.GetRegion(source.GetUsedRect());
+        using var source = BuildingImage(id, team);
+        using var art = source.GetRegion(source.GetUsedRect());
         float scale = Mathf.Min(30f / art.GetWidth(), 38f / art.GetHeight());
         art.Resize(Mathf.RoundToInt(art.GetWidth() * scale), Mathf.RoundToInt(art.GetHeight() * scale), Image.Interpolation.Lanczos);
-        var image = Image.CreateEmpty(32, 40, false, Image.Format.Rgba8);
+        using var image = Image.CreateEmpty(32, 40, false, Image.Format.Rgba8);
         image.Fill(new Color("897046"));
         var sky = new Color("202633");
         var horizon = new Color("9a886a");
@@ -107,7 +122,7 @@ public static class Icons
         var face = UiPalette.Gold;
         var shine = new Color("fff1a8");
         var shade = new Color("c99418");
-        var image = Image.CreateEmpty(12, 12, false, Image.Format.Rgba8);
+        using var image = Image.CreateEmpty(12, 12, false, Image.Format.Rgba8);
         for (int y = 0; y < 12; y++)
         {
             for (int x = 0; x < 12; x++)
@@ -126,14 +141,18 @@ public static class Icons
 
     /// <param name="frames">Frames side by side in the sheet: without a region, the first one is taken.</param>
     /// <param name="trim">Cut away the empty margin round the picture (a soldier is much smaller than his cell).</param>
-    private static Texture2D Compose(string basePath, string maskPath, Rect2I? region, Color team, float scale, int frames = 1,
+    private static Image Compose(string basePath, string maskPath, Rect2I? region, Color team, int frames = 1,
         bool trim = false)
     {
-        var baseImage = GD.Load<Texture2D>(basePath).GetImage();
+        using var baseImage = GD.Load<Texture2D>(basePath).GetImage();
         var maskTexture = ResourceLoader.Exists(maskPath) ? GD.Load<Texture2D>(maskPath) : null;
-        var mask = maskTexture?.GetImage();
-        baseImage.Decompress();
-        mask?.Decompress();
+        using var mask = maskTexture?.GetImage();
+        if (baseImage.IsCompressed())
+            baseImage.Decompress();
+
+        if (mask?.IsCompressed() == true)
+            mask.Decompress();
+
         var r = region ?? new Rect2I(0, 0, baseImage.GetWidth() / frames, baseImage.GetHeight());
         var image = Image.CreateEmpty(r.Size.X, r.Size.Y, false, Image.Format.Rgba8);
         for (int y = 0; y < r.Size.Y; y++)
@@ -145,19 +164,27 @@ public static class Icons
                 image.SetPixel(x, y, m.A > 0 ? new Color(team.R * m.R, team.G * m.G, team.B * m.B, m.A) : b);
             }
         }
-        if (trim && image.GetUsedRect() is { Size.X: > 0 } used)
-            image = image.GetRegion(used.Grow(1).Intersection(new Rect2I(0, 0, image.GetWidth(), image.GetHeight())));
-        return Scaled(image, scale);
+
+        if (!trim || image.GetUsedRect() is not { Size.X: > 0 } used)
+            return image;
+
+        using (image)
+            return image.GetRegion(used.Grow(1).Intersection(new Rect2I(Vector2I.Zero, image.GetSize())));
     }
 
-    /// <summary>Whole-pixel enlargement; a reduction is resampled smoothly, so fine pixel art does not lose whole rows.</summary>
     private static Texture2D Scaled(Image image, float scale)
     {
         if (!Mathf.IsEqualApprox(scale, 1f))
-        {
-            int w = Mathf.Max(1, Mathf.RoundToInt(image.GetWidth() * scale)), h = Mathf.Max(1, Mathf.RoundToInt(image.GetHeight() * scale));
-            image.Resize(w, h, scale > 1f ? Image.Interpolation.Nearest : Image.Interpolation.Lanczos);
-        }
+            Resize(image, scale);
+
         return ImageTexture.CreateFromImage(image);
+    }
+
+    /// <summary>Enlarge on a pixel grid, but sample smoothly when shrinking to preserve fine detail.</summary>
+    private static void Resize(Image image, float scale)
+    {
+        int width = Mathf.Max(1, Mathf.RoundToInt(image.GetWidth() * scale));
+        int height = Mathf.Max(1, Mathf.RoundToInt(image.GetHeight() * scale));
+        image.Resize(width, height, scale > 1f ? Image.Interpolation.Nearest : Image.Interpolation.Lanczos);
     }
 }

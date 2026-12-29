@@ -22,6 +22,9 @@
 
 [node name="Match" type="Node2D"]
 script = ExtResource("1_match")
+HudScene = ExtResource("8_player_hud")
+EndScene = ExtResource("12_end")
+PauseScene = ExtResource("13_pause")
 
 [node name="MapView" type="TileMapLayer" parent="."]
 script = ExtResource("2_map")
@@ -86,9 +89,3 @@ mouse_filter = 2
 [node name="Label" type="Label" parent="DebugHud/Panel"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-
-[node name="Hud" parent="." instance=ExtResource("8_player_hud")]
-
-[node name="EndScreen" parent="." instance=ExtResource("12_end")]
-
-[node name="PauseMenu" parent="." instance=ExtResource("13_pause")]

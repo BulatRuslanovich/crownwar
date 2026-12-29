@@ -8,6 +8,8 @@ public sealed class DiscTexture : IDisposable
 {
     private readonly ImageTexture _texture;
 
+    internal Texture2D Texture => _texture;
+
     public DiscTexture()
     {
         const int radius = 64;

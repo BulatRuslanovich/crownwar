@@ -36,7 +36,14 @@ public partial class Minimap : Control
     private MatchController _match = null!;
     private ImageTexture _terrain = null!;
     private FogPainter _fog = null!;
+    private readonly Node2D _overlay = new() { Name = "CameraAndAlerts" };
+    private Rect2 _area;
+    private float _tileScale;
+    private int _drawnTick = -1;
+    private Rect2 _drawnView;
     private bool _dragging;
+    private bool _waveVisible;
+
     /// <summary>Seconds since the match began on this screen, for the pulse of the wave arrows.</summary>
     private float _time;
 
@@ -50,12 +57,17 @@ public partial class Minimap : Control
         _fog = new FogPainter(map.Width, map.Height, Unexplored, Remembered);
         TextureFilter = TextureFilterEnum.Nearest;
         MouseFilter = MouseFilterEnum.Stop;
+        AddChild(_overlay);
+        _overlay.Draw += DrawOverlay;
+        Resized += UpdateLayout;
+        UpdateLayout();
+
         match.AttackAlerted += position => _alerts.Add((position, 0f));
     }
 
     internal static ImageTexture TerrainTexture(TileGrid map, System.Func<Cell, Biome> biome)
     {
-        var image = Image.CreateEmpty(map.Width, map.Height, false, Image.Format.Rgba8);
+        using var image = Image.CreateEmpty(map.Width, map.Height, false, Image.Format.Rgba8);
         for (int y = 0; y < map.Height; y++)
             for (int x = 0; x < map.Width; x++)
             {
@@ -81,9 +93,14 @@ public partial class Minimap : Control
     {
         _time += (float)delta;
         bool fogChanged = _fog.Refresh(_match.Fog);
-        bool ticked = _match.Sim.Tick != _drawnTick;
-        if (ticked)
+        if (_match.Sim.Tick != _drawnTick || fogChanged)
+        {
+            _drawnTick = _match.Sim.Tick;
             UpdateScouted();
+            QueueRedraw();
+        }
+
+        bool hadAlerts = _alerts.Count > 0;
         for (int i = _alerts.Count - 1; i >= 0; i--)
         {
             var (position, age) = _alerts[i];
@@ -92,19 +109,30 @@ public partial class Minimap : Control
             else
                 _alerts[i] = (position, age + (float)delta);
         }
-        // Units move once a tick, not every frame; the view frame moves with the camera; alerts blink.
+
+        // Camera motion and blinking alerts never invalidate the army and terrain underneath.
         var view = _match.Camera.VisibleRect;
-        bool waveComing = _match.Sim.Defense is { IncomingFrom.Count: > 0 };
-        if (ticked || fogChanged || _alerts.Count > 0 || waveComing || view != _drawnView)
+        bool incoming = _match.Sim.Defense is { IncomingFrom.Count: > 0 };
+        if (hadAlerts || incoming || _waveVisible || view != _drawnView)
         {
-            QueueRedraw();
-            _drawnTick = _match.Sim.Tick;
+            _waveVisible = incoming;
             _drawnView = view;
+            _overlay.QueueRedraw();
         }
     }
 
-    private int _drawnTick = -1;
-    private Rect2 _drawnView;
+    private void UpdateLayout()
+    {
+        var map = _match.Sim.Map;
+        var dimensions = new Vector2(map.Width, map.Height);
+        var size = Size;
+        _tileScale = Mathf.Min(size.X / dimensions.X, size.Y / dimensions.Y);
+        var extent = dimensions * _tileScale;
+        _area = new Rect2((size - extent) / 2, extent);
+
+        QueueRedraw();
+        _overlay.QueueRedraw();
+    }
 
     /// <summary>
     /// Remembers enemy buildings while in sight; forgets one once its ground is in sight again and it is gone
@@ -129,18 +157,13 @@ public partial class Minimap : Control
             _scouted.Remove(id);
     }
 
-    /// <summary>Pixels per tile, keeping the map's proportions inside the control.</summary>
-    private float TileScale => Mathf.Min(Size.X / _match.Sim.Map.Width, Size.Y / _match.Sim.Map.Height);
-
-    private Vector2 Offset => (Size - new Vector2(_match.Sim.Map.Width, _match.Sim.Map.Height) * TileScale) / 2;
-
-    private Vector2 ToMinimap(System.Numerics.Vector2 sim) => Offset + new Vector2(sim.X, sim.Y) * TileScale;
+    private Vector2 ToMinimap(System.Numerics.Vector2 sim) =>
+        _area.Position + new Vector2(sim.X, sim.Y) * _tileScale;
 
     public override void _Draw()
     {
-        var map = _match.Sim.Map;
-        float s = TileScale;
-        var area = new Rect2(Offset, new Vector2(map.Width, map.Height) * s);
+        var area = _area;
+        float s = _tileScale;
         DrawTextureRect(_terrain, area, tile: false);
         for (int i = 1; i < 4; i++)
         {
@@ -209,6 +232,12 @@ public partial class Minimap : Control
             _match.Disc.Draw(this, moon, 5f, Moon);
             _match.Disc.Draw(this, moon + new Vector2(2.5f, -1.5f), 4.2f, new Color(0.08f, 0.1f, 0.2f));
         }
+    }
+
+    private void DrawOverlay()
+    {
+        var area = _area;
+        float s = _tileScale;
 
         // Where the player is attacked: a ring pulsing out, blinking.
         foreach (var (position, age) in _alerts)
@@ -216,26 +245,26 @@ public partial class Minimap : Control
             float phase = age % 1f;
             if ((int)(age * 4f) % 2 == 1 && age > AlertSeconds - 1.5f)
                 continue;
-            DrawArc(ToMinimap(position), 2f + 8f * phase, 0f, Mathf.Tau, 16, AlertColor with { A = 1f - phase }, 1.5f);
-            DrawRect(new Rect2(ToMinimap(position) - Vector2.One * 1.5f, Vector2.One * 3f), AlertColor);
+            _overlay.DrawArc(ToMinimap(position), 2f + 8f * phase, 0f, Mathf.Tau, 16, AlertColor with { A = 1f - phase }, 1.5f);
+            _overlay.DrawRect(new Rect2(ToMinimap(position) - Vector2.One * 1.5f, Vector2.One * 3f), AlertColor);
         }
 
         DrawIncomingWave();
 
         // What the camera shows.
         var shown = _match.Camera.VisibleRect;
-        var view = new Rect2(Offset + shown.Position / SimConvert.TileSize * s, shown.Size / SimConvert.TileSize * s).Intersection(area);
-        DrawRect(area.Grow(2), new Color("a88251"), filled: false, width: 1f);
-        DrawRect(area, Ink, filled: false, width: 1f);
+        var view = new Rect2(area.Position + shown.Position / SimConvert.TileSize * s, shown.Size / SimConvert.TileSize * s).Intersection(area);
+        _overlay.DrawRect(area.Grow(2), new Color("a88251"), filled: false, width: 1f);
+        _overlay.DrawRect(area, Ink, filled: false, width: 1f);
         // Keep the north star inside the top-left corner of the frame.
         var north = area.Position + new Vector2(8, 8);
-        _match.Disc.Draw(this, north, 6, Ink);
-        DrawLine(north + Vector2.Up * 6, north + Vector2.Down * 6, Parchment, 1);
-        DrawLine(north + Vector2.Left * 5, north + Vector2.Right * 5, Parchment, 1);
-        DrawColoredPolygon(new[] { north + Vector2.Up * 6, north + Vector2.Left * 2,
+        _match.Disc.Draw(_overlay, north, 6, Ink);
+        _overlay.DrawLine(north + Vector2.Up * 6, north + Vector2.Down * 6, Parchment, 1);
+        _overlay.DrawLine(north + Vector2.Left * 5, north + Vector2.Right * 5, Parchment, 1);
+        _overlay.DrawColoredPolygon(new[] { north + Vector2.Up * 6, north + Vector2.Left * 2,
             north + Vector2.Down * 2, north + Vector2.Right * 2 }, ViewFrame);
-        DrawRect(view, UiPalette.Outline, filled: false, width: 3f);
-        DrawRect(view, ViewFrame, filled: false, width: 1f);
+        _overlay.DrawRect(view, UiPalette.Outline, filled: false, width: 3f);
+        _overlay.DrawRect(view, ViewFrame, filled: false, width: 1f);
     }
 
     /// <summary>Defense: an arrow at each point the announced wave will come in from, pointing to the middle.</summary>
@@ -253,8 +282,8 @@ public partial class Minimap : Control
             float size = 6f + 2f * pulse;
             var tip = at + dir * size;
             var points = new[] { tip, at - dir * size * 0.4f + side * size * 0.7f, at - dir * size * 0.4f - side * size * 0.7f };
-            DrawColoredPolygon(points, AlertColor with { A = 0.6f + 0.4f * pulse });
-            DrawPolyline(new[] { points[0], points[1], points[2], points[0] }, Colors.Black, 1f);
+            _overlay.DrawColoredPolygon(points, AlertColor with { A = 0.6f + 0.4f * pulse });
+            _overlay.DrawPolyline(new[] { points[0], points[1], points[2], points[0] }, Colors.Black, 1f);
         }
     }
 
@@ -287,7 +316,7 @@ public partial class Minimap : Control
 
     private System.Numerics.Vector2 ToSim(Vector2 local)
     {
-        var tiles = (local - Offset) / TileScale;
+        var tiles = (local - _area.Position) / _tileScale;
         return new System.Numerics.Vector2(
             Mathf.Clamp(tiles.X, 0.5f, _match.Sim.Map.Width - 0.5f), Mathf.Clamp(tiles.Y, 0.5f, _match.Sim.Map.Height - 0.5f));
     }

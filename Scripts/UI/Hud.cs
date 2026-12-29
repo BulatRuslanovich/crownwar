@@ -38,8 +38,8 @@ public partial class Hud : CanvasLayer
     private Label _selectionTitle = null!;
     private Container _selectionTypes = null!;
     private ProgressBar _selectionHealth = null!;
-    /// <summary>The selection's unit counts by type as last shown, so the buttons are rebuilt only when it changes.</summary>
-    private string _shownComposition = "";
+    private readonly Dictionary<(string Id, bool Portrait), Texture2D> _unitIcons = new();
+
     private readonly List<(Button Button, BuildingType Type, Label Price, Label Details)> _buildButtons = new();
     private MatchController _match = null!;
     private BuildPlacement _placement = null!;
@@ -201,6 +201,28 @@ public partial class Hud : CanvasLayer
         Fit();
     }
 
+    private Texture2D UnitIcon(string id, bool portrait = false)
+    {
+        if (_unitIcons.TryGetValue((id, portrait), out var icon))
+            return icon;
+
+        var color = FactionColors.Get(_match.LocalFactionId);
+        icon = portrait ? Icons.Portrait(id, color) : Icons.Unit(id, color);
+        _unitIcons[(id, portrait)] = icon;
+        return icon;
+    }
+
+    public override void _ExitTree()
+    {
+        if (_match?.Net is { } net)
+            net.Session.ChatReceived -= ReceiveChat;
+
+        foreach (var icon in _unitIcons.Values)
+            icon.Dispose();
+
+        _unitIcons.Clear();
+    }
+
     public override void _Process(double delta)
     {
         ExpireWarnings();
@@ -258,6 +280,7 @@ public partial class Hud : CanvasLayer
         if (blocked)
             _buildHint.Text = HudText.DescribePlacement(_placement.CurrentError);
 
+        UpdateSelectionPanel();
         UpdateBuildingPanel();
         _diplomacyButton.Visible = Diplomacy.HasCounterparts;
 

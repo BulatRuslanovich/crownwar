@@ -59,6 +59,9 @@ public partial class MatchController : Node2D
     }
 
     [Export(PropertyHint.File, "*.json")] public string RulesPath { get; set; } = "res://Data/rules.json";
+    [Export] public PackedScene HudScene { get; set; } = null!;
+    [Export] public PackedScene EndScene { get; set; } = null!;
+    [Export] public PackedScene PauseScene { get; set; } = null!;
 
     private Hud _hud = null!;
     private EndScreen _endScreen = null!;
@@ -126,8 +129,11 @@ public partial class MatchController : Node2D
         FactionColors.UseDefense(Sim.Defense?.GarrisonFactionId ?? -1, Sim.Defense?.HordeFactionId ?? -1);
         Stats = new MatchStats();
         Fog = new Visibility(Sim.Map.Width, Sim.Map.Height);
-        UpdateFog();
-        _alerts = new AttackAlerts(LocalFactionId, Sim.Defense?.GarrisonFactionId);
+        if (IsShowcase)
+            Fog.RevealAll();
+        else
+            UpdateFog();
+
         for (int i = 0; i < Config.Slots.Count; i++)
         {
             if (Config.Slots[i].Kind == SlotKind.Bot)
@@ -148,7 +154,7 @@ public partial class MatchController : Node2D
         Camera.CenterOn(StartingFocus() ?? worldSize / 2);
 
         Map = GetNode<MapView>("MapView");
-        Map.Build(Sim.Map, MapBiomes);
+        Map.Build(Sim.Map, MapBiomes, (GetParent() as Main)?.TerrainTiles);
         foreach (var deposit in Sim.Deposits)
             Map.ClearDecor(deposit.Anchor, GoldDeposit.Size);
         GetNode<DepositsView>("DepositsView").Initialize(this);
@@ -161,31 +167,46 @@ public partial class MatchController : Node2D
         _weather = GetNode<WeatherView>("Weather");
         _weather.Initialize(this);
         GetNode<ProjectilesView>("ProjectilesView").Initialize(this);
-        GetNode<FogView>("FogView").Initialize(this);
         _groundEffects = GetNode<EffectsView>("GroundEffects");
         _groundEffects.Initialize(this);
         _airEffects = GetNode<EffectsView>("AirEffects");
         _airEffects.Initialize(this);
+
+        if (IsShowcase)
+        {
+            BecomeShowcase();
+            return;
+        }
+
+        InitializePlayer();
+    }
+
+    private void InitializePlayer()
+    {
+        _alerts = new AttackAlerts(LocalFactionId, Sim.Defense?.GarrisonFactionId);
+        GetNode<FogView>("FogView").Initialize(this);
         _sounds = GetNode<MatchSounds>("Sounds");
         _sounds.Initialize(this);
         GetNode<SelectionController>("SelectionController").Initialize(this);
         var placement = GetNode<BuildPlacement>("BuildPlacement");
         placement.Initialize(this);
         GetNode<DebugHud>("DebugHud").Initialize(this);
-        _hud = GetNode<Hud>("Hud");
+        _hud = HudScene.Instantiate<Hud>();
+        AddChild(_hud);
         _hud.Initialize(this, placement);
-        _endScreen = GetNode<EndScreen>("EndScreen");
+
+        _endScreen = EndScene.Instantiate<EndScreen>();
+        AddChild(_endScreen);
         _endScreen.Initialize(this);
-        _pauseMenu = GetNode<PauseMenu>("PauseMenu");
+
+        _pauseMenu = PauseScene.Instantiate<PauseMenu>();
+        AddChild(_pauseMenu);
         _pauseMenu.Initialize(this, placement);
         if (Net != null)
         {
             Net.DesyncDetected += _ => ShowNetworkProblem("NET_DESYNC");
             Net.PauseChanged += OnNetPauseChanged;
         }
-        if (IsShowcase)
-            BecomeShowcase();
-
         _alerts.Alerted += position =>
         {
             AttackAlerted?.Invoke(position);
@@ -294,8 +315,12 @@ public partial class MatchController : Node2D
         else
             ProcessLocal(delta);
 
-        UpdateFog();
-        Stats.Update(Sim);
+        if (!IsShowcase)
+        {
+            UpdateFog();
+            Stats.Update(Sim);
+        }
+
         UpdateAmbience((float)delta);
         DispatchEvents(delta);
     }

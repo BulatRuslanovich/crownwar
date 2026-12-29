@@ -133,9 +133,4 @@ public partial class Hud
         _networkWait.Text = worst is { Silence: >= 200 } ? string.Format(Tr("LINK_WAIT"),
             Names.Player(_match, worst.Faction), worst.Ping, worst.Silence / 1000f) : Tr("NET_WAITING");
     }
-
-    public override void _ExitTree()
-    {
-        if (_match?.Net is { } net) net.Session.ChatReceived -= ReceiveChat;
-    }
 }

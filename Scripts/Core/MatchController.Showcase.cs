@@ -21,7 +21,6 @@ public partial class MatchController
     /// <summary>Strips the match down to the world itself: no interface, sounds, fog or player control.</summary>
     private void BecomeShowcase()
     {
-        Fog.RevealAll();
         Camera.UserControl = false;
         // Start on a castle with room for the menu on its left.
         var worldSize = new Vector2(Sim.Map.Width, Sim.Map.Height) * SimConvert.TileSize;
@@ -31,7 +30,7 @@ public partial class MatchController
         GetViewport().SizeChanged += FrameShowcase;
         FrameShowcase();
         _showcaseRetarget = 6.0;
-        foreach (string path in new[] { "Hud", "EndScreen", "PauseMenu", "DebugHud", "SelectionController", "BuildPlacement", "Sounds" })
+        foreach (string path in new[] { "DebugHud", "SelectionController", "BuildPlacement", "Sounds", "FogView" })
         {
             var node = GetNode(path);
             node.ProcessMode = ProcessModeEnum.Disabled;

@@ -27,6 +27,11 @@ public partial class Main : Node
     private Audio.MusicPlayer _music = null!;
     private Audio.UiSounds? _uiSounds;
     private bool _quitting;
+    private TileSet? _terrainTiles;
+    private int? _foregroundFps;
+
+    // Both the backdrop and matches use the same immutable terrain atlas.
+    internal TileSet TerrainTiles => _terrainTiles ??= World.MapView.CreateTileSet();
 
     public override void _EnterTree()
     {
@@ -38,7 +43,11 @@ public partial class Main : Node
     }
 
     // Movie capture and --quit-after can close the tree without passing through QuitGame.
-    public override void _ExitTree() => UI.Cursors.Uninstall();
+    public override void _ExitTree()
+    {
+        _terrainTiles?.Dispose();
+        UI.Cursors.Uninstall();
+    }
 
     public override void _Ready()
     {
@@ -164,6 +173,9 @@ public partial class Main : Node
         }).CallDeferred();
         AddChild(_backdrop);
         MoveChild(_backdrop, 0); // behind everything else
+
+        if (_foregroundFps != null)
+            _backdrop.ProcessMode = ProcessModeEnum.Disabled;
     }
 
     private void FreeBackdrop()
@@ -177,8 +189,30 @@ public partial class Main : Node
 
     public override void _Notification(int what)
     {
-        if (what == NotificationWMCloseRequest)
-            QuitGame();
+        switch ((long)what)
+        {
+            case NotificationWMCloseRequest:
+                QuitGame();
+                break;
+
+            case NotificationApplicationFocusOut:
+                // Pause only the decorative battle. Real matches still need all 20 network ticks.
+                _foregroundFps ??= Engine.MaxFps;
+                if (Engine.MaxFps is 0 or > 30)
+                    Engine.MaxFps = 30;
+
+                if (_backdrop != null)
+                    _backdrop.ProcessMode = ProcessModeEnum.Disabled;
+                break;
+
+            case NotificationApplicationFocusIn when _foregroundFps is int previous:
+                Engine.MaxFps = previous;
+                _foregroundFps = null;
+
+                if (_backdrop != null)
+                    _backdrop.ProcessMode = ProcessModeEnum.Inherit;
+                break;
+        }
     }
 
     /// <summary>

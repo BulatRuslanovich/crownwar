@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Godot;
 using Warcrown.Core;
 using Warcrown.Sim.Units;
@@ -82,8 +83,7 @@ public partial class UnitsView : Node2D
             if (!_views.TryGetValue(unit.Id, out var view))
             {
                 view = new UnitView { Name = $"Unit{unit.Id}" };
-                view.Initialize(unit, _match.UnitSheets.For(FactionColors.Get(unit.FactionId), World.ArtLayout.UnitArtOf(unit.Type.Id).Big),
-                    showOverlay: !_match.IsShowcase);
+                view.Initialize(unit, _match.UnitSheets, showOverlay: !_match.IsShowcase);
                 _views.Add(unit.Id, view);
                 (unit.Type.IsFlying ? Air : this).AddChild(view);
                 if (_started && _newcomers.Contains(unit.Id))
@@ -129,23 +129,8 @@ public partial class UnitsView : Node2D
             _markers.QueueRedraw();
 
         _newcomers.Clear();
-        _gone.Clear();
-        // Units selected via hotkeys can die before the camera has ever reached them.
-        foreach (int id in _match.Selection.Ids)
-            if (_match.Sim.GetUnit(id)?.ControlledBy(_match.LocalFactionId) != true)
-                _gone.Add(id);
-        foreach (var (id, view) in _views)
-        {
-            if (_match.Sim.GetUnit(id) != null)
-                continue;
-            view.QueueFree();
-            _gone.Add(id);
-        }
-        foreach (int id in _gone)
-        {
-            _match.Selection.Remove(id);
-            if (_match.Sim.GetUnit(id) == null) _views.Remove(id);
-        }
+        if (_lastCleanup != (_match.Sim.Tick, _match.Selection.Version))
+            RemoveLostUnits();
 
         // The routes of selected marching units follow them every frame; once none marches, one more draw clears them.
         _started = true;
@@ -153,6 +138,36 @@ public partial class UnitsView : Node2D
         if (routes || _drewRoutes)
             QueueRedraw();
         _drewRoutes = routes;
+    }
+
+    private void RemoveLostUnits()
+    {
+        _gone.Clear();
+
+        // A unit selected by a hotkey can be lost before the camera ever sees it.
+        foreach (int id in _match.Selection.Ids)
+        {
+            if (_match.Sim.GetUnit(id)?.ControlledBy(_match.LocalFactionId) != true)
+                _gone.Add(id);
+        }
+
+        foreach (int id in _gone)
+            _match.Selection.Remove(id);
+
+        _gone.Clear();
+        foreach (var (id, view) in _views)
+        {
+            if (_match.Sim.GetUnit(id) != null)
+                continue;
+
+            view.QueueFree();
+            _gone.Add(id);
+        }
+
+        foreach (int id in _gone)
+            _views.Remove(id);
+
+        _lastCleanup = (_match.Sim.Tick, _match.Selection.Version);
     }
 
     // Only observed soldiers enter these counts. No last-known group survives loss of sight.
@@ -200,6 +215,7 @@ public partial class UnitsView : Node2D
     }
 
     private bool _drewRoutes;
+    private (int Tick, int Selection) _lastCleanup = (-1, -1);
     /// <summary>The first frame is over: units appearing from now on are newcomers.</summary>
     private bool _started;
     private readonly HashSet<int> _newcomers = new();
@@ -258,7 +274,7 @@ public partial class UnitsView : Node2D
             if (_pathPoints.Count < 2)
                 continue;
 
-            DrawPolyline(_pathPoints.ToArray(), PathColor, 2f);
+            DrawPolyline(CollectionsMarshal.AsSpan(_pathPoints), PathColor, 2f, false);
             DrawRect(new Rect2(_pathPoints[^1] - Vector2.One * 2, Vector2.One * 4), PathColor);
         }
     }

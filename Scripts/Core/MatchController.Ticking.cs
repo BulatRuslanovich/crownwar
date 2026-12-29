@@ -51,7 +51,7 @@ public partial class MatchController
     public double StepMilliseconds { get; private set; }
 
     /// <summary>Fraction of the way from the previous tick to the next one, for smooth rendering.</summary>
-    public float InterpolationAlpha => (float)(_accumulator / Simulation.TickDuration);
+    public float InterpolationAlpha => (float)Math.Min(1, _accumulator / Simulation.TickDuration);
 
     private void ProcessLocal(double delta)
     {

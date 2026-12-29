@@ -21,7 +21,6 @@ public partial class Hud
 
     private void UpdateBuildingPanel()
     {
-        UpdateSelectionPanel();
         var building = _match.Selection.BuildingId is { } id ? _match.Sim.GetBuilding(id) : null;
         _buildingPanel.Visible = building != null;
         if (building == null)
@@ -280,7 +279,7 @@ public partial class Hud
             var button = new Button
             {
                 FocusMode = Control.FocusModeEnum.None,
-                Icon = Icons.Unit(typeId, FactionColors.Get(_match.LocalFactionId)),
+                Icon = UnitIcon(typeId),
                 // A quarter of the panel each, however many kinds are open: the grid never changes its look.
                 CustomMinimumSize = new Vector2(RecruitButtonWidth, 0),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,

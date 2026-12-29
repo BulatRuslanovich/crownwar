@@ -320,7 +320,7 @@ public partial class EffectsView : Node2D
                 case Kind.Chunks: DrawDebris(e, t, rng); break;
                 case Kind.Flash: DrawFlash(e, t); break;
                 case Kind.FireRing:
-                    DrawArc(e.Position, e.Size, 0, Mathf.Tau, 48, _match.Lit(e.Color) with { A = 0.6f * (1f - t) }, 1.5f);
+                    DrawArc(e.Position, e.Size, 0, Mathf.Tau, _overview ? 20 : 48, _match.Lit(e.Color) with { A = 0.6f * (1f - t) }, 1.5f);
                     break;
                 case Kind.Flames: DrawFlames(e, t, rng); break;
                 case Kind.Crater: DrawCrater(e, rng); break;
@@ -386,7 +386,7 @@ public partial class EffectsView : Node2D
     private void DrawImpact(Effect e, float t, EffectRandom rng)
     {
         DrawSetTransform(e.Position, 0f, new Vector2(1f, 0.5f));
-        DrawArc(Vector2.Zero, e.Size * (0.3f + 0.7f * t), 0f, Mathf.Tau, 32, DustColor with { A = 0.7f * (1f - t) }, 4f);
+        DrawArc(Vector2.Zero, e.Size * (0.3f + 0.7f * t), 0f, Mathf.Tau, _overview ? 16 : 32, DustColor with { A = 0.7f * (1f - t) }, 4f);
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
         for (int s = 0; s < (_overview ? 4 : 14); s++)
         {
@@ -480,7 +480,7 @@ public partial class EffectsView : Node2D
         for (int ring = 0; ring < 2; ring++)
         {
             float k = (t * 2f + ring * 0.5f) % 1f;
-            DrawArc(e.Position, 8f + e.Size * k, 0f, Mathf.Tau, 48, e.Color with { A = 1f - k }, 2f / _match.Camera.ZoomLevel);
+            DrawArc(e.Position, 8f + e.Size * k, 0f, Mathf.Tau, _overview ? 20 : 48, e.Color with { A = 1f - k }, 2f / _match.Camera.ZoomLevel);
         }
     }
 
@@ -528,6 +528,10 @@ public partial class EffectsView : Node2D
         _match.Disc.Draw(this, Vector2.Zero, e.Size, e.Color with { A = alpha });
         _match.Disc.Draw(this, new Vector2(-e.Size * 0.25f, -e.Size * 0.25f), e.Size * 0.45f, e.Color.Darkened(0.3f) with { A = alpha });
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+
+        if (_overview)
+            return; // the earth clods are less than one pixel high
+
         for (int s = 0; s < 10; s++)
         {
             var dir = Vector2.Right.Rotated(rng.NextSingle() * Mathf.Tau);
@@ -566,6 +570,10 @@ public partial class EffectsView : Node2D
                     _match.Lit(FlameColors[k]) with { A = 1f - life * 0.6f });
             }
         }
+
+        if (_overview)
+            return; // subpixel embers
+
         for (int s = 0; s < 8; s++)
         {
             var p = e.Position + new Vector2((rng.NextSingle() - 0.5f) * e.Size * 1.6f, -40f * t * (0.5f + rng.NextSingle()));

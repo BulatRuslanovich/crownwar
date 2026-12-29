@@ -49,6 +49,7 @@ public partial class UnitView : Node2D
     private Node2D _overlay = null!;
     private ArtLayout.UnitArt _art;
     private float _altitude;
+    private float _height;
     private bool _selected;
     private int _drawnHealth;
     private bool _facingLeft;
@@ -86,7 +87,7 @@ public partial class UnitView : Node2D
 
     public Unit Unit => _unit;
 
-    public void Initialize(Unit unit, Texture2D sheet, bool showOverlay)
+    public void Initialize(Unit unit, UnitSheets sheets, bool showOverlay)
     {
         _unit = unit;
         _art = ArtLayout.UnitArtOf(unit.Type.Id);
@@ -94,8 +95,9 @@ public partial class UnitView : Node2D
         _drawnHealth = unit.Health;
         // Every soldier breathes in his own time.
         _idleTime = unit.Id * 0.73f % BreathPeriod;
-        _sprite = MakeSprite(sheet);
-        _height = HeightOf(sheet, _art);
+        _sprite = MakeSprite(sheets.For(FactionColors.Get(unit.FactionId), _art.Big));
+        _height = sheets.HeightOf(_art);
+
         _overlay = new Node2D { Name = "Overlay", Visible = showOverlay };
         _overlay.Draw += DrawOverlay;
         AddChild(_overlay);
@@ -322,39 +324,6 @@ public partial class UnitView : Node2D
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
     }
 
-    /// <summary>How far above the feet the picture's head reaches (kinds differ in height; see <see cref="HeightOf"/>).</summary>
-    private float Height => _height;
-    private float _height;
-
-    /// <summary>The height of each kind's standing picture, measured once from its sheet.</summary>
-    private static readonly System.Collections.Generic.Dictionary<(bool Big, int Row), float> Heights = new();
-
-    /// <summary>
-    /// How far above the feet the kind's idle picture reaches: the first row from the top of its cell with a few drawn
-    /// pixels side by side (a helmet, a head), so a spear's thin point does not count.
-    /// </summary>
-    private static float HeightOf(Texture2D sheet, ArtLayout.UnitArt art)
-    {
-        if (Heights.TryGetValue((art.Big, art.Row), out float height))
-            return height;
-        using var image = sheet.GetImage();
-        int top = art.Feet.Y;
-        for (int y = 0; y < art.CellHeight && top == art.Feet.Y; y++)
-        {
-            int run = 0, best = 0;
-            for (int x = 0; x < art.CellWidth; x++)
-            {
-                run = image.GetPixel(ArtLayout.FrameIdle * art.CellWidth + x, art.Row * art.CellHeight + y).A > 0.5f ? run + 1 : 0;
-                best = Mathf.Max(best, run);
-            }
-            if (best >= 4)
-                top = y;
-        }
-        height = art.Feet.Y - top;
-        Heights[(art.Big, art.Row)] = height;
-        return height;
-    }
-
     private bool _compact;
 
     public void UpdateAppearance(bool compact, Color light)
@@ -387,7 +356,7 @@ public partial class UnitView : Node2D
             if (_unit.Rank > 1)
                 _overlay.DrawLine(point + new Vector2(-1, 2), point + new Vector2(-side * 5, 6), new Color("ffe189"), 1.4f);
         }
-        float y = -Height - 4;
+        float y = -_height - 4;
         DrawStars(y - 6);
         if (_unit.Health >= _unit.MaxHealth && !_selected)
             return;

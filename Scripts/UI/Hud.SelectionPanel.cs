@@ -7,7 +7,9 @@ namespace Warcrown.UI;
 /// <summary>The selected troops: how many of each kind, how many veterans and how healthy they are.</summary>
 public partial class Hud
 {
-    private (int Selection, int Count, int Veterans, int Text) _selectionShown = (-1, -1, -1, -1);
+    private (int Tick, int Selection, int Text) _selectionState = (-1, -1, -1);
+    private (int Selection, int Count, int Rank, int Text) _compositionState = (-1, -1, -1, -1);
+    private (int Count, int Veterans, int Text) _titleState = (-1, -1, -1);
     private readonly Label _troopHealth = new();
     private readonly Label _experience = new();
     private readonly HBoxContainer _medal = new();
@@ -59,7 +61,10 @@ public partial class Hud
     /// </summary>
     private void UpdateSelectionPanel()
     {
-        // Counted without building lists: this runs every frame.
+        int selection = _match.Selection.Version;
+        if (!Changed(ref _selectionState, (_match.Sim.Tick, selection, _textVersion)))
+            return;
+
         int count = 0, veterans = 0, health = 0, maxHealth = 0;
         Sim.Units.Unit? last = null;
         foreach (int id in _match.Selection.Ids)
@@ -75,36 +80,40 @@ public partial class Hud
         }
         _selectionPanel.Visible = count > 0 && _match.Selection.BuildingId == null;
         if (!_selectionPanel.Visible)
-        {
-            _shownComposition = "";
             return;
-        }
+
         _selectionHealth.Value = 100.0 * health / System.Math.Max(1, maxHealth);
         UpdateTroopStats(count == 1 ? last : null, health, maxHealth);
-        // Who is selected changes with the selection, or when one of them falls or earns a rank.
-        if (!Changed(ref _selectionShown, (_match.Selection.Version, count, veterans, _textVersion)))
-            return;
-        _selectionTitle.Text = veterans > 0 && count > 1
-            ? string.Format(Tr("HUD_SELECTED_VETERANS"), count, veterans)
-            : string.Format(Tr("HUD_SELECTED"), count);
-        var units = _match.Selection.Ids.Select(id => _match.Sim.GetUnit(id)).OfType<Sim.Units.Unit>().ToList();
 
-        var groups = units.GroupBy(u => u.Type.Id).OrderBy(g => g.Key).Select(g => (Id: g.Key, Count: g.Count())).ToList();
+        if (Changed(ref _titleState, (count, veterans, _textVersion)))
+        {
+            _selectionTitle.Text = veterans > 0 && count > 1
+                ? string.Format(Tr("HUD_SELECTED_VETERANS"), count, veterans)
+                : string.Format(Tr("HUD_SELECTED"), count);
+        }
+
+        // A veteran can gain another rank without changing the number of veterans.
         int rank = count == 1 ? last!.Rank : 0;
-        string composition = $"{_textVersion}:{rank}:" + string.Join(",", groups.Select(g => $"{g.Id}:{g.Count}"));
-        if (composition == _shownComposition)
+        if (!Changed(ref _compositionState, (selection, count, rank, _textVersion)))
             return;
-        _shownComposition = composition;
+
+        var groups = _match.Selection.Ids
+            .Select(id => _match.Sim.GetUnit(id))
+            .OfType<Sim.Units.Unit>()
+            .GroupBy(unit => unit.Type.Id)
+            .OrderBy(group => group.Key)
+            .Select(group => (group.First().Type, Count: group.Count()))
+            .ToList();
+
         foreach (var child in _selectionTypes.GetChildren())
             child.QueueFree();
-        foreach (var (id, ofType) in groups)
+        foreach (var (type, ofType) in groups)
         {
-            // The selected recruit may have been trained with doctrine modifiers.
-            var type = units.First(u => u.Type.Id == id).Type;
+            string id = type.Id;
             var button = new Button
             {
                 Text = groups.Count == 1 ? Names.Of(type) + $"  ×{ofType}" : $"×{ofType}",
-                Icon = Icons.Portrait(id, FactionColors.Get(_match.LocalFactionId)),
+                Icon = UnitIcon(id, portrait: true),
                 FocusMode = Control.FocusModeEnum.None,
                 TooltipText = HudText.DescribeUnitType(_match.Sim, type, recruiting: false) + "\n" + Tr("HUD_SELECT_ONLY_TYPE"),
             };
