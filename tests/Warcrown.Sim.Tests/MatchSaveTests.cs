@@ -1,3 +1,5 @@
+using System.Numerics;
+using Warcrown.Sim.Core;
 using Warcrown.Sim.Net;
 
 namespace Warcrown.Sim.Tests;
@@ -80,6 +82,54 @@ public class MatchSaveTests
 
         Assert.That(MatchSave.PrepareAppend(stream, old), Is.False);
         Assert.That(stream.ToArray(), Is.EqualTo(current));
+    }
+
+    [Test]
+    public void ReplacingACommandWithOneOfTheSameSizeBlocksResume()
+    {
+        static MemoryStream March(int x)
+        {
+            var stream = CreateSave();
+            var move = new MoveCommand(0, [4, 5], new Vector2(x, 15));
+            MatchSave.AppendFrames(stream, [new FrameMessage(3, [move], [], [])]);
+            stream.Position = 0;
+            return stream;
+        }
+
+        using var original = March(10);
+        var saved = MatchSave.Read(original)!;
+        Assert.That(MatchSave.PrepareAppend(original, saved), Is.True);
+
+        using var replacement = March(20);
+        var before = replacement.ToArray();
+        Assert.That(replacement.Length, Is.EqualTo(original.Length));
+        Assert.That(MatchSave.PrepareAppend(replacement, saved), Is.False);
+        Assert.That(replacement.ToArray(), Is.EqualTo(before));
+    }
+
+    [Test]
+    public void ReplacingAnEmptyFrameWithATakeoverBlocksResume()
+    {
+        using var original = CreateSave();
+        original.Position = 0;
+        var saved = MatchSave.Read(original)!;
+
+        using var replacement = new MemoryStream();
+        MatchSave.WriteHeader(replacement, saved.Version, Start, Players);
+        MatchSave.AppendFrames(replacement, [Frame(1), new FrameMessage(2, [], [1], [])]);
+
+        Assert.That(MatchSave.PrepareAppend(replacement, saved), Is.False);
+    }
+
+    [Test]
+    public void HostMustOccupyAHumanSeat()
+    {
+        using var stream = new MemoryStream();
+        var slots = new[] { Start.Slots[0] with { Kind = NetSlotKind.Bot }, Start.Slots[1] };
+        MatchSave.WriteHeader(stream, "1.0+x", Start with { Slots = slots }, [Players[1]]);
+        stream.Position = 0;
+
+        Assert.That(MatchSave.Read(stream), Is.Null);
     }
 
     [Test]

@@ -47,44 +47,76 @@ public static class MatchSave
     }
 
     /// <summary>Reads all consecutive frames. A broken header makes the whole save unusable.</summary>
-    public static SavedMatch? Read(Stream stream) => Read(stream, out _);
+    public static SavedMatch? Read(Stream stream)
+    {
+        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+        var header = ReadHeader(reader);
+        if (header == null)
+            return null;
+
+        var frames = new List<FrameMessage>();
+        while (ReadMessage(reader) is FrameMessage frame && frame.Tick == frames.Count + 1)
+            frames.Add(frame);
+
+        return header with { Frames = frames };
+    }
 
     /// <summary>
-    /// Recheck the file under the writer's lock in case it changed since the menu opened.
-    /// New frames must follow the last good record, or the next load will stop at the old damage.
+    /// Verify the selected history under the writer's lock before removing any incomplete tail.
+    /// Stream one frame at a time to avoid building a second copy of a long match.
     /// </summary>
     public static bool PrepareAppend(Stream stream, SavedMatch expected)
     {
         stream.Position = 0;
-        var current = Read(stream, out long validLength);
+        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+        var header = ReadHeader(reader);
 
-        if (current == null || current.Version != expected.Version
-            || current.Frames.Count != expected.Frames.Count
-            || !current.Players.SequenceEqual(expected.Players)
-            || !NetCodec.Encode(current.Start).SequenceEqual(NetCodec.Encode(expected.Start)))
+        if (header == null || header.Version != expected.Version
+            || !header.Players.SequenceEqual(expected.Players)
+            || !header.Start.Slots.SequenceEqual(expected.Start.Slots)
+            || header.Start with { Slots = expected.Start.Slots } != expected.Start)
+            return false;
+
+        foreach (var frame in expected.Frames)
+        {
+            if (ReadMessage(reader) is not FrameMessage current || !Matches(current, frame))
+                return false;
+        }
+
+        long validLength = stream.Position;
+        if (ReadMessage(reader) is FrameMessage next && next.Tick == expected.Frames.Count + 1)
             return false;
 
         if (validLength < stream.Length)
             stream.SetLength(validLength);
 
         stream.Position = validLength;
-
         return true;
     }
 
-    private static SavedMatch? Read(Stream stream, out long validLength)
+    private static bool Matches(FrameMessage current, FrameMessage expected)
     {
-        validLength = 0;
+        if (current.Tick != expected.Tick || current.Commands.Count != expected.Commands.Count)
+            return false;
 
+        // Most frames have no orders. Orders can contain nested unit lists, so compare those by value on the wire.
+        if (current.Commands.Count == 0)
+            return current.Takeovers.SequenceEqual(expected.Takeovers) && current.Returns.SequenceEqual(expected.Returns);
+
+        return NetCodec.Encode(current).AsSpan().SequenceEqual(NetCodec.Encode(expected));
+    }
+
+    private static SavedMatch? ReadHeader(BinaryReader reader)
+    {
         try
         {
-            using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
-
             if (reader.ReadUInt32() != Magic)
                 return null;
 
             string version = reader.ReadString();
-            if (ReadMessage(reader) is not StartMessage start)
+            if (ReadMessage(reader) is not StartMessage start
+                || start.Slots[start.YourFaction].Kind != NetSlotKind.Human
+                || start.Slots.Any(slot => slot.Kind == NetSlotKind.Empty))
                 return null;
 
             int count = reader.ReadInt32();
@@ -104,20 +136,7 @@ public static class MatchSave
                 players.Add(new SavedPlayer(faction, reader.ReadString(), reader.ReadString()));
             }
 
-            var frames = new List<FrameMessage>();
-
-            while (true)
-            {
-                if (stream.CanSeek)
-                    validLength = stream.Position;
-
-                if (ReadMessage(reader) is not FrameMessage frame || frame.Tick != frames.Count + 1)
-                    break;
-
-                frames.Add(frame);
-            }
-
-            return new SavedMatch(version, start, players, frames);
+            return new SavedMatch(version, start, players, Array.Empty<FrameMessage>());
         }
         catch (Exception e) when (e is FormatException or IOException)
         {
