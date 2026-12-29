@@ -3,6 +3,7 @@
 [CmdletBinding()]
 param(
     [string]$Godot = $env:GODOT4,
+    [string]$Relay,
     [switch]$SkipTests
 )
 
@@ -118,6 +119,16 @@ function New-VerifiedArchive([string]$Exe, [string]$Zip, [string]$Hash) {
     finally { $archive.Dispose() }
 }
 
+# Only the optional text asset contains the deployment address. The EXE and ZIP stay portable.
+if ($Relay) {
+    $address = $null
+    if ($Relay.Length -gt 400 -or $Relay -match '[^!-~]|[?#@\\]' -or
+        -not [Uri]::TryCreate($Relay, [UriKind]::Absolute, [ref]$address) -or
+        $address.Scheme -ne 'wss' -or $address.IsLoopback -or !$address.Host -or $address.Port -eq 0) {
+        throw 'Pass a public WSS address such as -Relay wss://play.example.org/ws.'
+    }
+}
+
 $project = Get-Content -LiteralPath "$root\project.godot" -Raw
 $version = [regex]::Match($project, '(?m)^config/version="(\d+\.\d+\.\d+)"').Groups[1].Value
 if (-not $version) { throw 'Set config/version in project.godot to MAJOR.MINOR.PATCH.' }
@@ -144,6 +155,9 @@ try {
     if (-not $SkipTests) {
         dotnet test tests/Warcrown.Sim.Tests -c Release --nologo --no-restore
         if ($LASTEXITCODE -ne 0) { throw 'Simulation tests failed.' }
+
+        dotnet test tests/Warcrown.Relay.Tests -c Release --nologo --no-restore
+        if ($LASTEXITCODE -ne 0) { throw 'Internet room tests failed.' }
     }
 
     $null = Invoke-CheckedProcess 'Import' $editor '--headless --path . --import'
@@ -170,14 +184,23 @@ try {
     $exeHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
     New-VerifiedArchive $exe $zip $exeHash
     $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-    Set-Content -LiteralPath $sums -Encoding Ascii -Value @(
-        "$exeHash  Warcrown.exe"
-        "$zipHash  Warcrown-windows-x64.zip"
-    )
+    $files = @($exe, $zip)
+    $hashes = @("$exeHash  Warcrown.exe", "$zipHash  Warcrown-windows-x64.zip")
+
+    if ($Relay) {
+        $serverFile = Join-Path $stage 'warcrown-server.txt'
+        Set-Content -LiteralPath $serverFile -Encoding Ascii -Value $address.AbsoluteUri
+        $serverHash = (Get-FileHash -LiteralPath $serverFile -Algorithm SHA256).Hash.ToLowerInvariant()
+        $hashes += "$serverHash  warcrown-server.txt"
+        $files += $serverFile
+    }
+
+    Set-Content -LiteralPath $sums -Encoding Ascii -Value $hashes
+    $files += $sums
 
     # Only replace verified artifacts. Leave unrelated files and earlier exports untouched.
     $release = [System.IO.Directory]::CreateDirectory((Join-Path $build 'release')).FullName
-    foreach ($file in $exe, $zip, $sums) {
+    foreach ($file in $files) {
         Move-Item -LiteralPath $file -Destination $release -Force
     }
 

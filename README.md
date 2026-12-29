@@ -8,7 +8,7 @@
 
 <p align="center">
   Medieval real-time strategy for 1–4 players<br>
-  <strong>Single player · LAN battles · Co-op defense</strong>
+  <strong>Single player · Online rooms · LAN · Co-op defense</strong>
 </p>
 
 <p align="center">
@@ -25,7 +25,7 @@
 
 [**Get Warcrown.exe**](https://github.com/BulatRuslanovich/crownwar/releases/latest/download/Warcrown.exe) and run it. The game, assets and .NET runtime are bundled in one file. If you prefer the [smaller ZIP](https://github.com/BulatRuslanovich/crownwar/releases/latest/download/Warcrown-windows-x64.zip), extract the same EXE before playing. English and Russian are available in **Settings**.
 
-| Mode | Solo | On the same network |
+| Mode | Solo | Online or over LAN |
 | --- | --- | --- |
 | **Battle** | Pick 1–3 opponents and a difficulty. Bring down their castles before they reach yours. | Build teams, play everyone for themselves or hold the line in a 15-minute siege. |
 | **Defense** | Prepare for four minutes, then defend the central citadel against waves of the horde. | Up to four players share the defense. The team's score is the number of waves defeated. |
@@ -58,9 +58,18 @@ Your outpost grows into a keep and then a royal castle as you finish barracks an
 
 ## Play with friends
 
-1. On one PC, open **Network game → Host a game**. On the others, select the lobby or enter the host's IP and choose **Join**.
-2. Pick colours, teams and starting positions. A majority vote generates a new map. In Battle, the host can fill open seats with bots.
-3. Everyone clicks **Ready**. The host starts a three-second countdown. Changing the setup clears ready checks.
+Use the **same game version** on every PC. Starting with Warcrown 1.3.0 you can play across networks with a room code. No account, VPN or port forwarding is required.
+
+1. The host opens **Network game → Internet → Create room** and clicks **Copy invite** below the lobby title.
+2. Friends open **Network game → Internet** and choose **Paste → Join**. They can also type the ten-character code without the hyphen.
+3. Choose colours, teams and starting positions. Everyone clicks **Ready**, then the host starts a three-second countdown.
+
+<p align="center">
+  <a href=".github/assets/internet-en.png"><img width="49%" src=".github/assets/internet-en.png" alt="Join by room code or invitation"></a>
+  <a href=".github/assets/lobby-en.png"><img width="49%" src=".github/assets/lobby-en.png" alt="Private lobby with teams and starting positions"></a>
+</p>
+
+**On the same network**, open **Network game → Local network → Host a game**. Friends choose a lobby or enter the host's IP address. This mode works offline.
 
 Press **P** to send gold, dispatch a caravan or lend a squad to a teammate. Hold **Tab** to check connection quality. Pending orders appear on the map while the game waits for confirmation.
 
@@ -84,11 +93,15 @@ Send 50–1,000 gold instantly for a 10% fee, or ship the full amount by caravan
 <details>
 <summary><strong>Finding a lobby and resuming a match</strong></summary>
 
-**Refresh** queries nearby hosts and your last eight successful IPv4 connections. **Recent** lets you reuse an address. If a lobby is missing or your VPN blocks broadcasts, try the host's IP directly. Warcrown uses UDP `47800` for gameplay, `47801` for announcements and `47802` for discovery and ping.
+**Online**, a full invitation includes the server address. A room code uses your selected server. With **Automatic**, the first connection reads the [server address from the latest release](https://github.com/BulatRuslanovich/crownwar/releases/latest/download/warcrown-server.txt). Share invitations only with your group.
 
-A client retries a dropped connection up to four times. **Back** cancels the retries. If the host also exited, the host can reopen **Network game** and continue the interrupted match. The host's save lives in `%APPDATA%\Godot\app_userdata\Warcrown\netmatch.save`.
+**Hosting your own server?** Click the server name to change it, or put a single line such as `wss://play.example.org/ws` in `warcrown-server.txt` next to the EXE. The same EXE works with different servers. See the [hosting guide](server/README.md).
 
-Use the same build on all PCs. Finish an interrupted game with the original build before updating. The save replays commands against the original simulation and [rules](Data/rules.json).
+**On LAN**, **Refresh** queries nearby hosts and your last eight successful IPv4 connections. **Recent** lets you reuse an address. If a lobby is missing or your VPN blocks broadcasts, try the host's IP directly. Warcrown uses UDP `47800` for gameplay, `47801` for announcements and `47802` for discovery and ping.
+
+A client retries a dropped connection up to four times. **Back** cancels the retries. If the host exited, they can choose the same connection mode under **Network game** and resume the match. The online room keeps its code. Guests should rejoin from the same Windows profile. The key in `rejoin.cfg` is tied to that room and server. The host's save lives in `%APPDATA%\Godot\app_userdata\Warcrown\netmatch.save`.
+
+Use the same build on all PCs. Version 1.3.0 can resume a 1.2.0 network save with matching rules. The save replays commands against the original simulation and [rules](Data/rules.json).
 
 </details>
 
@@ -109,14 +122,15 @@ Use the same build on all PCs. Finish an interrupted game with the original buil
 
 ## Build from source
 
-Use **Godot 4.7.2 .NET** and the **.NET 10 SDK**. The game and [simulation](sim/Warcrown.Sim/) target .NET 8. The [test suite](tests/Warcrown.Sim.Tests/) targets .NET 10.
+Use **Godot 4.7.2 .NET** and the **.NET 10 SDK**. The game and [simulation](sim/Warcrown.Sim/) target .NET 8. The [room server](server/README.md) and [tests](tests/) target .NET 10.
 
 ```sh
 dotnet build warcrown.sln
 dotnet test tests/Warcrown.Sim.Tests -c Release
+dotnet test tests/Warcrown.Relay.Tests -c Release
 ```
 
-Open [project.godot](project.godot) in the .NET editor and press **F5**. The simulation runs at 20 ticks per second. In LAN matches each PC processes the same commands. [Godot](Scripts/) draws the world between ticks.
+Open [project.godot](project.godot) in the .NET editor and press **F5**. The simulation runs at 20 ticks per second. In multiplayer matches each PC processes the same commands. [Godot](Scripts/) draws the world between ticks.
 
 <details>
 <summary><strong>Export a portable Windows x64 build</strong></summary>
@@ -127,7 +141,7 @@ Install the matching 4.7.2 .NET export templates and run the [release script](to
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\build-release.ps1
 ```
 
-Pass `-Godot "D:\Godot\Godot_v4.7.2-stable_mono_win64_console.exe"` or set `GODOT4` to select the editor. The script runs the tests, navigates the menu, starts the exported game and verifies the archived EXE against its SHA-256 hash. Outputs go to `build\release`. Use `-SkipTests` for a local export without the simulation and menu tests.
+Pass `-Godot "D:\Godot\Godot_v4.7.2-stable_mono_win64_console.exe"` or set `GODOT4` to select the editor. The script runs the tests, navigates the menu, starts the exported game and verifies the archived EXE against its SHA-256 hash. Outputs go to `build\release`. Pass `-Relay wss://play.example.org/ws` to generate an optional server address file as a separate release asset. Use `-SkipTests` for a local export without the simulation, room and menu tests.
 
 </details>
 
