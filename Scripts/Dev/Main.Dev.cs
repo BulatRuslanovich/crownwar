@@ -96,10 +96,14 @@ public partial class Main
             if (int.TryParse(DevTools.Arg(args, "--show-help"), out int chapter))
             {
                 menu.ShowHelp();
-                var button = menu.GetNode<Control>("HowToPlay/Center/Panel/Rows/Chapters").GetChild<Button>(chapter - 1);
-                button.ButtonPressed = true;
-                button.EmitSignal(BaseButton.SignalName.Pressed);
-                button.GrabFocus();
+                var chapters = menu.GetNode<Control>("HowToPlay/Center/Panel/Rows/Chapters");
+                if (chapter >= 1 && chapter <= chapters.GetChildCount())
+                {
+                    var button = chapters.GetChild<Button>(chapter - 1);
+                    button.ButtonPressed = true;
+                    button.EmitSignal(BaseButton.SignalName.Pressed);
+                    button.GrabFocus();
+                }
             }
 
             if (DevTools.Has(args, "--show-settings"))

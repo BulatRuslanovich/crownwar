@@ -133,6 +133,8 @@ public static class DevTools
 
         if (args.Contains("--demo-flyers"))
             DemoFlyers(match);
+        if (args.Contains("--demo-hide-hud"))
+            match.GetNode<UI.Hud>("Hud").Visible = false;
         if (args.Contains("--pause"))
             match.SetPaused(true);
 

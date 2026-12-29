@@ -253,7 +253,7 @@ public partial class MatchController : Node2D
         return Sim.Defense is { } defense ? Sim.GetBuilding(defense.CitadelId)?.Position : null;
     }
 
-    /// <summary>The pause menu is open. In a network game the world keeps running behind it.</summary>
+    /// <summary>The host confirms a network pause, so the local menu can open before the simulation stops.</summary>
     public bool IsPaused => Net != null ? _pauseMenu.Visible : GetTree().Paused;
 
     /// <summary>Freezes the match (simulation, camera, input) while menus stay responsive.</summary>
