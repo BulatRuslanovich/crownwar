@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using Godot;
 using Warcrown.Sim.Core;
@@ -29,11 +28,7 @@ public partial class MatchController
             {
                 if (e is AttackLanded hit)
                     _lastFight = hit.Position;
-                _unitsView.OnSimEvent(e);
-                _buildingsView.OnSimEvent(e);
-                _groundEffects.OnSimEvent(e);
-                _airEffects.OnSimEvent(e);
-                _weather.OnSimEvent(e);
+                ShowWorldEvent(e);
             }
             UpdateShowcase(delta);
             return;
@@ -44,8 +39,9 @@ public partial class MatchController
             if (e is AttackLanded hit)
                 HeatUp(hit);
             Stats.OnSimEvent(e, Sim);
-            if (Net is { LogChecksums: true } && e is PeaceOffered or PeaceRefused or PeaceMade or WarDeclared or WarBegan or DiplomacyRejected or AidSent or AidRejected or CaravanEnded)
-                GD.Print($"[net] tick {Sim.Tick}: {e}"); // both copies' logs must agree on these
+            if (Net is { LogChecksums: true } && e is PeaceOffered or PeaceRefused or PeaceMade or WarDeclared
+                or WarBegan or DiplomacyRejected or AidSent or AidRejected or CaravanEnded)
+                GD.Print($"[net] tick {Sim.Tick}: {e}");
             _hud.OnSimEvent(e);
             _alerts.OnSimEvent(e, Sim.Tick);
             _endScreen.OnSimEvent(e);
@@ -58,14 +54,19 @@ public partial class MatchController
             if (!CanSee(e))
                 continue; // a fight in the fog makes no sparks or sounds
             ShakeFor(e);
-            _unitsView.OnSimEvent(e);
-            _buildingsView.OnSimEvent(e);
-            _groundEffects.OnSimEvent(e);
-            _airEffects.OnSimEvent(e);
-            _weather.OnSimEvent(e);
+            ShowWorldEvent(e);
             _sounds.OnSimEvent(e);
         }
         UpdateBattleMood();
+    }
+
+    private void ShowWorldEvent(SimEvent e)
+    {
+        _unitsView.OnSimEvent(e);
+        _buildingsView.OnSimEvent(e);
+        _groundEffects.OnSimEvent(e);
+        _airEffects.OnSimEvent(e);
+        _weather.OnSimEvent(e);
     }
 
     /// <summary>Whether the player may see (and hear) where an event happened.</summary>

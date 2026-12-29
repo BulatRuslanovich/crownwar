@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using Warcrown.Core;
 using Warcrown.Sim.AI;
 using Warcrown.Sim.Core;
 using Warcrown.Sim.Net;
@@ -192,14 +191,7 @@ public partial class NetSession
         else BroadcastLobby();
     }
 
-    /// <summary>Host: start the match. Empty slots are dropped; slot order becomes faction order.</summary>
-    internal void StartDevMatch()
-    {
-        if (!OS.IsDebugBuild()) return;
-        for (int i = 0; i < Slots.Count; i++) Slots[i] = Slots[i] with { Ready = true };
-        BeginCountdown();
-    }
-
+    /// <summary>Assign factions only to occupied seats, preserving lobby order.</summary>
     private void StartMatch()
     {
         if (!IsHost || InMatch || !CanStart)
@@ -233,29 +225,7 @@ public partial class NetSession
         switch (message)
         {
             case HelloMessage hello when !_greeted.Contains(from):
-                if (hello.Version != GameVersion.Network)
-                    Reject(from, "NET_REJECT_VERSION");
-                else if (InMatch && ReturningFaction(hello) is { } back)
-                {
-                    _greeted.Add(from);
-                    _factionOfPeer[from] = back;
-                    _departed.Remove(back);
-                    _returning.Add(back);
-                    PlayerRejoining?.Invoke(from, back);
-                }
-                else if (InMatch)
-                    Reject(from, "NET_REJECT_STARTED");
-                else if (Slots.FindIndex(s => s.Kind == NetSlotKind.Empty) is var free and >= 0)
-                {
-                    _greeted.Add(from);
-                    Slots[free] = Slots[free] with
-                    {
-                        Kind = NetSlotKind.Human, Name = Trim(hello.Name), PeerId = from, Color = FreeColor(free)
-                    };
-                    LobbyChanged();
-                }
-                else
-                    Reject(from, "NET_REJECT_FULL");
+                AcceptPlayer(from, hello);
                 break;
             case LobbyChoiceMessage choice when !InMatch && _greeted.Contains(from):
                 ApplyChoice(Slots.FindIndex(s => s.PeerId == from), choice);
@@ -274,6 +244,49 @@ public partial class NetSession
                 MessageReceived?.Invoke(from, message);
                 break;
         }
+    }
+
+    private void AcceptPlayer(int peer, HelloMessage hello)
+    {
+        if (hello.Version != GameVersion.Network)
+        {
+            Reject(peer, "NET_REJECT_VERSION");
+            return;
+        }
+
+        if (InMatch)
+        {
+            if (ReturningFaction(hello) is not { } faction)
+            {
+                Reject(peer, "NET_REJECT_STARTED");
+                return;
+            }
+
+            _greeted.Add(peer);
+            _factionOfPeer[peer] = faction;
+            _departed.Remove(faction);
+            _returning.Add(faction);
+            PlayerRejoining?.Invoke(peer, faction);
+            return;
+        }
+
+        int free = Slots.FindIndex(slot => slot.Kind == NetSlotKind.Empty);
+        if (free < 0)
+        {
+            Reject(peer, "NET_REJECT_FULL");
+            return;
+        }
+
+        _greeted.Add(peer);
+        Slots[free] = Slots[free] with
+        {
+            Kind = NetSlotKind.Human,
+            Name = Trim(hello.Name),
+            PeerId = peer,
+            Color = FreeColor(free),
+        };
+
+        LobbyChanged();
     }
 
     private void BroadcastLobby()

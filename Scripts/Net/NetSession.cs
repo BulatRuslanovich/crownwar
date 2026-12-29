@@ -160,8 +160,7 @@ public partial class NetSession : Node
         _players.Clear();
         _departed.Clear();
         _early.Clear();
-        _delayed.Clear();
-        _lastDueMs = 0;
+        ResetDelayQueue();
         _connectingFor = 0;
         StartedWith = null;
         Resumed = null;

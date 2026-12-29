@@ -10,44 +10,7 @@ using SimVector2 = System.Numerics.Vector2;
 
 namespace Warcrown.Dev;
 
-/// <summary>
-/// Developer command-line options (passed after "--"), used for automated screenshots and smoke runs.
-/// Demo options skip the main menu and start a match right away.
-///   --no-music               keep game sounds without the soundtrack for this run
-///   --skip-menu              start a default match without the menu
-///   --screenshot=&lt;file.png&gt;   save a screenshot after --screenshot-delay seconds (default 2) and quit
-///   --zoom-index=&lt;n&gt;         start at camera zoom step n (0 = farthest)
-///   --seed=&lt;n&gt;               fixed seed for start positions
-///   --demo-gold=&lt;n&gt;          give the player n extra gold (for visual checks only)
-///   --demo-build             order a barracks, a tower, a watchtower and a catapult next to the player's castle
-///   --demo-recruit=&lt;n&gt;       select the player's castle and order n recruits there
-///   --demo-move=&lt;x&gt;,&lt;y&gt;      select all player units and order them to advance to tile (x, y)
-///   --demo-camera=&lt;x&gt;,&lt;y&gt;    center the camera on tile (x, y)
-///   --demo-army=&lt;n&gt;          stress test: n player units and n enemy units (every kind) clash on screen
-///   --demo-march=&lt;n&gt;         send n friendly units across the screen without an opposing army
-///   --demo-kingdom=&lt;1-3&gt; build a settlement through ordinary commands before the first frame
-///   --demo-siege[=1..4]       enemy trebuchets fire at the barracks (four destroy it, fewer show damage)
-///   --demo-repair             put engineers beside the barracks during a siege
-///   --demo-night             advance to the first night
-///   --demo-sunset            advance to dusk
-///   --demo-lineup            line up troops in front of the castle for art comparisons
-///   --demo-flyers            griffins and a dragon of the player's fly at enemy archers and soldiers near the camera
-///   --pause                  open the pause menu right away
-///   --debug-hud              show the developer overlay (F3 toggles it in game)
-///   --demo-end=victory|defeat show the end screen (view only, the match goes on)
-///   --demo-end-delay=&lt;s&gt;     show it only after s seconds of game time
-///   --demo-autoplay          a Hard bot plays the player's faction (to watch a match unfold)
-///   --demo-time-scale=&lt;x&gt;    run the game x times faster (timers, including --screenshot-delay, scale too)
-///   --demo-select=&lt;type&gt;     right before the screenshot, select the player's first building of that type (e.g. mine)
-///   --hover-info             with --demo-select, hold the cursor on the panel's "i" so its tooltip shows
-///   --demo-upgrade           keep upgrading the player's finished towers and mines to their highest level
-///   --demo-no-fog            show the whole map (no fog of war)
-///   --demo-scoreboard        keep the players table (Tab) open
-///   --demo-diplomacy         open the diplomacy panel (P)
-///   --demo-far-build         order a barracks far from the player's troops (a soldier walks over to build it)
-///   --demo-defense[=&lt;n&gt;]     a Defense match for n sides (default 1): you and n-1 bots hold the citadel
-///   --perf-log=&lt;s&gt;           measure s seconds of frames (vsync off, after a warm-up), print the numbers and quit
-/// </summary>
+/// <summary>Debug scenarios for screenshots and profiling. See docs/reference.ru.md for the commands.</summary>
 public static class DevTools
 {
     /// <summary>Whether a flag (an option without a value) was given.</summary>
@@ -158,13 +121,16 @@ public static class DevTools
         {
             // After a while of play (game time), so the end screen has a match to show.
             double delay = Arg(args, "--demo-end-delay") is { } d ? double.Parse(d, CultureInfo.InvariantCulture) : 0;
+            void ShowResult() => match.GetNode<UI.EndScreen>("EndScreen")
+                .OnSimEvent(new MatchEnded(end == "victory" ? match.LocalTeam : -1));
+
             if (delay <= 0)
-                match.PreviewEndScreen(victory: end == "victory");
+                ShowResult();
             else
                 match.GetTree().CreateTimer(delay).Timeout += () =>
                 {
                     if (Godot.GodotObject.IsInstanceValid(match))
-                        match.PreviewEndScreen(victory: end == "victory");
+                        ShowResult();
                 };
         }
         if (args.Contains("--debug-hud"))

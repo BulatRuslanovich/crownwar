@@ -3,7 +3,6 @@ using Warcrown.Sim.Combat;
 using Warcrown.Sim.Core;
 using Warcrown.Sim.Units;
 using Warcrown.Sim.World;
-using static Warcrown.Sim.Tests.TestSim;
 
 namespace Warcrown.Sim.Tests;
 

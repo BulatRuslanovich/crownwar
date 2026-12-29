@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using Godot;
 using Warcrown.Audio;
@@ -8,7 +7,6 @@ using Warcrown.Interaction;
 using Warcrown.Net;
 using Warcrown.Sim.AI;
 using Warcrown.Sim.Core;
-using Warcrown.Sim.Net;
 using Warcrown.Sim.World;
 using Warcrown.Buildings;
 using Warcrown.UI;
@@ -265,10 +263,6 @@ public partial class MatchController : Node2D
 
     /// <summary>A network game cannot go on (desync, host gone): show why and offer the way out.</summary>
     public void ShowNetworkProblem(string reasonKey) => _endScreen.ShowProblem(reasonKey);
-
-    /// <summary>Dev-only: shows the end screen as if the match had ended, without touching the simulation.</summary>
-    public void PreviewEndScreen(bool victory) =>
-        _endScreen.OnSimEvent(new MatchEnded(victory ? LocalTeam : -1));
 
     public void RequestRestart() => RestartRequested?.Invoke();
 

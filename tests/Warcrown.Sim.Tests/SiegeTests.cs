@@ -1,7 +1,6 @@
 using System.Numerics;
 using Warcrown.Sim.Buildings;
 using Warcrown.Sim.Core;
-using Warcrown.Sim.Units;
 using static Warcrown.Sim.Tests.TestSim;
 
 namespace Warcrown.Sim.Tests;

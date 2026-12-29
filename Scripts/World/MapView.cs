@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Godot;
-using Warcrown.Core;
 using Warcrown.Sim.World;
 
 namespace Warcrown.World;

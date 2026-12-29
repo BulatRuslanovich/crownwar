@@ -1,6 +1,5 @@
 using System.Linq;
 using Godot;
-using Warcrown.Core;
 
 namespace Warcrown.UI;
 

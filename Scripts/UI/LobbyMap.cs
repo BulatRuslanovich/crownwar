@@ -22,11 +22,14 @@ public partial class LobbyMap : Control
         {
             _key = key;
             _map = MapGenerator.Generate(session.MapSeed, players, session.Mode, session.Options.Preset);
+            _terrain?.Dispose();
             _terrain = Minimap.TerrainTexture(_map.Grid, _map.BiomeAt);
             TextureFilter = TextureFilterEnum.Nearest;
         }
         QueueRedraw();
     }
+
+    public override void _ExitTree() => _terrain?.Dispose();
 
     public override void _Draw()
     {

@@ -144,6 +144,25 @@ public partial class MatchController
     /// </summary>
     private void ApplyFrame(NetMatchDriver net, FrameMessage frame, bool replaying)
     {
+        if (frame.Returns.Count != 0 || _returnAt.Count != 0)
+            ApplyPlayerReturns(net, frame, replaying);
+
+        foreach (var command in frame.Commands)
+            Sim.Issue(command);
+        foreach (int faction in frame.Takeovers)
+        {
+            if (_bots.Any(b => b.FactionId == faction && b.CommandSink == null))
+                continue;
+            AddBot(faction, BotDifficulty.Normal);
+            if (!replaying)
+                _hud.ShowNotice(string.Format(Tr("NET_PLAYER_LEFT"), Names.Faction(faction)));
+        }
+        StepOnce();
+        net.AfterStep(Sim.Tick, Sim, sendInput: !replaying);
+    }
+
+    private void ApplyPlayerReturns(NetMatchDriver net, FrameMessage frame, bool replaying)
+    {
         foreach (var ret in frame.Returns)
             _returnAt[ret.Faction] = ret.FromTick;
         foreach (var (faction, _) in _returnAt.Where(r => r.Value == frame.Tick).ToList())
@@ -159,18 +178,6 @@ public partial class MatchController
                     ? Tr("NET_YOU_RETURNED")
                     : string.Format(Tr("NET_PLAYER_RETURNED"), Names.Faction(faction)));
         }
-        foreach (var command in frame.Commands)
-            Sim.Issue(command);
-        foreach (int faction in frame.Takeovers)
-        {
-            if (_bots.Any(b => b.FactionId == faction && b.CommandSink == null))
-                continue;
-            AddBot(faction, BotDifficulty.Normal);
-            if (!replaying)
-                _hud.ShowNotice(string.Format(Tr("NET_PLAYER_LEFT"), Names.Faction(faction)));
-        }
-        StepOnce();
-        net.AfterStep(Sim.Tick, Sim, sendInput: !replaying);
     }
 
     private void StepOnce()

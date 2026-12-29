@@ -1,4 +1,3 @@
-using Warcrown.Sim.Buildings;
 using Warcrown.Sim.Core;
 using Warcrown.Sim.World;
 using static Warcrown.Sim.Tests.TestSim;

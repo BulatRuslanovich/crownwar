@@ -9,13 +9,12 @@ namespace Warcrown.Sim.Tests;
 /// </summary>
 public class TranslationsTests
 {
-    private static List<List<string>> ReadCsv(string text, out int physicalLines)
+    private static List<List<string>> ReadCsv(string text)
     {
         var records = new List<List<string>>();
         var field = new StringBuilder();
         var record = new List<string>();
         bool quoted = false;
-        physicalLines = 1;
         for (int i = 0; i < text.Length; i++)
         {
             char c = text[i];
@@ -29,11 +28,7 @@ public class TranslationsTests
                 else if (c == '"')
                     quoted = false;
                 else
-                {
-                    if (c == '\n')
-                        physicalLines++;
                     field.Append(c);
-                }
                 continue;
             }
             switch (c)
@@ -46,7 +41,6 @@ public class TranslationsTests
                     field.Clear();
                     break;
                 case '\n':
-                    physicalLines++;
                     record.Add(field.ToString());
                     field.Clear();
                     records.Add(record);
@@ -72,12 +66,13 @@ public class TranslationsTests
     public void StringsFileIsWellFormed()
     {
         string text = File.ReadAllText(Path.Combine(TestMaps.ProjectRoot(), "Translations", "strings.csv"));
-        var records = ReadCsv(text, out _);
+        var records = ReadCsv(text);
 
         Assert.That(records[0], Is.EqualTo(new[] { "keys", "en", "ru" }));
         foreach (var record in records)
         {
             Assert.That(record, Has.Count.EqualTo(3), $"record '{record[0]}' must have key, en and ru");
+            Assert.That(record.Any(string.IsNullOrWhiteSpace), Is.False, $"empty field in '{record[0]}'");
             Assert.That(record.Any(f => f.Contains('\n')), Is.False,
                 $"record '{record[0]}' spans several lines (a broken quote?); write line breaks as \\n");
         }
@@ -90,7 +85,7 @@ public class TranslationsTests
     {
         string text = File.ReadAllText(Path.Combine(TestMaps.ProjectRoot(), "Translations", "strings.csv"));
         var placeholder = new Regex(@"\{(\d+)(:[^}]*)?\}");
-        foreach (var record in ReadCsv(text, out _).Skip(1))
+        foreach (var record in ReadCsv(text).Skip(1))
         {
             var en = placeholder.Matches(record[1]).Select(m => m.Groups[1].Value).Distinct().Order();
             var ru = placeholder.Matches(record[2]).Select(m => m.Groups[1].Value).Distinct().Order();
