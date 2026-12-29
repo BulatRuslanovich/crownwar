@@ -38,16 +38,19 @@ public partial class EndScreen : CanvasLayer
     public void Initialize(MatchController match)
     {
         _match = match;
-        _title = GetNode<Label>("Dim/Center/Panel/Rows/Title");
-        _stats = GetNode<Label>("Dim/Center/Panel/Rows/Stats");
+        var rows = GetNode<VBoxContainer>("Dim/Center/Panel/Rows");
+        var buttons = rows.GetNode<Control>("Buttons");
+        _title = rows.GetNode<Label>("Title");
+        _stats = rows.GetNode<Label>("Stats");
         _stats.HorizontalAlignment = HorizontalAlignment.Center;
-        _watch = GetNode<Button>("Dim/Center/Panel/Rows/Buttons/Watch");
-        _restart = GetNode<Button>("Dim/Center/Panel/Rows/Buttons/Restart");
-        _restart.Pressed += () => _match.RequestRestart();
+        _watch = buttons.GetNode<Button>("Watch");
+        _restart = buttons.GetNode<Button>("Restart");
+        _restart.Pressed += _match.RequestRestart;
         _restart.Visible = _match.Net == null; // a network match cannot be replayed alone
-        (_menuButton = GetNode<Button>("Dim/Center/Panel/Rows/Buttons/Menu")).Pressed += () => _match.RequestMenu();
+        _menuButton = buttons.GetNode<Button>("Menu");
+        _menuButton.Pressed += _match.RequestMenu;
         _watch.Pressed += () => Visible = false;
-        BuildDetails(GetNode<VBoxContainer>("Dim/Center/Panel/Rows"));
+        BuildDetails(rows);
         Visible = false;
     }
 

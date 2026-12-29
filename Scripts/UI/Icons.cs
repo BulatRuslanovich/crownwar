@@ -10,12 +10,13 @@ namespace Warcrown.UI;
 /// </summary>
 public static class Icons
 {
-    public enum Symbol { Heart, Medal, Sun, Moon, Hammer, Flag, Sword, Heal, Boot, Dice, Book, Gear, Shield }
+    public enum Symbol { Heart, Medal, Sun, Moon, Hammer, Flag, Sword, Heal, Boot, Dice, Book, Gear, Shield, Copy }
 
     public static Texture2D Glyph(Symbol symbol)
     {
         string[] pixels = symbol switch
         {
+            Symbol.Copy => new[] { "++++++...", "+....+...", "+..######", "+..#....#", "+..#....#", "+..#....#", "+++#....#", "...#....#", "...######" },
             Symbol.Dice => new[] { ".+++++++.", "+#######+", "+#..##.##", "+#..#####", "+###.####", "+#####..#", "+#.###..#", "+########", ".#######." },
             Symbol.Book => new[] { ".........", ".++...++.", "++++.++++", "+##+#+##+", "+##+#+##+", "+##+#+##+", "++++#++++", "...###...", "........." },
             Symbol.Gear => new[] { "...+++...", ".+.###.+.", ".++###++.", "++#...##+", "+##...###", "+##...###", ".#######.", ".#.###.#.", "...###..." },

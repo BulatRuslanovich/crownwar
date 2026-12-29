@@ -110,6 +110,15 @@ public partial class NetMenu : Control
         _host.GrabFocus();
     }
 
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        if (@event is not InputEventKey { PhysicalKeycode: Key.Escape, Pressed: true, Echo: false })
+            return;
+
+        GetViewport().SetInputAsHandled();
+        BackRequested?.Invoke();
+    }
+
     public override void _Process(double delta)
     {
         if (_retry != null && _retryIn >= 0 && (_retryIn -= delta) <= 0)

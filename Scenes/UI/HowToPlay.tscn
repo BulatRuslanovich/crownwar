@@ -37,9 +37,14 @@ layout_mode = 2
 text = "HELP_TITLE"
 horizontal_alignment = 1
 
-[node name="Text" type="RichTextLabel" parent="Center/Panel/Rows"]
-custom_minimum_size = Vector2(720, 440)
+[node name="Chapters" type="HBoxContainer" parent="Center/Panel/Rows"]
 layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Text" type="RichTextLabel" parent="Center/Panel/Rows"]
+custom_minimum_size = Vector2(820, 468)
+layout_mode = 2
+theme_override_constants/line_separation = 1
 bbcode_enabled = true
 scroll_following = false
 

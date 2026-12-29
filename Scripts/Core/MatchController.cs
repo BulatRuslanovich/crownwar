@@ -218,15 +218,29 @@ public partial class MatchController : Node2D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (IsShowcase)
+        if (IsShowcase || IsPaused || @event is not InputEventKey { Pressed: true, Echo: false } key)
             return;
-        // Space jumps the camera to the latest attack on the player.
-        if (@event is InputEventKey { PhysicalKeycode: Key.Space, Pressed: true, Echo: false }
-            && _alerts.LastPosition is { } position)
+
+        var target = key.PhysicalKeycode switch
+        {
+            Key.Space => _alerts.LastPosition,
+            Key.Home => HomePosition(),
+            _ => null,
+        };
+
+        if (target is { } position)
         {
             Camera.CenterOn(SimConvert.ToWorld(position));
             GetViewport().SetInputAsHandled();
         }
+    }
+
+    private System.Numerics.Vector2? HomePosition()
+    {
+        if (Sim.GetFaction(LocalFactionId) is { } player && Sim.GetBuilding(player.CapitalId) is { } capital)
+            return capital.Position;
+
+        return Sim.Defense is { } defense ? Sim.GetBuilding(defense.CitadelId)?.Position : null;
     }
 
     /// <summary>The pause menu is open. In a network game the world keeps running behind it.</summary>

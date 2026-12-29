@@ -76,8 +76,26 @@ public partial class Main
             if (lang is "en" or "ru")
                 TranslationServer.SetLocale(lang);
         }
-        if (DevTools.Has(args, "--show-help") && _screen is MainMenu shown)
-            Callable.From(shown.ShowHelp).CallDeferred();
+        if (_screen is MainMenu menu)
+        {
+            if (DevTools.Has(args, "--show-defense"))
+                menu.GetNode<Button>("Center/Panel/Rows/Modes/Defense").ButtonPressed = true;
+
+            if (DevTools.Has(args, "--show-help"))
+                Callable.From(menu.ShowHelp).CallDeferred();
+
+            if (int.TryParse(DevTools.Arg(args, "--show-help"), out int chapter))
+            {
+                menu.ShowHelp();
+                var button = menu.GetNode<Control>("HowToPlay/Center/Panel/Rows/Chapters").GetChild<Button>(chapter - 1);
+                button.ButtonPressed = true;
+                button.EmitSignal(BaseButton.SignalName.Pressed);
+                button.GrabFocus();
+            }
+
+            if (DevTools.Has(args, "--show-settings"))
+                menu.GetNode<Button>("Center/Panel/Rows/Utilities/Settings").EmitSignal(BaseButton.SignalName.Pressed);
+        }
         if (DevTools.Has(args, "--smoke-flow"))
             _ = RunSmokeFlow();
         if (DevTools.Arg(args, "--screenshot") is { } screenshot)
@@ -191,68 +209,6 @@ public partial class Main
         session.StartDevMatch();
     }
 
-    /// <summary>
-    /// Dev-only (--smoke-flow): menu → match → pause → restart → main menu → match → main menu → Defense match → quit,
-    /// to catch errors in screen switching without clicking through it by hand.
-    /// </summary>
-    private async System.Threading.Tasks.Task RunSmokeFlow()
-    {
-        async System.Threading.Tasks.Task Wait(double seconds) =>
-            await ToSignal(GetTree().CreateTimer(seconds, processAlways: true), SceneTreeTimer.SignalName.Timeout);
-
-        await Wait(0.5);
-        var menu = _ui.GetNode<Control>("MainMenu/Center/Panel/Rows");
-        var second = menu.GetNode("Grid/Bots").GetChild<Button>(1);
-        second.ButtonPressed = true;
-        second.EmitSignal(BaseButton.SignalName.Pressed);
-        menu.GetNode<Button>("Grid/Map/Roll").EmitSignal(BaseButton.SignalName.Pressed);
-        var seed = menu.GetNode<LineEdit>("Grid/Map/Seed");
-        if (!int.TryParse(seed.Text, out int rolled) || rolled <= 0)
-        {
-            GD.PushError("Smoke flow: the dice button did not supply a valid seed.");
-            GetTree().Quit(1);
-            return;
-        }
-        seed.Text = "11";
-        menu.GetNode<OptionButton>("Grid/Difficulty").Selected = System.Array.IndexOf(Difficulties.All, BotDifficulty.Hard);
-        menu.GetNode<Button>("Start").EmitSignal(BaseButton.SignalName.Pressed);
-        if (_screen is not MatchController match || match.Config.BotCount != 2 || match.ActualSeed != 11)
-        {
-            GD.PushError("Smoke flow: the battle did not use the selected setup.");
-            GetTree().Quit(1);
-            return;
-        }
-        await Wait(1.0);
-        match.Selection.SelectBuilding(match.Sim.GetFaction(match.LocalFactionId)!.CapitalId);
-        var home = match.Camera.Position;
-        match.Camera.SetZoomIndex(0);
-        await Wait(0.3);
-        // Switch between the overview batches and individual units, then leave and return.
-        match.Selection.Select(match.Sim.Units.Where(u => u.FactionId == match.LocalFactionId).Select(u => u.Id), false);
-        await Wait(0.2);
-        match.Selection.Clear();
-        await Wait(0.2);
-        match.Camera.SetZoomIndex(3);
-        match.Camera.CenterOn(Vector2.Zero);
-        await Wait(0.2);
-        match.Camera.CenterOn(home);
-        await Wait(0.2);
-        match.SetPaused(true);
-        await Wait(0.5);
-        match.RequestRestart();
-        await Wait(1.0);
-        ((MatchController)_screen!).RequestMenu();
-        await Wait(0.5);
-        StartMatch(MatchConfig.Default);
-        await Wait(1.0);
-        ((MatchController)_screen!).RequestMenu();
-        await Wait(0.5);
-        StartMatch(MatchConfig.Single(1, Sim.AI.BotDifficulty.Normal, 12) with { Mode = Sim.Core.MatchMode.Defense });
-        await Wait(1.0);
-        GD.Print("Smoke flow finished");
-        QuitGame();
-    }
-
     private async System.Threading.Tasks.Task TakeScreenshotAndQuit(string path, double delay, string? selectType, bool hoverInfo)
     {
         // Process even while the game is paused, so paused screens can be captured too.
@@ -272,7 +228,8 @@ public partial class Main
             }
         }
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        var error = GetViewport().GetTexture().GetImage().SavePng(path);
+        using var image = GetViewport().GetTexture().GetImage();
+        var error = image.SavePng(path);
         GD.Print($"Screenshot saved to {path}: {error}");
         QuitGame();
     }

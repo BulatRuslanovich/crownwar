@@ -22,14 +22,16 @@ public partial class SettingsPanel : Control
 
     public override void _Ready()
     {
-        _volume = GetNode<HSlider>("Center/Panel/Rows/Grid/Volume");
-        _music = GetNode<HSlider>("Center/Panel/Rows/Grid/Music");
-        _sounds = GetNode<HSlider>("Center/Panel/Rows/Grid/Sounds");
-        _fullscreen = GetNode<CheckBox>("Center/Panel/Rows/Grid/Fullscreen");
-        _uiScale = GetNode<OptionButton>("Center/Panel/Rows/Grid/UiScale");
-        _edgePan = GetNode<CheckBox>("Center/Panel/Rows/Grid/EdgePan");
-        _shake = GetNode<HSlider>("Center/Panel/Rows/Grid/Shake");
-        _language = GetNode<OptionButton>("Center/Panel/Rows/Grid/Language");
+        var rows = GetNode<Control>("Center/Panel/Rows");
+        var grid = rows.GetNode<Control>("Grid");
+        _volume = grid.GetNode<HSlider>("Volume");
+        _music = grid.GetNode<HSlider>("Music");
+        _sounds = grid.GetNode<HSlider>("Sounds");
+        _fullscreen = grid.GetNode<CheckBox>("Fullscreen");
+        _uiScale = grid.GetNode<OptionButton>("UiScale");
+        _edgePan = grid.GetNode<CheckBox>("EdgePan");
+        _shake = grid.GetNode<HSlider>("Shake");
+        _language = grid.GetNode<OptionButton>("Language");
 
         foreach (float scale in GameSettings.UiScales)
             _uiScale.AddItem($"{scale * 100:0}%");
@@ -40,23 +42,36 @@ public partial class SettingsPanel : Control
         _volume.ValueChanged += _ => Changed();
         _music.ValueChanged += _ => Changed();
         _sounds.ValueChanged += _ => Changed();
-        _fullscreen.Toggled += _ => Changed();
+        if (GameSettings.Instance is { } settings)
+        {
+            _fullscreen.Toggled += settings.SetFullscreen;
+            settings.FullscreenChanged += _fullscreen.SetPressedNoSignal;
+        }
         _uiScale.ItemSelected += _ => Changed();
         _edgePan.Toggled += _ => Changed();
         _shake.ValueChanged += _ => Changed();
         _language.ItemSelected += _ => Changed();
-        GetNode<Button>("Center/Panel/Rows/Back").Pressed += Close;
+        rows.GetNode<Button>("Back").Pressed += Close;
         VisibilityChanged += () =>
         {
-            if (Visible)
+            if (IsVisibleInTree())
+            {
                 LoadValues();
+                _volume.GrabFocus();
+            }
         };
         LoadValues();
     }
 
+    public override void _ExitTree()
+    {
+        if (GameSettings.Instance is { } settings)
+            settings.FullscreenChanged -= _fullscreen.SetPressedNoSignal;
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (Visible && @event is InputEventKey { PhysicalKeycode: Key.Escape, Pressed: true })
+        if (IsVisibleInTree() && @event is InputEventKey { PhysicalKeycode: Key.Escape, Pressed: true, Echo: false })
         {
             Close();
             GetViewport().SetInputAsHandled();
@@ -71,7 +86,7 @@ public partial class SettingsPanel : Control
         _volume.Value = s.MasterVolume;
         _music.Value = s.MusicVolume;
         _sounds.Value = s.SoundVolume;
-        _fullscreen.ButtonPressed = s.Fullscreen;
+        _fullscreen.SetPressedNoSignal(s.Fullscreen);
         _uiScale.Selected = Math.Max(0, Array.IndexOf(GameSettings.UiScales, s.UiScale));
         _edgePan.ButtonPressed = s.EdgePan;
         _shake.Value = s.ScreenShake;
@@ -86,7 +101,6 @@ public partial class SettingsPanel : Control
         s.MasterVolume = (float)_volume.Value;
         s.MusicVolume = (float)_music.Value;
         s.SoundVolume = (float)_sounds.Value;
-        s.Fullscreen = _fullscreen.ButtonPressed;
         s.UiScale = GameSettings.UiScales[Math.Max(0, _uiScale.Selected)];
         s.EdgePan = _edgePan.ButtonPressed;
         s.ScreenShake = (float)_shake.Value;

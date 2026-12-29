@@ -22,7 +22,7 @@ public partial class Main : Node
     private CanvasLayer _ui = null!;
     /// <summary>A bot match playing behind the menus.</summary>
     private MatchController? _backdrop;
-    private MatchConfig _lastConfig = MatchConfig.Default;
+    private SinglePlayerSetup _lastSetup = new();
     private NetSession? _session;
     private Audio.MusicPlayer _music = null!;
     private Audio.UiSounds? _uiSounds;
@@ -95,18 +95,22 @@ public partial class Main : Node
         GetTree().Paused = false;
         EnsureBackdrop();
         var menu = MenuScene.Instantiate<MainMenu>();
-        menu.Initialize(_lastConfig);
-        menu.StartRequested += config => StartMatch(config);
+        menu.Setup = _lastSetup;
+        menu.StartRequested += setup =>
+        {
+            _lastSetup = setup;
+            StartMatch(setup.CreateMatch());
+        };
         menu.NetworkRequested += () => ShowNetMenu(null);
         menu.QuitRequested += QuitGame;
         Replace(menu);
     }
 
-    public MatchController StartMatch(MatchConfig config)
+    private MatchController StartMatch(MatchConfig config)
     {
-        _lastConfig = config;
         var match = CreateMatch(config, null);
-        match.RestartRequested += () => StartMatch(_lastConfig);
+        // Retry the same battlefield. A blank seed in the menu still rolls a new one next time.
+        match.RestartRequested += () => StartMatch(config with { Seed = match.ActualSeed });
         match.MenuRequested += ShowMenu;
         return match;
     }

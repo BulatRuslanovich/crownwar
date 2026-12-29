@@ -26,7 +26,9 @@ public partial class GameSettings : Node
 
     /// <summary>Volume of the game's sounds (battle, alerts, buttons) relative to the master volume.</summary>
     public float SoundVolume { get; set; } = 0.5f;
-    public bool Fullscreen { get; set; }
+    public bool Fullscreen { get; private set; }
+    public event System.Action<bool>? FullscreenChanged;
+
     public float UiScale { get; set; } = 1f;
     public bool EdgePan { get; set; } = true;
     public string Language { get; set; } = "";
@@ -47,8 +49,32 @@ public partial class GameSettings : Node
 
     public override void _Ready()
     {
+        ProcessMode = ProcessModeEnum.Always;
         Load();
         Apply();
+        SetFullscreen(Fullscreen);
+    }
+
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        if (@event is not InputEventKey { PhysicalKeycode: Key.F11, Pressed: true, Echo: false })
+            return;
+
+        SetFullscreen(!Fullscreen);
+        Save();
+        GetViewport().SetInputAsHandled();
+    }
+
+    public void SetFullscreen(bool enabled)
+    {
+        Fullscreen = enabled;
+        bool current = DisplayServer.WindowGetMode() is DisplayServer.WindowMode.Fullscreen
+            or DisplayServer.WindowMode.ExclusiveFullscreen;
+
+        if (current != enabled)
+            DisplayServer.WindowSetMode(enabled ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
+
+        FullscreenChanged?.Invoke(enabled);
     }
 
     public void Apply()
@@ -57,9 +83,14 @@ public partial class GameSettings : Node
         AudioServer.SetBusMute(0, MasterVolume <= 0.001f);
         SetBusVolume(Bus(Audio.MusicPlayer.Bus), MusicVolume);
         SetBusVolume(Bus(Audio.SoundBank.Bus), SoundVolume);
-        DisplayServer.WindowSetMode(Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
-        GetTree().Root.ContentScaleFactor = UiScale;
-        TranslationServer.SetLocale(Language == "" ? OS.GetLocaleLanguage() : Language);
+
+        var root = GetTree().Root;
+        if (!Mathf.IsEqualApprox(root.ContentScaleFactor, UiScale))
+            root.ContentScaleFactor = UiScale;
+
+        string locale = Language == "" ? OS.GetLocaleLanguage() : Language;
+        if (TranslationServer.GetLocale() != locale)
+            TranslationServer.SetLocale(locale);
     }
 
     public void Save()

@@ -3,37 +3,82 @@ using Godot;
 
 namespace Warcrown.UI;
 
-/// <summary>Rules in brief and the controls, reachable from the main menu and the pause menu.</summary>
+/// <summary>A field guide shared by the main menu and the pause screen.</summary>
 public partial class HowToPlay : Control
 {
-    private Button _backButton = null!;
-    private RichTextLabel _text = null!;
+    private static readonly (string Title, string Body)[] Chapters =
+    {
+        ("HELP_START", "HELP_START_TEXT"),
+        ("HELP_ECONOMY", "HELP_ECONOMY_TEXT"),
+        ("HELP_ARMY", "HELP_ARMY_TEXT"),
+        ("HELP_CONTROLS", "HELP_CONTROLS_TEXT"),
+        ("MENU_NETWORK", "HELP_NETWORK_TEXT"),
+        ("MODE_DEFENSE", "HELP_DEFENSE_TEXT"),
+        ("HELP_ABOUT", "HELP_ABOUT_TEXT"),
+    };
 
-    /// <summary>Raised when the player closes the panel.</summary>
+    private readonly ButtonGroup _tabs = new();
+    private RichTextLabel _text = null!;
+    private string _page = Chapters[0].Body;
+
     public event Action? Closed;
 
     public override void _Ready()
     {
-        _text = GetNode<RichTextLabel>("Center/Panel/Rows/Text");
-        (_backButton = GetNode<Button>("Center/Panel/Rows/Back")).Pressed += Close;
+        var rows = GetNode<Control>("Center/Panel/Rows");
+        var chapters = rows.GetNode<HBoxContainer>("Chapters");
+        _text = rows.GetNode<RichTextLabel>("Text");
+
+        foreach (var (title, body) in Chapters)
+        {
+            var button = new Button
+            {
+                Text = title,
+                ToggleMode = true,
+                ButtonGroup = _tabs,
+                ButtonPressed = body == _page,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            };
+
+            button.Pressed += () => ShowPage(body);
+            chapters.AddChild(button);
+        }
+
+        rows.GetNode<Button>("Back").Pressed += Close;
         VisibilityChanged += () =>
         {
-            if (!Visible)
+            if (!IsVisibleInTree())
                 return;
-            _text.Text = Tr("HELP_TEXT"); // follows a language change
-            _text.ScrollToLine(0);
-            _backButton.GrabFocus();
+
+            ShowPage(_page);
+            _tabs.GetPressedButton()?.GrabFocus();
         };
-        _text.Text = Tr("HELP_TEXT");
     }
 
-    public override void _UnhandledInput(InputEvent @event)
+    private void ShowPage(string body)
     {
-        if (Visible && @event is InputEventKey { PhysicalKeycode: Key.Escape, Pressed: true })
+        _page = body;
+        if (body == "HELP_ABOUT_TEXT")
         {
-            Close();
-            GetViewport().SetInputAsHandled();
+            _text.Text = string.Format(Tr(body), Net.GameVersion.Number);
+            _text.AddText("\n\n" + Engine.GetLicenseText());
+            _text.AddText("\n\n" + FileAccess.GetFileAsString("res://Assets/Fonts/PressStart2P-OFL.txt"));
         }
+        else
+        {
+            _text.Text = Tr(body);
+        }
+
+        _text.ScrollToLine(0);
+    }
+
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        if (!IsVisibleInTree() || @event is not InputEventKey { PhysicalKeycode: Key.Escape, Pressed: true, Echo: false })
+            return;
+
+        GetViewport().SetInputAsHandled();
+        Close();
     }
 
     private void Close()
